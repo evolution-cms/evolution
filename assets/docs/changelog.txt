@@ -2,6 +2,7 @@ This file shows the changes in recent releases of Evolution CMS. The most curren
 development release, and is only shown to give an idea of what's currently in the pipeline.
 
 Evolution CMS 3.5.11 (Dec 1, 2026)
+* [fd2d67082] - fix(build): preserve dependency licenses in source archives <MiddleSokilAI>
 * [ee7939c40] - fix(readme): use the GitHub raw route for the Packagist logo <Dmytro Lukianenko>
 * [6642b1696] - fix(readme): load the Evolution CMS logo directly from GitHub <Dmytro Lukianenko>
 * [5ca283719] - fix(updater): remove obsolete Illuminate Conditionable before autoload rebuild <Serhii Korneliuk>
