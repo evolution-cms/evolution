@@ -32,7 +32,7 @@ trait ReportsProcessFailure
      * Composer refusing a PHP with known vulnerabilities is named (VulnerablePhp::ERROR_CODE), so the
      * manager can tell the operator to update PHP rather than show Composer's problem report.
      *
-     * @since 3.5.10
+     * @since 3.5.11
      * @param string $prefix Start of the message, such as "migrate failed with exit code 1."
      * @param string $output Output of the process.
      * @param string $reason summarizeOutput() of it, '' for none.

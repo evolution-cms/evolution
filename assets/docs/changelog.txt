@@ -1,6 +1,30 @@
 This file shows the changes in recent releases of Evolution CMS. The most current release is usually the
 development release, and is only shown to give an idea of what's currently in the pipeline.
 
+Evolution CMS 3.5.11 (Dec 1, 2026)
+* [ee7939c40] - fix(readme): use the GitHub raw route for the Packagist logo <Dmytro Lukianenko>
+* [6642b1696] - fix(readme): load the Evolution CMS logo directly from GitHub <Dmytro Lukianenko>
+* [5ca283719] - fix(updater): remove obsolete Illuminate Conditionable before autoload rebuild <Serhii Korneliuk>
+* [461a7eace] - upd(readme): show the gold logo ring in the hero image <Artur Kyryliuk>
+* [02165952c] - fix(manager): show the manager's loader ring on the login screen <Artur Kyryliuk>
+* [8cae0712c] - fix(updater): follow the manager theme in the live update window <Artur Kyryliuk>
+* [62bfea1d6] - fix(composer): clarify the PHP platform in refusal notices <Serhii Korneliuk>
+* [33fb99df2] - fix(lang): translate the More button of the Extras package cards <Artur Kyryliuk>
+* [7974e838c] - fix(deps): update Symfony http-foundation, http-kernel and routing to 7.4.24 <Artur Kyryliuk>
+* [f997cf44f] - fix(deps): update Symfony http-foundation, http-kernel and routing to 7.4.24 <Artur Kyryliuk>
+* [ec96bd8f7] - fix(deps): update Symfony http-foundation, http-kernel and routing to 7.4.24 <Artur Kyryliuk>
+* [3dda6e59f] - fix(manager): keep the loader ring from painting over the tree resizer <Artur Kyryliuk>
+* [ef7b9e3e4] - fix(composer): tell the operator to update a PHP that roave refuses <Artur Kyryliuk>
+* [803f05c27] - fix(lang): name the online users column just IP address <Artur Kyryliuk>
+* [6b63d31af] - ci: isolate and retry nightly release publication <Serhii Korneliuk>
+* [0cf50656f] - fix(console): end a failed command with a non-zero exit status <Artur Kyryliuk>
+* [a10fd3fc6] - fix(core): stop HTTP error cleanup at non-removable buffers <MiddleSokilAI>
+* [14ad9d6b2] - fix(core): add HttpExceptionResponse to the committed classmap <Artur Kyryliuk>
+* [7739e1cc7] - test(core): cover NO_SESSION for form tokens and abort() <Artur Kyryliuk>
+* [46200cb2a] - fix(core): add abort(), abort_if() and abort_unless() <Artur Kyryliuk>
+* [945c6c2c8] - fix(session): leave the cookie of a routed form to StartSession <Artur Kyryliuk>
+* [ed41cda4c] - fix(session): give a guest the session cookie along with a CSRF token <Artur Kyryliuk>
+
 Evolution CMS 3.5.10 (Nov 25, 2026)
 * [03b5e5329] - fix(autoload): register compatibility service in static map (#2641) <Serhii Korneliuk>
 * [377d900f7] - fix(autoload): register compatibility service in classmap (#2641) <Serhii Korneliuk>
