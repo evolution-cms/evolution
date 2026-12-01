@@ -1,6 +1,6 @@
 # Evolution CMS
 
-![Evolution CMS](https://raw.githubusercontent.com/evolution-cms/evolution/HEAD/.github/assets/readme-hero.jpg)
+![Evolution CMS](https://github.com/evolution-cms/evolution/raw/HEAD/.github/assets/readme-hero.jpg)
 
 [![CMS Evolution](https://img.shields.io/badge/CMS-Evolution-brightgreen.svg)](https://packagist.org/packages/evolution-cms/evolution)
 [![GitHub release](https://img.shields.io/github/release/evolution-cms/evolution.svg)](https://github.com/evolution-cms/evolution/releases)
