@@ -8,7 +8,7 @@
  * that is intended. The reported version may come from Composer's platform configuration
  * instead of the PHP executable. This turns the refusal into an actionable diagnostic.
  *
- * @since 3.5.11
+ * @since 3.5.12
  */
 final class VulnerablePhp
 {
