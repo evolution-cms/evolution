@@ -15,7 +15,7 @@ categories:
 developmentStatus: stable
 softwareType: standalone/web
 
-softwareVersion: "3.5.11"
+softwareVersion: "3.5.12"
 releaseDate: "2026-12-01"
 
 isBasedOn:

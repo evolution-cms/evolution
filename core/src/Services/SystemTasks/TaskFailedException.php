@@ -3,7 +3,7 @@
 /**
  * A task failure the manager can name: the worker stores its error code and result instead of TASK_EXECUTION_FAILED.
  *
- * @since 3.5.11
+ * @since 3.5.12
  */
 class TaskFailedException extends \RuntimeException
 {
