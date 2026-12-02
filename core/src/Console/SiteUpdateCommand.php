@@ -1387,16 +1387,35 @@ EXAMPLES;
         $vendor = is_file($targetCore . 'vendor/composer/installed.json') ? null : $this->siteVendorPath();
         $target = new CustomComposerPackages($targetCore, $vendor);
         $pins = $packages === [] ? [] : $target->pins($packages, $previous, $target->constraints());
-        $run = function (string $command) use ($vendor): array {
+        $run = function (string $command) use ($vendor, $targetCore): array {
             $output = [];
             $before = getenv('COMPOSER_VENDOR_DIR');
+            $manifestPath = $targetCore . 'composer.json';
+            $manifest = null;
             if ($vendor !== null) {
-                putenv('COMPOSER_VENDOR_DIR=' . $vendor);
+                $manifest = file_get_contents($manifestPath);
+                if ($manifest === false) {
+                    throw new \RuntimeException('Could not read the update Composer manifest.');
+                }
+                $config = json_decode($manifest, false, 512, JSON_THROW_ON_ERROR);
+                $config->config ??= new \stdClass();
+                $config->config->{'vendor-dir'} = $vendor;
             }
             try {
+                if ($manifest !== null) {
+                    // COMPOSER_VENDOR_DIR also overrides the global project's vendor, making local
+                    // plugins subject to global allow-plugins. Scope this path to the archive only.
+                    if (file_put_contents($manifestPath, json_encode($config, JSON_PRETTY_PRINT | JSON_UNESCAPED_SLASHES | JSON_THROW_ON_ERROR)) === false) {
+                        throw new \RuntimeException('Could not prepare the update Composer manifest.');
+                    }
+                    putenv('COMPOSER_VENDOR_DIR');
+                }
                 $exitCode = $this->execCoreShellCommand($command, $output);
             } finally {
                 putenv($before === false ? 'COMPOSER_VENDOR_DIR' : 'COMPOSER_VENDOR_DIR=' . $before);
+                if ($manifest !== null && file_put_contents($manifestPath, $manifest) === false) {
+                    throw new \RuntimeException('Could not restore the update Composer manifest.');
+                }
             }
 
             return [$exitCode, implode("\n", $output)];

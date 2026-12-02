@@ -19,11 +19,12 @@ beforeEach(function () {
     }
 
     $this->environment = [];
-    foreach (['COMPOSER_HOME', 'COMPOSER_AUTH', 'HOME', 'APPDATA', 'XDG_CONFIG_HOME', 'XDG_CACHE_HOME', 'XDG_DATA_HOME'] as $name) {
+    foreach (['COMPOSER_HOME', 'COMPOSER_AUTH', 'COMPOSER_VENDOR_DIR', 'HOME', 'APPDATA', 'XDG_CONFIG_HOME', 'XDG_CACHE_HOME', 'XDG_DATA_HOME'] as $name) {
         $this->environment[$name] = [getenv($name), array_intersect_key($_SERVER, [$name => true]), array_intersect_key($_ENV, [$name => true])];
     }
     Platform::putEnv('COMPOSER_HOME', $this->home);
     Platform::clearEnv('COMPOSER_AUTH');
+    Platform::clearEnv('COMPOSER_VENDOR_DIR');
 });
 
 afterEach(function () {
@@ -78,6 +79,80 @@ test('the unpacked core and the installed core receive the same global project a
         ->and($_SERVER['COMPOSER_AUTH'])->toBe($original)
         ->and(file_get_contents($this->core . '/auth.json'))->toBe($project)
         ->and(file_exists($this->archive . '/auth.json'))->toBeFalse();
+});
+
+test('preflight loads the site merge plugin locally without requiring global plugin permission', function () {
+    // A normal Composer home can contain a global project without permitting any plugins.
+    $global = '{"name":"test/global-tools","require":{}}';
+    file_put_contents($this->home . '/composer.json', $global);
+    mkdir($this->core . '/custom');
+    file_put_contents($this->core . '/custom/composer.json', '{"require":{"test/custom-only":"^1.0"}}');
+    $manifest = json_encode([
+        'name' => 'test/update',
+        'require' => (object) [],
+        'config' => ['vendor-dir' => 'vendor', 'allow-plugins' => [
+            'wikimedia/composer-merge-plugin' => true,
+            'pestphp/pest-plugin' => true,
+        ]],
+        'extra' => ['merge-plugin' => ['include' => ['custom/composer.json'], 'replace' => true]],
+    ], JSON_PRETTY_PRINT | JSON_UNESCAPED_SLASHES);
+    file_put_contents($this->archive . '/composer.json', $manifest);
+
+    $command = new class($this->core, $this->archive) extends SiteUpdateCommand {
+        public array $requirements = [];
+
+        public function __construct(private string $siteCore, private string $archive)
+        {
+            parent::__construct();
+        }
+
+        protected function customComposerJsonPath(): string
+        {
+            return $this->siteCore . '/custom/composer.json';
+        }
+
+        protected function siteVendorPath(): string
+        {
+            return dirname(__DIR__, 3) . '/vendor';
+        }
+
+        protected function composerBinaryCommand(): string
+        {
+            return escapeshellarg($this->siteVendorPath() . '/bin/composer');
+        }
+
+        protected function composerSupportsMinimalChanges(string $composer): bool
+        {
+            return true;
+        }
+
+        protected function execCoreShellCommand(string $command, ?array &$output = null): int
+        {
+            $cwd = getcwd();
+            chdir($this->archive);
+            try {
+                // Use the real Composer loader and merge plugin, without network or dependency resolution.
+                $composer = (new Factory())->createComposer(new NullIO(), $this->archive . '/composer.json', false, $this->archive, true);
+                $this->requirements = $composer->getPackage()->getRequires();
+            } finally {
+                chdir($cwd);
+            }
+            $output = [];
+
+            return 0;
+        }
+
+        public function line($string, $style = null, $verbosity = null) {}
+    };
+
+    $method = new ReflectionMethod($command, 'preflightComposer');
+    $arguments = $method->invoke($command, $this->archive, ['test/custom-only'], ['test/custom-only' => '1.0.0']);
+
+    expect($arguments)->toContain('test/custom-only:1.0.0')
+        ->and($command->requirements['test/custom-only']->getPrettyConstraint())->toBe('^1.0')
+        ->and(file_get_contents($this->archive . '/composer.json'))->toBe($manifest)
+        ->and(file_get_contents($this->home . '/composer.json'))->toBe($global)
+        ->and(file_exists($this->archive . '/custom/composer.json'))->toBeFalse();
 });
 
 test('legacy site credentials remain available without overriding the normal global or project credentials', function () {

@@ -1054,13 +1054,15 @@ test('an archive without vendor is checked with the vendor of the site', functio
     $siteVendor = $workspace . '/site/vendor';
     mkdir($siteVendor . '/composer', 0777, true);
     rename($target . '/vendor/composer/installed.json', $siteVendor . '/composer/installed.json');
+    $manifest = (string) file_get_contents($target . '/composer.json');
 
     $run = function (string $composer, ?string $presetEnv = null) use ($workspace, $target, $siteVendor): array {
-        $command = new class($workspace . '/custom-composer.json', $siteVendor, $composer) extends SiteUpdateCommand {
+        $command = new class($workspace . '/custom-composer.json', $siteVendor, $composer, $target) extends SiteUpdateCommand {
             public array $vendorDirs = [];
+            public array $vendorEnvironment = [];
             public array $lines = [];
 
-            public function __construct(private string $customComposer, private string $siteVendor, private string $composer)
+            public function __construct(private string $customComposer, private string $siteVendor, private string $composer, private string $target)
             {
                 parent::__construct();
             }
@@ -1092,7 +1094,12 @@ test('an archive without vendor is checked with the vendor of the site', functio
 
             protected function execCoreShellCommand(string $command, ?array &$output = null): int
             {
-                $this->vendorDirs[] = getenv('COMPOSER_VENDOR_DIR');
+                $this->vendorEnvironment[] = getenv('COMPOSER_VENDOR_DIR');
+                $config = json_decode(file_get_contents($this->target . '/composer.json'), true);
+                $this->vendorDirs[] = $config['config']['vendor-dir'] ?? null;
+                if ($this->composer === 'throw') {
+                    throw new \RuntimeException('Composer probe failed');
+                }
                 $output = ['  - Locking league/csv (9.18.0)', '  - Upgrading symfony/finder (v7.4.20 => v8.1.8)'];
 
                 return 0;
@@ -1115,7 +1122,9 @@ test('an archive without vendor is checked with the vendor of the site', functio
 
             return [$arguments, $command, getenv('COMPOSER_VENDOR_DIR')];
         } finally {
+            $after = getenv('COMPOSER_VENDOR_DIR');
             putenv($before === false ? 'COMPOSER_VENDOR_DIR' : 'COMPOSER_VENDOR_DIR=' . $before);
+            expect($after)->toBe($presetEnv ?? false);
         }
     };
 
@@ -1124,10 +1133,18 @@ test('an archive without vendor is checked with the vendor of the site', functio
         [$arguments, $command, $after] = withoutBundledComposerOnPath(fn () => $run('composer'));
         expect($arguments)->toStartWith(escapeshellarg('league/csv:9.18.0'))
             ->and($command->vendorDirs)->toBe([$siteVendor])
+            ->and($command->vendorEnvironment)->toBe([false])
+            ->and(file_get_contents($target . '/composer.json'))->toBe($manifest)
             ->and($after)->toBeFalse();
 
-        [, , $after] = withoutBundledComposerOnPath(fn () => $run('composer', '/elsewhere'));
-        expect($after)->toBe('/elsewhere');
+        [, $command, $after] = withoutBundledComposerOnPath(fn () => $run('composer', '/elsewhere'));
+        expect($after)->toBe('/elsewhere')
+            ->and($command->vendorEnvironment)->toBe([false])
+            ->and($command->vendorDirs)->toBe([$siteVendor]);
+
+        expect(fn () => $run('throw', '/elsewhere'))->toThrow(\RuntimeException::class, 'Composer probe failed');
+        expect(file_get_contents($target . '/composer.json'))->toBe($manifest)
+            ->and(is_file($target . '/custom/composer.json'))->toBeFalse();
 
         // What the bundled Composer runs on is read there too.
         [$arguments, $command] = $run(escapeshellarg(dirname(__DIR__, 3) . '/vendor/bin/composer'));
@@ -1137,7 +1154,9 @@ test('an archive without vendor is checked with the vendor of the site', functio
         // An archive with a vendor of its own is checked against that one.
         rename($siteVendor . '/composer/installed.json', $target . '/vendor/composer/installed.json');
         [, $command] = withoutBundledComposerOnPath(fn () => $run('composer'));
-        expect($command->vendorDirs)->toBe([false]);
+        expect($command->vendorDirs)->toBe([null])
+            ->and($command->vendorEnvironment)->toBe([false])
+            ->and(file_get_contents($target . '/composer.json'))->toBe($manifest);
     } finally {
         SiteUpdateCommand::rmdirs($workspace);
     }
