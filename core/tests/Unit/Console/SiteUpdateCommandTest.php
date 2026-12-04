@@ -107,6 +107,15 @@ test('site updater removes update placeholder files before composer repair', fun
     expect($normalizedPairs[2][1])->toEndWith('/core/custom/composer.json');
 });
 
+test('update manifest removes the obsolete Collection without removing its replacement', function () {
+    $path = dirname(__DIR__, 4) . '/install/stubs/file_for_delete.txt';
+    $entries = array_map('trim', file($path, FILE_IGNORE_NEW_LINES | FILE_SKIP_EMPTY_LINES));
+
+    expect($entries)
+        ->toContain('{core}vendor/illuminate/support/Collection.php')
+        ->not->toContain('{core}vendor/illuminate/collections/Collection.php');
+});
+
 test('site updater repairs composer vendor state before artisan commands', function () {
     $source = (string) file_get_contents(dirname(__DIR__, 3) . '/src/Console/SiteUpdateCommand.php');
     $composerBinary = getenv('COMPOSER_BINARY');
