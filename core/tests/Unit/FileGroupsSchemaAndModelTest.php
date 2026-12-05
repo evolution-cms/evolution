@@ -30,3 +30,19 @@ test('document group model exposes file group relation', function () {
     expect($source)->toContain('public function fileGroups(): Eloquent\Relations\HasMany')
         ->and($source)->toContain("return \$this->hasMany(FileGroup::class, 'document_group');");
 });
+
+test('case-sensitive file groups migration keeps the column character set', function () {
+    require_once dirname(__DIR__, 2) . '/database/migrations/2026_10_11_000000_make_file_groups_file_case_sensitive.php';
+    $source = (string) file_get_contents(dirname(__DIR__, 2) . '/database/migrations/2026_10_11_000000_make_file_groups_file_case_sensitive.php');
+
+    // utf8mb3 -> utf8mb4 widens the indexed column to 1020 bytes, past the MyISAM key limit of 1000 (error 1071)
+    expect(MakeFileGroupsFileCaseSensitive::modifyStatement('evo_file_groups', 'utf8mb3', 'utf8mb3_bin'))
+        ->toBe("ALTER TABLE `evo_file_groups` MODIFY `file` VARCHAR(255) CHARACTER SET utf8mb3 COLLATE utf8mb3_bin NOT NULL DEFAULT ''")
+        ->and(MakeFileGroupsFileCaseSensitive::modifyStatement('file_groups', 'utf8mb4', 'utf8mb4_bin'))
+        ->toContain('CHARACTER SET utf8mb4 COLLATE utf8mb4_bin')
+        ->and($source)->toContain('CHARACTER_SET_NAME AS charset')
+        ->and($source)->not->toContain('CHARACTER SET utf8mb4');
+
+    expect(fn () => MakeFileGroupsFileCaseSensitive::modifyStatement('file_groups', 'utf8mb4; DROP', 'utf8mb4_bin'))
+        ->toThrow(InvalidArgumentException::class);
+});
