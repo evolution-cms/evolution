@@ -214,6 +214,34 @@ are resolved), never of the way it was found; `plan()` and `planInstall()` refus
 `composerRuntimePackages()` for it, and `make:site` asks them on every update that runs it, custom
 packages or not (an update package's `vendor/` may differ from its lock: 3.5.8's does).
 
+### Migrations on MySQL: MyISAM and older charsets
+
+MyISAM is a supported engine, not a legacy one: the installers write it into the connection config for
+servers older than MySQL 5.7.6, and sites keep it, often with `charset` `utf8` (utf8mb3) and
+`engine` `MyISAM` in `core/config/database/connections/default.php`. A migration has to get through
+such a site as it is. Never make an update depend on converting tables to InnoDB or utf8mb4.
+
+- An index key on MyISAM holds at most 1000 bytes (InnoDB with the DYNAMIC row format: 3072). A
+  utf8mb4 character counts 4 bytes, utf8mb3 3: a utf8mb4 `VARCHAR(255)` (1020) cannot be indexed on
+  MyISAM, and a unique `(INT, VARCHAR)` fits up to `VARCHAR(249)`. Size an indexed string column for the
+  engine and charset the table really gets (`core/includes/file_groups_schema.php`: `newTableEngine()`,
+  `newTableCharset()`, `fittingLength()`), never a prefix on a unique key.
+- Change only what the migration is for. Reaching a collation through `CHARACTER SET utf8mb4` converts
+  the column too and widens its keys (error 1071 in `2026_10_11_000000_make_file_groups_file_case_sensitive`
+  up to 3.5.12). Read charset, collation and length from `information_schema` and keep them; take
+  collation names from `information_schema.COLLATIONS` (`utf8_bin` on MySQL 5.7, `utf8mb3_bin` on 8.0),
+  and expect a config that says `utf8` where MySQL 8.0.30+ lists only `utf8mb3`.
+- A `Schema::create()` that fails after the table exists leaves it behind without its indexes, and the
+  next run skips a create guarded by `hasTable()`. Make sure the create cannot fail on a supported
+  configuration; where one already did, ship an idempotent repair
+  (`2026_12_05_000000_restore_file_groups_indexes`).
+- The installer runs `install/stubs/migrations`, artisan `core/database/migrations`: a migration in both
+  changes in both. A migration loads shared code by path (`require EVO_CORE_PATH . 'includes/...'`), not
+  through a new class: the web installer migrates before it rebuilds the authoritative classmap.
+- Pest runs on SQLite and never meets these limits. The `install` job of `ci.yml` installs on MySQL with
+  MyISAM as well (`EVO_DB_ENGINE`), and `upgrade.yml` upgrades a site turned MyISAM / utf8mb3
+  (`EVO_DB_LEGACY=myisam`, nightly and on demand); check a migration with MySQL DDL against both.
+
 ### Installing Evolution CMS packages
 
 Install Composer packages from the `core/` directory through the Evolution CMS package installer:
@@ -495,7 +523,7 @@ The name check also catches the spellings Windows turns into such a file: traili
 | Rename, move or delete an existing entry (media browser too) | the top-level rule of the classic manager, measured from the manager's own `filemanager_path` (`canModifyExisting()` in `browser.php`) |
 | Delete a link | removing a symlink or junction (a passable one through the folder or file delete, any other through `deletelink`) removes the link only and never forgets the groups stored under its name, which apply again if the link returns |
 | Upload over an existing file | the file's own restrictions, not just the folder's (`fileManagerCanModifyExistingPath()`); the file keeps them and is **not** given the folder's groups |
-| Copy / duplicate (both file managers) | access is an AND over the restricted folders on the way and the file itself, each an OR over its groups, which one set of groups on one key cannot say. `FileManagerAccess::carriedRestrictions()` keeps the groups that satisfy every set the destination does not already enforce; the copy is refused when there are none, and when the destination is the ACL root itself or lies outside it (no per-entry row can be stored there). Never store the union of the groups. A copy takes `replaceRestrictions()` and a rename or move takes `moveRestrictions()`, which first drops rows left at the free destination by files removed outside the CMS. Rows are matched by the exact stored path (`exactRows()`), and the `file_groups.file` column is case-sensitive (`utf8mb4_bin` on MySQL), because on a case-sensitive file system `report.txt` and `REPORT.txt` are two files |
+| Copy / duplicate (both file managers) | access is an AND over the restricted folders on the way and the file itself, each an OR over its groups, which one set of groups on one key cannot say. `FileManagerAccess::carriedRestrictions()` keeps the groups that satisfy every set the destination does not already enforce; the copy is refused when there are none, and when the destination is the ACL root itself or lies outside it (no per-entry row can be stored there). Never store the union of the groups. A copy takes `replaceRestrictions()` and a rename or move takes `moveRestrictions()`, which first drops rows left at the free destination by files removed outside the CMS. Rows are matched by the exact stored path (`exactRows()`), and the `file_groups.file` column is case-sensitive (on MySQL the binary collation of the column's own character set: converting it to utf8mb4 would push the indexed column past the MyISAM key limit), because on a case-sensitive file system `report.txt` and `REPORT.txt` are two files |
 | Any name the media browser writes (copy, move, upload, thumbnail) | the destination is free, a dangling symlink counts as taken (`isTaken()`), and copies are made exclusively with `copyExclusive()` (`fopen` mode `x`), never `copy()` through a link |
 | Move (media browser) | the same `carriedRestrictions()`, read before the move and applied with `replaceRestrictions()` after it (a moved file brings its own, possibly wider, groups); refused when no set expresses it |
 | ZIP extraction | the archive and the target folder, and **each entry** via `fileManagerZipWriteGuard()` |
