@@ -33,6 +33,11 @@ on:
       from_repo:
         description: 'Repository the source versions are taken from'
         default: 'evolution-cms/evolution'
+      legacy:
+        description: 'mysql legs - turn the older site into MyISAM / utf8mb3 before upgrading it'
+        type: choice
+        default: none
+        options: [none, myisam]
 
 permissions:
   contents: read
@@ -58,18 +63,20 @@ jobs:
         env:
           FROM: ${{ inputs.from }}
           DB: ${{ inputs.db || 'all' }}
+          LEGACY: ${{ inputs.legacy || 'none' }}
         run: |
           if [ -z "${FROM:-}" ]; then
             # The nightly sweep: the oldest version still worth supporting, the
             # last release, and sqlite from the branch that introduced it.
-            legs='[{"db":"mysql","from":"3.2.7"},{"db":"mysql","from":"3.5.7"},{"db":"pgsql","from":"3.2.7"},{"db":"pgsql","from":"3.5.7"},{"db":"sqlite","from":"nightly-3.5.x"}]'
+            legs='[{"db":"mysql","from":"3.2.7"},{"db":"mysql","from":"3.5.7"},{"db":"mysql","from":"3.5.7","legacy":"myisam"},{"db":"pgsql","from":"3.2.7"},{"db":"pgsql","from":"3.5.7"},{"db":"sqlite","from":"nightly-3.5.x"}]'
           else
             dbs=$([ "$DB" = "all" ] && echo "mysql pgsql sqlite" || echo "$DB")
             legs=$(
               for db in $dbs; do
                 echo "$FROM" | tr ',' '\n' | while read -r ref; do
                   ref=$(echo "$ref" | tr -d '[:space:]')
-                  [ -n "$ref" ] && printf '{"db":"%s","from":"%s"}\n' "$db" "$ref"
+                  legacy=$([ "$db" = "mysql" ] && [ "$LEGACY" != "none" ] && echo "$LEGACY" || true)
+                  [ -n "$ref" ] && printf '{"db":"%s","from":"%s","legacy":"%s"}\n' "$db" "$ref" "$legacy"
                 done
               done | paste -sd, - | sed 's/^/[/; s/$/]/'
             )
@@ -78,7 +85,7 @@ jobs:
           echo "$legs"
 
   upgrade:
-    name: ${{ matrix.leg.from }} -> ${{ inputs.to || 'this tree' }} on ${{ matrix.leg.db }}
+    name: ${{ matrix.leg.from }} -> ${{ inputs.to || 'this tree' }} on ${{ matrix.leg.db }}${{ matrix.leg.legacy && format(' ({0})', matrix.leg.legacy) || '' }}
     needs: matrix
     runs-on: ubuntu-latest
     strategy:
@@ -144,6 +151,7 @@ jobs:
           EVO_DB_PASSWORD: secret
           EVO_DB_NAME: evolution
           EVO_DB_PREFIX: evo_
+          EVO_DB_LEGACY: ${{ matrix.leg.legacy || '' }}
         run: new/.github/docker/ci/upgrade-and-smoke.sh
 
       - name: Database server log

@@ -34,6 +34,13 @@ export EVO_LANGUAGE=${EVO_LANGUAGE:-en}
 LOG=/tmp/install.log
 UPDATE_LOG=/tmp/update.log
 
+# EVO_DB_ENGINE (mysql): the storage engine to install on, through DB_ENGINE of the
+# connection config. MyISAM is supported, and its key limit is 1000 bytes: smoke.php
+# then also checks that every table got it.
+if [ -n "${EVO_DB_ENGINE:-}" ]; then
+    export DB_ENGINE=$EVO_DB_ENGINE
+fi
+
 wait_for_db
 
 say "Installing Evolution CMS (${EVO_DB_TYPE}, database '${EVO_DB_NAME}', prefix '${EVO_DB_PREFIX}')"
