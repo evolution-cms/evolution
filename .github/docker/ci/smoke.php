@@ -260,6 +260,35 @@ if (count_rows_or_null('migrations_install') !== null) {
     check('the old installer log is in migrations', $notCopied === 0, 'missing: ' . $notCopied);
 }
 
+if ($driver === 'mysql') {
+    echo PHP_EOL . 'MySQL storage' . PHP_EOL;
+    // File group keys are case-exact paths under one unique key, on every engine. A create that ran
+    // into the MyISAM key limit (1000 bytes) used to leave the table without its indexes.
+    $column = $pdo->prepare('SELECT COLLATION_NAME FROM information_schema.COLUMNS'
+        . ' WHERE TABLE_SCHEMA = DATABASE() AND TABLE_NAME = ? AND COLUMN_NAME = ?');
+    $column->execute([$prefix . 'file_groups', 'file']);
+    $collation = (string) $column->fetchColumn();
+    check('file_groups.file compares paths case-sensitively', str_ends_with($collation, '_bin'), 'collation: ' . $collation);
+    $unique = $pdo->query('SHOW INDEX FROM ' . t('file_groups') . " WHERE Non_unique = 0 AND Key_name <> 'PRIMARY'")->fetchAll();
+    $uniqueColumns = implode(', ', array_column($unique, 'Column_name'));
+    check('file_groups has its unique key (document_group, file)', $uniqueColumns === 'document_group, file', 'unique: ' . $uniqueColumns);
+
+    // EVO_DB_ENGINE: the engine the run asked for (DB_ENGINE), which every table has to have.
+    $engine = (string) getenv('EVO_DB_ENGINE');
+    if ($engine !== '') {
+        $tables = $pdo->prepare('SELECT TABLE_NAME, ENGINE FROM information_schema.TABLES'
+            . " WHERE TABLE_SCHEMA = DATABASE() AND TABLE_TYPE = 'BASE TABLE' AND LEFT(TABLE_NAME, CHAR_LENGTH(?)) = ?");
+        $tables->execute([$prefix, $prefix]);
+        $other = [];
+        foreach ($tables->fetchAll() as $table) {
+            if (strcasecmp((string) $table['ENGINE'], $engine) !== 0) {
+                $other[] = $table['TABLE_NAME'] . ' ' . $table['ENGINE'];
+            }
+        }
+        check('every table uses ' . $engine, $other === [], implode(', ', $other));
+    }
+}
+
 echo PHP_EOL . 'Seeded content' . PHP_EOL;
 // An upgraded site carries the content the older release seeded and whatever
 // its owner added since, so only a fresh install can be held to one document

@@ -207,6 +207,34 @@ are resolved), never of the way it was found; `plan()` and `planInstall()` refus
 `composerRuntimePackages()` for it, and `make:site` asks them on every update that runs it, custom
 packages or not (an update package's `vendor/` may differ from its lock: 3.5.8's does).
 
+### Migrations on MySQL: MyISAM and older charsets
+
+MyISAM is a supported engine, not a legacy one: the installers write it into the connection config for
+servers older than MySQL 5.7.6, and sites keep it, often with `charset` `utf8` (utf8mb3) and
+`engine` `MyISAM` in `core/config/database/connections/default.php`. A migration has to get through
+such a site as it is. Never make an update depend on converting tables to InnoDB or utf8mb4.
+
+- An index key on MyISAM holds at most 1000 bytes (InnoDB with the DYNAMIC row format: 3072). A
+  utf8mb4 character counts 4 bytes, utf8mb3 3: a utf8mb4 `VARCHAR(255)` (1020) cannot be indexed on
+  MyISAM, and a unique `(INT, VARCHAR)` fits up to `VARCHAR(249)`. Size an indexed string column for the
+  engine and charset the table really gets (`core/includes/file_groups_schema.php`: `newTableEngine()`,
+  `newTableCharset()`, `fittingLength()`), never a prefix on a unique key.
+- Change only what the migration is for. Reaching a collation through `CHARACTER SET utf8mb4` converts
+  the column too and widens its keys (error 1071 in `2026_10_11_000000_make_file_groups_file_case_sensitive`
+  up to 3.5.12). Read charset, collation and length from `information_schema` and keep them; take
+  collation names from `information_schema.COLLATIONS` (`utf8_bin` on MySQL 5.7, `utf8mb3_bin` on 8.0),
+  and expect a config that says `utf8` where MySQL 8.0.30+ lists only `utf8mb3`.
+- A `Schema::create()` that fails after the table exists leaves it behind without its indexes, and the
+  next run skips a create guarded by `hasTable()`. Make sure the create cannot fail on a supported
+  configuration; where one already did, ship an idempotent repair
+  (`2026_12_05_000000_restore_file_groups_indexes`).
+- The installer runs `install/stubs/migrations`, artisan `core/database/migrations`: a migration in both
+  changes in both. A migration loads shared code by path (`require EVO_CORE_PATH . 'includes/...'`), not
+  through a new class: the web installer migrates before it rebuilds the authoritative classmap.
+- Pest runs on SQLite and never meets these limits. The `install` job of `ci.yml` installs on MySQL with
+  MyISAM as well (`EVO_DB_ENGINE`), and `upgrade.yml` upgrades a site turned MyISAM / utf8mb3
+  (`EVO_DB_LEGACY=myisam`, nightly and on demand); check a migration with MySQL DDL against both.
+
 ### Installing Evolution CMS packages
 
 Install Composer packages from the `core/` directory through the Evolution CMS package installer:
