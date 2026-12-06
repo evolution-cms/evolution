@@ -76,6 +76,13 @@ class Core extends AbstractLaravel implements Interfaces\CoreInterface
     public $pluginEvent = [];
 
     /**
+     * What the clearCache() call under way has cleared, null outside one.
+     *
+     * @var list<int|string>|null
+     */
+    private ?array $cacheCleared = null;
+
+    /**
      * @var array
      */
     public $configGlobal = []; // contains backup of settings overwritten by user-settings
@@ -4821,19 +4828,49 @@ class Core extends AbstractLaravel implements Interfaces\CoreInterface
      */
     public function clearCache($type = '', $report = false)
     {
+        // a list, or a listener that clears again, is reported by the outermost call alone
+        if ($this->cacheCleared !== null) {
+            $this->clearCacheOf($type, $report);
+
+            return;
+        }
+
+        $this->cacheCleared = [];
+        try {
+            $this->clearCacheOf($type, $report);
+            $cleared = $this->cacheCleared;
+            $ids = array_values(array_unique(array_filter($cleared, 'is_int')));
+            $allPages = count($ids) < count($cleared);
+            $this->invokeEvent('OnCacheCleared', [
+                'types' => $cleared,
+                // every page cache went with a type that is not an id ('', 'full', 'document' ...)
+                'all_pages' => $allPages,
+                'ids' => $allPages ? [] : $ids,
+            ]);
+        } finally {
+            $this->cacheCleared = null;
+        }
+    }
+
+    /**
+     * @param string|array $type see clearCache()
+     */
+    protected function clearCacheOf($type, $report): void
+    {
         $cache_dir = $this->bootstrapPath();
         // bootstrapPath() has no trailing separator; page cache files are named inside that folder
         $page_dir = rtrim($cache_dir, '/\\') . DIRECTORY_SEPARATOR;
 
         if (is_array($type)) {
             foreach ($type as $_) {
-                $this->clearCache($_, $report);
+                $this->clearCacheOf($_, $report);
             }
 
             return;
         }
 
         $isPage = is_scalar($type) && preg_match('@^[1-9]\d*$@', (string) $type);
+        $this->cacheCleared[] = $isPage ? (int) $type : (is_scalar($type) ? (string) $type : '');
 
         /*$this['command.view.clear']->handle();*/
         $path = $type === 'document' || $isPage ? '' : $this['config']['view.compiled'];
