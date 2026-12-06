@@ -29,6 +29,44 @@ class AuthServices
         return null;
     }
 
+    /**
+     * After a login: the login service sets or removes the remember cookie under one name, so a
+     * cookie left under the other name would go on filling in the form (with an old login name,
+     * or after "Remember me" was unticked). That one is removed.
+     */
+    public static function syncRememberCookies(): void
+    {
+        foreach (self::staleRememberCookies(headers_list(), $_COOKIE) as $name) {
+            setcookie($name, '', time() - 3600, MODX_BASE_URL);
+            unset($_COOKIE[$name]);
+        }
+    }
+
+    /**
+     * Remember cookies the browser sent that the response's own remember cookie leaves stale.
+     *
+     * @param string[] $headers headers of the response so far
+     * @param array $cookies cookies of the request
+     * @return string[]
+     */
+    public static function staleRememberCookies(array $headers, array $cookies): array
+    {
+        $written = null;
+        foreach ($headers as $header) {
+            if (preg_match('/^Set-Cookie:\s*(' . implode('|', self::REMEMBER_COOKIES) . ')=/i', $header, $match)) {
+                $written = strtolower($match[1]);
+            }
+        }
+        if ($written === null) {
+            return [];
+        }
+
+        return array_values(array_filter(
+            self::REMEMBER_COOKIES,
+            static fn (string $name) => $name !== $written && isset($cookies[$name])
+        ));
+    }
+
     public function __construct()
     {
         $this->user = User::find(EvolutionCMS()->getLoginUserID());
