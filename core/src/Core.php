@@ -5209,13 +5209,14 @@ class Core extends AbstractLaravel implements Interfaces\CoreInterface
                 break;
         }
 
-        // https://carbon.nesbot.com/
+        // UTC (+ the numeric server_offset_time), or the site timezone when the offset is automatic
+        $timezone = $this->timestampTimezone();
         if (empty($mode)) {
-            $strTime = Carbon::createFromTimestamp($timestamp, 'UTC')->format($dateFormat . ' H:i:s');
+            $strTime = Carbon::createFromTimestamp($timestamp, $timezone)->format($dateFormat . ' H:i:s');
         } elseif ($mode === 'dateOnly') {
-            $strTime = Carbon::createFromTimestamp($timestamp, 'UTC')->format($dateFormat);
+            $strTime = Carbon::createFromTimestamp($timestamp, $timezone)->format($dateFormat);
         } elseif ($mode === 'timeOnly') {
-            $strTime = Carbon::createFromTimestamp($timestamp, 'UTC')->format('H:i:s');
+            $strTime = Carbon::createFromTimestamp($timestamp, $timezone)->format('H:i:s');
         } elseif ($mode === 'formatOnly') {
             $strTime = $dateFormat;
         }
@@ -5267,7 +5268,10 @@ class Core extends AbstractLaravel implements Interfaces\CoreInterface
             $M = 0;
             $S = 0;
         }
-        $timeStamp = gmmktime($H, $M, $S, $m, $d, $Y);
+        // the zone toDateFormat() shows in, so that a date reads back as typed
+        $timeStamp = $this->usesAutomaticServerOffset()
+            ? Carbon::create($Y, $m, $d, $H, $M, $S, $this->timestampTimezone())->getTimestamp()
+            : gmmktime($H, $M, $S, $m, $d, $Y);
         $timeStamp = (int) $timeStamp;
         return $timeStamp;
     }
@@ -6849,6 +6853,61 @@ class Core extends AbstractLaravel implements Interfaces\CoreInterface
     }
 
     /**
+     * Whether server_offset_time is automatic (stored empty), read once the settings are loaded.
+     *
+     * @var bool|null
+     */
+    protected $automaticServerOffset = null;
+
+    /**
+     * Whether server_offset_time is automatic: the legacy layer then works in the site timezone.
+     *
+     * @since 3.6.1
+     */
+    public function usesAutomaticServerOffset(): bool
+    {
+        return $this->automaticServerOffset
+            ?? Support\ServerOffset::isAutomatic($this->config[Support\ServerOffset::SETTING] ?? null);
+    }
+
+    /**
+     * The timezone legacy timestamps (time() + server_offset_time) are shown and read in:
+     * the site timezone when the offset is automatic, UTC when it is a number.
+     *
+     * @since 3.6.1
+     */
+    public function timestampTimezone(): string
+    {
+        return Support\ServerOffset::timezone($this->usesAutomaticServerOffset(), $this->getConfig('site_timezone'));
+    }
+
+    /**
+     * Format a legacy timestamp (time() + server_offset_time) with a date() format.
+     *
+     * @since 3.6.1
+     */
+    public function formatTimestamp(int $timestamp, string $format): string
+    {
+        return Carbon::createFromTimestamp($timestamp, $this->timestampTimezone())->format($format);
+    }
+
+    /**
+     * Read the mode of server_offset_time and leave the offset in seconds in the configuration,
+     * so that code reading $config['server_offset_time'] always does arithmetic with a number.
+     */
+    protected function resolveServerOffset(bool $readMode): void
+    {
+        $name = Support\ServerOffset::SETTING;
+        $stored = $this['config']->has('cms.settings.' . $name)
+            ? $this['config']->get('cms.settings.' . $name)
+            : ($this->config[$name] ?? null);
+        if ($readMode) {
+            $this->automaticServerOffset = Support\ServerOffset::isAutomatic($stored);
+        }
+        $this->setConfig($name, $this->automaticServerOffset ? 0 : Support\ServerOffset::seconds($stored));
+    }
+
+    /**
      * Get Evolution CMS settings including, but not limited to, the system_settings table
      */
     public function getSettings()
@@ -6882,11 +6941,14 @@ class Core extends AbstractLaravel implements Interfaces\CoreInterface
         );
         $this->setConfig('site_timezone', $siteTimezone);
         $this['config']->set('app.timezone', $siteTimezone);
+        $this->resolveServerOffset(true);
 
         // now merge user settings into evo-configuration
         $this->getUserSettings();
         $this->setConfig('site_timezone', $siteTimezone);
+        $this->resolveServerOffset(false);
         $this->invokeEvent('OnLoadSettings', ['config' => &$this->config]);
+        $this->resolveServerOffset(false);
 
         // The backend builds ManagerTheme before reading factory defaults. Realign it
         // after per-user settings and OnLoadSettings have changed the configuration.
