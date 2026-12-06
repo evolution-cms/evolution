@@ -1343,9 +1343,11 @@ class Core extends AbstractLaravel implements Interfaces\CoreInterface
         foreach ($changed['published'] as $id) {
             $this->invokeEvent('OnDocPublished', ['docid' => $id]);
         }
+        if ($changed['unpublished'] !== []) {
+            // drop only these pages' caches instead of wiping the whole site, in one call
+            $this->clearCache(array_map('strval', $changed['unpublished']));
+        }
         foreach ($changed['unpublished'] as $id) {
-            // drop only this page's cache instead of wiping the whole site
-            $this->clearCache((string) $id);
             $this->invokeEvent('OnDocUnPublished', ['docid' => $id]);
         }
 
