@@ -74,6 +74,10 @@ if (isset($data) && count($data) > 0) {
     }
     // Without the permission check_files_onlogin (gated below) and its checksum stay as stored,
     // whatever the request carries.
+    // Switching server_offset_time between automatic and a number rewrites the stored times below.
+    $previousServerOffset = \EvolutionCMS\Models\SystemSetting::query()
+        ->where('setting_name', \EvolutionCMS\Support\ServerOffset::SETTING)
+        ->value('setting_value');
     foreach ($data as $k => $v) {
         if (isset($defaultSettings[$k])) {
             continue;
@@ -126,6 +130,10 @@ if (isset($data) && count($data) > 0) {
             case 'site_timezone':
                 $v = \EvolutionCMS\Support\SiteTimezone::resolve($v);
                 break;
+            case 'server_offset_time':
+                // empty is automatic, anything else whole seconds from UTC
+                $v = \EvolutionCMS\Support\ServerOffset::isAutomatic($v) ? '' : (string) (int) $v;
+                break;
             case 'smtppw':
                 if ($v !== '********************' && $v !== '') {
                     $v = trim($v);
@@ -144,6 +152,25 @@ if (isset($data) && count($data) > 0) {
 
         if (!empty($k)) {
             \EvolutionCMS\Models\SystemSetting::query()->updateOrCreate(['setting_name' => $k], ['setting_value' => $v]);
+        }
+    }
+
+    if (array_key_exists(\EvolutionCMS\Support\ServerOffset::SETTING, $data)
+        && !isset($defaultSettings[\EvolutionCMS\Support\ServerOffset::SETTING])
+    ) {
+        $convertedTimes = \EvolutionCMS\Support\ServerOffset::convertStoredTimes(
+            \Illuminate\Support\Facades\DB::connection(),
+            $previousServerOffset,
+            $data[\EvolutionCMS\Support\ServerOffset::SETTING],
+            $modx->config['site_timezone'] ?? null
+        );
+        if ($convertedTimes > 0) {
+            $modx->logEvent(0, 1, sprintf(
+                'server_offset_time changed from %s to %s: %d scheduled publish dates and event log times converted.',
+                \EvolutionCMS\Support\ServerOffset::isAutomatic($previousServerOffset) ? 'automatic' : (int) $previousServerOffset . ' s',
+                \EvolutionCMS\Support\ServerOffset::isAutomatic($data[\EvolutionCMS\Support\ServerOffset::SETTING]) ? 'automatic' : (int) $data[\EvolutionCMS\Support\ServerOffset::SETTING] . ' s',
+                $convertedTimes
+            ), 'System settings');
         }
     }
 

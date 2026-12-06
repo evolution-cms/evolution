@@ -59,7 +59,8 @@ it('uses the same timezone presenter and universal user join in list and details
         ->and($details)
         ->toContain('EventLog::formatStoredTimestamp(')
         ->toContain("getRawOriginal('createdon')")
-        ->toContain("getConfig('site_timezone')")
+        // UTC for a numeric server_offset_time, the site timezone when it is automatic
+        ->toContain('timestampTimezone()')
         ->toContain("ManagerTheme::getLexicon('eventlog_system_user')");
 });
 
