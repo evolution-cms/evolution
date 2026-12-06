@@ -206,6 +206,12 @@ is asked of the command (`isBundledComposer()`: `COMPOSER_BINARY`, the `PATH`, l
 are resolved), never of the way it was found; `plan()` and `planInstall()` refuse changes to
 `composerRuntimePackages()` for it, and `make:site` asks them on every update that runs it, custom
 packages or not (an update package's `vendor/` may differ from its lock: 3.5.8's does).
+Without a standalone Composer (`COMPOSER_BINARY`, the `PATH`, the usual install paths), `make:site`,
+`package:installrequire` and the web installer run that copy through PHP
+(`RunsComposerShell::bundledComposerCommand()`: an update package drops its executable bit), and `make:site`
+counts it as the vendor copy whatever the PHP binary is called (`runsBundledComposer()`). With no Composer at
+all `make:site` refuses before `moveFiles()`; a Composer the shell cannot start (exit 126 / 127) is reported as
+such, never as a dependency conflict.
 
 ### Installing Evolution CMS packages
 

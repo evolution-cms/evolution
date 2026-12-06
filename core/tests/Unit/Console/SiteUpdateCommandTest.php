@@ -137,10 +137,16 @@ test('site updater repairs composer vendor state before artisan commands', funct
     expect(strpos($source, 'buildCustomComposerUpdateCommand'))->toBeLessThan(strpos($source, '$this->composerInstallCommand()'));
     expect(strpos($source, '$this->composerInstallCommand()'))->toBeLessThan(strpos($source, '$this->composerDumpAutoloadCommand()'));
     expect(strpos($source, '$this->composerDumpAutoloadCommand()'))->toBeLessThan(strpos($source, "runCoreShellCommand('php artisan package:discover')"));
-    withoutBundledComposerOnPath(function () {
-        expect(invokeSiteUpdateMethod($this->command, 'composerInstallCommand'))
+    $withoutVendorCopy = new class extends SiteUpdateCommand {
+        protected function bundledComposerScript(): string
+        {
+            return sys_get_temp_dir() . '/no-such-dir-' . getmypid() . '/composer';
+        }
+    };
+    withoutBundledComposerOnPath(function () use ($withoutVendorCopy) {
+        expect(invokeSiteUpdateMethod($withoutVendorCopy, 'composerInstallCommand'))
             ->toBe('composer install --no-dev --no-interaction --prefer-dist --optimize-autoloader --classmap-authoritative --no-scripts');
-        expect(invokeSiteUpdateMethod($this->command, 'composerDumpAutoloadCommand'))
+        expect(invokeSiteUpdateMethod($withoutVendorCopy, 'composerDumpAutoloadCommand'))
             ->toBe('composer dump-autoload -o --no-dev --classmap-authoritative --no-scripts');
     });
 
@@ -182,7 +188,13 @@ test('site updater builds scoped composer update for custom packages', function 
         'bad package' => '',
         'seiger/scommerce' => '',
     ], true);
-    $command = withoutBundledComposerOnPath(fn () => invokeSiteUpdateMethod($this->command, 'buildCustomComposerUpdateCommand', [$arguments]));
+    $withoutVendorCopy = new class extends SiteUpdateCommand {
+        protected function bundledComposerScript(): string
+        {
+            return sys_get_temp_dir() . '/no-such-dir-' . getmypid() . '/composer';
+        }
+    };
+    $command = withoutBundledComposerOnPath(fn () => invokeSiteUpdateMethod($withoutVendorCopy, 'buildCustomComposerUpdateCommand', [$arguments]));
 
     // The builder quotes each package with escapeshellarg(), whose quoting style
     // is platform specific, so the expectation is quoted the same way.
@@ -827,6 +839,70 @@ function preflightWorkspace(): array
 }
 
 /**
+ * make:site on a server without a standalone Composer: nothing configured or on the PATH,
+ * the copy of core/vendor at $script (null: none either), started by $php.
+ *
+ * @param array<string, array{0: int, 1: string}> $answers Command fragment => exit code and output, first match wins.
+ */
+function siteUpdateWithoutComposer(?string $script, string $php = "'php'", string $customComposer = '', array $answers = []): SiteUpdateCommand
+{
+    return new class($script, $php, $customComposer, $answers) extends SiteUpdateCommand {
+        public array $commands = [];
+        public array $lines = [];
+
+        public function __construct(private ?string $script, private string $php, private string $customComposer, private array $answers)
+        {
+            parent::__construct();
+        }
+
+        protected function resolveComposerBinaryCommand(): ?string
+        {
+            return null;
+        }
+
+        protected function bundledComposerScript(): string
+        {
+            return $this->script ?? sys_get_temp_dir() . '/no-such-dir-' . getmypid() . '/composer';
+        }
+
+        protected function phpBinaryCommand(): string
+        {
+            return $this->php;
+        }
+
+        protected function customComposerJsonPath(): string
+        {
+            return $this->customComposer;
+        }
+
+        protected function execCoreShellCommand(string $command, ?array &$output = null): int
+        {
+            $this->commands[] = $command;
+            foreach ($this->answers as $fragment => [$exitCode, $text]) {
+                if (str_contains($command, $fragment)) {
+                    $output = explode("\n", $text);
+
+                    return $exitCode;
+                }
+            }
+            $output = [];
+
+            return 0;
+        }
+
+        public function line($string, $style = null, $verbosity = null)
+        {
+            $this->lines[] = (string) $string;
+        }
+
+        public function error($string, $verbosity = null)
+        {
+            $this->lines[] = 'ERROR ' . $string;
+        }
+    };
+}
+
+/**
  * @param array<string, array{0: int, 1: string}> $answers Command fragment => exit code and output, first match wins.
  */
 function preflightCommand(string $customComposer, array $answers, bool $allow = false, string $composer = 'composer'): SiteUpdateCommand
@@ -1157,4 +1233,78 @@ test('make:site checks the custom packages before it replaces a single file', fu
     expect(strpos($update, 'previousVersions($customPackageNames)'))->toBeLessThan(strpos($update, '$this->downloadUpdateArchive('))
         ->and(strpos($update, '$this->preflightComposer('))->toBeLessThan(strpos($update, 'self::moveFiles('))
         ->and($update)->toContain("if (\$customPackageUpdate === null) {\n                self::rmdirs(\$temp_dir);\n\n                return false;");
+});
+
+test('without a standalone Composer make:site runs the copy of core/vendor through PHP', function () {
+    [$workspace, $target] = preflightWorkspace();
+    $script = $workspace . '/composer';
+    file_put_contents($script, "#!/usr/bin/env php\n<?php\n");
+
+    try {
+        $command = siteUpdateWithoutComposer($script);
+        $bundled = "'php' " . escapeshellarg($script);
+
+        expect(invokeSiteUpdateMethod($command, 'composerInstallCommand'))->toStartWith($bundled . ' install ')
+            ->and(invokeSiteUpdateMethod($command, 'composerDumpAutoloadCommand'))->toStartWith($bundled . ' dump-autoload ')
+            ->and(invokeSiteUpdateMethod($command, 'buildCustomComposerUpdateCommand', ["'league/csv:9.18.0'"]))->toStartWith($bundled . ' update ');
+    } finally {
+        SiteUpdateCommand::rmdirs($workspace);
+    }
+});
+
+test('the vendor fallback is checked as the Composer of core/vendor whatever the PHP binary is called', function () {
+    [$workspace, $target] = preflightWorkspace();
+    $script = $workspace . '/composer';
+    file_put_contents($script, "#!/usr/bin/env php\n<?php\n");
+    $drift = [' install ' => [0, "Package operations: 0 installs, 1 update, 0 removals\n  - Downgrading symfony/finder (v7.4.20 => v7.4.14)"]];
+
+    try {
+        // isBundledComposer() does not take lsphp for PHP; the fallback still counts as the vendor copy.
+        $command = siteUpdateWithoutComposer($script, escapeshellarg('/opt/alt/php84/usr/bin/lsphp'), $workspace . '/custom-composer.json', $drift);
+        expect(invokeSiteUpdateMethod($command, 'preflightComposer', [$target, [], []]))->toBeNull()
+            ->and($command->commands)->toHaveCount(1)
+            ->and($command->commands[0])->toContain(' install ')->toContain('--dry-run')
+            ->and(implode("\n", $command->lines))->toContain('Composer of core/vendor runs on (symfony/finder)');
+
+        $clean = siteUpdateWithoutComposer($script, escapeshellarg('/opt/alt/php84/usr/bin/lsphp'), $workspace . '/custom-composer.json');
+        expect(invokeSiteUpdateMethod($clean, 'preflightComposer', [$target, [], []]))->toBe('')
+            ->and($clean->commands)->toHaveCount(1);
+    } finally {
+        SiteUpdateCommand::rmdirs($workspace);
+    }
+});
+
+test('with no Composer at all make:site refuses before it replaces a single file', function () {
+    [$workspace, $target] = preflightWorkspace();
+
+    try {
+        foreach ([[], ['league/csv']] as $packages) {
+            $command = siteUpdateWithoutComposer(null, "'php'", $workspace . '/custom-composer.json');
+            expect(invokeSiteUpdateMethod($command, 'preflightComposer', [$target, $packages, []]))->toBeNull()
+                ->and($command->commands)->toBe([])
+                ->and(implode("\n", $command->lines))->toContain('No Composer was found')->toContain('COMPOSER_BINARY')->toContain('Nothing was changed');
+        }
+    } finally {
+        SiteUpdateCommand::rmdirs($workspace);
+    }
+});
+
+test('a Composer the shell cannot start is reported as such, not as a dependency conflict', function () {
+    [$workspace, $target] = preflightWorkspace();
+
+    try {
+        foreach ([127 => 'sh: 1: /opt/composer: not found', 126 => 'sh: 1: /opt/composer: Permission denied'] as $exitCode => $text) {
+            $command = preflightCommand($workspace . '/custom-composer.json', [' install ' => [$exitCode, $text], ' update ' => [$exitCode, $text]], false, escapeshellarg('/opt/composer'));
+            expect(invokeSiteUpdateMethod($command, 'preflightComposer', [$target, ['league/csv'], ['league/csv' => '9.18.0']]))->toBeNull()
+                ->and(implode("\n", $command->lines))->toContain('Composer could not be started')->toContain($text)
+                ->not->toContain('could not resolve');
+        }
+
+        // A real conflict keeps its message.
+        $command = preflightCommand($workspace . '/custom-composer.json', [' update ' => [2, 'Your requirements could not be resolved']], false, escapeshellarg('/opt/composer'));
+        expect(invokeSiteUpdateMethod($command, 'preflightComposer', [$target, ['league/csv'], ['league/csv' => '9.18.0']]))->toBeNull()
+            ->and(implode("\n", $command->lines))->toContain('could not resolve');
+    } finally {
+        SiteUpdateCommand::rmdirs($workspace);
+    }
 });
