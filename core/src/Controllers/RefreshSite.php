@@ -50,8 +50,7 @@ class RefreshSite extends AbstractController implements ManagerTheme\PageControl
         $time = $core->timestamp();
         $published = $unpublished = [];
         if ($core->hasPermission('publish_document') === 1) {
-            $published = $this->publishDocuments($time);
-            $unpublished = $this->unPublishDocuments($time);
+            ['published' => $published, 'unpublished' => $unpublished] = Models\SiteContent::applyDueStatus($time);
         }
         $this->parameters = [
             'num_rows_pub' => count($published),
@@ -78,29 +77,4 @@ class RefreshSite extends AbstractController implements ManagerTheme\PageControl
         return true;
     }
 
-    /**
-     * @return int[] ids of the documents published
-     */
-    protected function publishDocuments(int $time) : array
-    {
-        $ids = Models\SiteContent::publishDocuments($time)->pluck('id')->map('intval')->all();
-        if ($ids !== []) {
-            Models\SiteContent::whereIn('id', $ids)->update(['published' => 1, 'publishedon' => $time]);
-        }
-
-        return $ids;
-    }
-
-    /**
-     * @return int[] ids of the documents unpublished
-     */
-    protected function unPublishDocuments(int $time) : array
-    {
-        $ids = Models\SiteContent::unPublishDocuments($time)->pluck('id')->map('intval')->all();
-        if ($ids !== []) {
-            Models\SiteContent::whereIn('id', $ids)->update(['published' => 0, 'publishedon' => 0]);
-        }
-
-        return $ids;
-    }
 }
