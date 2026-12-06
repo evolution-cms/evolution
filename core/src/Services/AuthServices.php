@@ -6,8 +6,28 @@ use \EvolutionCMS\Models\User;
 
 class AuthServices
 {
+    /**
+     * Cookies that keep the remembered manager login name, preferred first. The user-manager
+     * package still writes the pre-3.x "modx_" name.
+     */
+    public const REMEMBER_COOKIES = ['evo_remember_manager', 'modx_remember_manager'];
+
     /** @var User */
     public $user;
+
+    /**
+     * The login name remembered by "Remember me", or null.
+     */
+    public static function rememberedUsername(): ?string
+    {
+        foreach (self::REMEMBER_COOKIES as $name) {
+            if (isset($_COOKIE[$name]) && is_string($_COOKIE[$name])) {
+                return $_COOKIE[$name];
+            }
+        }
+
+        return null;
+    }
 
     public function __construct()
     {
@@ -87,7 +107,7 @@ class AuthServices
      */
     public function viaRemember()
     {
-        return isset($_COOKIE['evo_remember_manager']);
+        return self::rememberedUsername() !== null;
     }
 
     public function attempt($checked = [])
