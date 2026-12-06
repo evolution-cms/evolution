@@ -3591,12 +3591,11 @@ class Core extends AbstractLaravel implements Interfaces\CoreInterface
             }
         }
 
-        if (!$template) {
-            evo_register_shutdown([
-                &$this,
-                'postProcess'
-            ]); // tell PHP to call postProcess when it shuts down
-        }
+        // A template file is not cached (cacheable = 0 above), but OnWebPageComplete fires for it too.
+        evo_register_shutdown([
+            &$this,
+            'postProcess'
+        ]); // tell PHP to call postProcess when it shuts down
 
         // [!snippets!], [^stats^], tag cleanup, URL rewriting, escaped tag recovery.
         $this->outputContent(false, $this->runDocumentParser);
