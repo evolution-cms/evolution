@@ -291,3 +291,19 @@ test('a site without EvoUI retains its standalone Livewire provider', function (
 
     expect($app->registered)->toBe([Livewire\LivewireServiceProvider::class]);
 });
+
+test('hasEventListeners() sees plugins, listeners and providers declared for the event', function () {
+    $app = onDemandApp();
+    $app->pluginEvent = ['OnPluginOnly' => ['Some plugin'], 'OnUnbound' => []];
+    $app['events']->listen('evolution.OnListenerOnly', fn () => null);
+
+    expect($app->hasEventListeners('OnDocFormRender'))->toBeFalse()
+        ->and($app->hasEventListeners('OnUnbound'))->toBeFalse()
+        ->and($app->hasEventListeners(''))->toBeFalse()
+        ->and($app->hasEventListeners('OnPluginOnly'))->toBeTrue()
+        ->and($app->hasEventListeners('OnListenerOnly'))->toBeTrue()
+        // declared on demand: registered by the question, as invokeEvent() would
+        ->and($app->getProviders(EditorServiceProvider::class))->toBe([])
+        ->and($app->hasEventListeners('OnRichTextEditorInit'))->toBeTrue()
+        ->and($app->getProviders(EditorServiceProvider::class))->toHaveCount(1);
+});
