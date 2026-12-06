@@ -475,6 +475,33 @@ class SiteContent extends Eloquent\Model
     }
 
     /**
+     * Publishes and unpublishes the documents whose dates have passed. Each document is written by
+     * an update that repeats the due conditions, so a document another run changed first (Refresh
+     * site, the front end's scheduled sync) or whose dates were changed meanwhile is left alone and
+     * not reported: every transition is reported by exactly one caller.
+     *
+     * @return array{published: list<int>, unpublished: list<int>} the documents this call changed
+     */
+    public static function applyDueStatus(int $time): array
+    {
+        $published = [];
+        foreach (static::publishDocuments($time)->pluck('id') as $id) {
+            if (static::publishDocuments($time)->whereKey($id)->update(['published' => 1, 'publishedon' => $time]) === 1) {
+                $published[] = (int) $id;
+            }
+        }
+
+        $unpublished = [];
+        foreach (static::unPublishDocuments($time)->pluck('id') as $id) {
+            if (static::unPublishDocuments($time)->whereKey($id)->update(['published' => 0, 'publishedon' => 0]) === 1) {
+                $unpublished[] = (int) $id;
+            }
+        }
+
+        return ['published' => $published, 'unpublished' => $unpublished];
+    }
+
+    /**
      * @return Eloquent\Relations\HasMany
      */
     public function templateValues(): Eloquent\Relations\HasMany

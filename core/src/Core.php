@@ -1336,27 +1336,17 @@ class Core extends AbstractLaravel implements Interfaces\CoreInterface
      */
     protected function runPubStatusSync($timeNow)
     {
-        // documents that need publishing; a window whose unpub_date has passed too is over
-        // (the same scopes as Refresh site), so it is not published only to be unpublished
-        $resultPub = \EvolutionCMS\Models\SiteContent::publishDocuments($timeNow)->select('id')->get();
-        if ($resultPub->isNotEmpty()) {
-            \EvolutionCMS\Models\SiteContent::whereIn('id', $resultPub->pluck('id'))
-                ->update(['published' => 1, 'publishedon' => $timeNow]);
-            foreach ($resultPub as $rowPub) {
-                $this->invokeEvent('OnDocPublished', ['docid' => $rowPub->id]);
-            }
+        // a window whose unpub_date has passed too is over (the same scopes as Refresh site), so it is
+        // not published only to be unpublished; Refresh site may run at the same time, and each
+        // document is reported by the run that changed it
+        $changed = \EvolutionCMS\Models\SiteContent::applyDueStatus((int) $timeNow);
+        foreach ($changed['published'] as $id) {
+            $this->invokeEvent('OnDocPublished', ['docid' => $id]);
         }
-
-        // documents that need un-publishing
-        $resultUnpub = \EvolutionCMS\Models\SiteContent::unPublishDocuments($timeNow)->select('id')->get();
-        if ($resultUnpub->isNotEmpty()) {
-            \EvolutionCMS\Models\SiteContent::whereIn('id', $resultUnpub->pluck('id'))
-                ->update(['published' => 0, 'publishedon' => 0]);
-            foreach ($resultUnpub as $rowUnpub) {
-                // drop only this page's cache instead of wiping the whole site
-                $this->clearCache((string) $rowUnpub->id);
-                $this->invokeEvent('OnDocUnPublished', ['docid' => $rowUnpub->id]);
-            }
+        foreach ($changed['unpublished'] as $id) {
+            // drop only this page's cache instead of wiping the whole site
+            $this->clearCache((string) $id);
+            $this->invokeEvent('OnDocUnPublished', ['docid' => $id]);
         }
 
         // recalculate the next scheduled (un)publish time without clearing cache
