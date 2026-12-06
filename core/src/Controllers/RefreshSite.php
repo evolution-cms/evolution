@@ -48,22 +48,29 @@ class RefreshSite extends AbstractController implements ManagerTheme\PageControl
         // past their schedule are (un)published on the front end regardless
         // (Core::runPubStatusSync()), so the cache clear below still runs.
         $time = $core->timestamp();
+        $published = $unpublished = [];
         if ($core->hasPermission('publish_document') === 1) {
-            $this->parameters = [
-                'num_rows_pub' => $this->publishDocuments($time),
-                'num_rows_unpub' => $this->unPublishDocuments($time),
-            ];
-        } else {
-            $this->parameters = [
-                'num_rows_pub' => 0,
-                'num_rows_unpub' => 0,
-            ];
+            $published = $this->publishDocuments($time);
+            $unpublished = $this->unPublishDocuments($time);
         }
+        $this->parameters = [
+            'num_rows_pub' => count($published),
+            'num_rows_unpub' => count($unpublished),
+        ];
 
         ob_start();
         $core->clearCache('full', true);
         $this->parameters['cache_log'] = ob_get_contents();
         ob_end_clean();
+
+        // the same events as the scheduled transition (Core::runPubStatusSync()), once the
+        // cache no longer holds the old state, so a listener that purges or re-fetches sees the new one
+        foreach ($published as $id) {
+            $core->invokeEvent('OnDocPublished', ['docid' => $id]);
+        }
+        foreach ($unpublished as $id) {
+            $core->invokeEvent('OnDocUnPublished', ['docid' => $id]);
+        }
 
         // invoke OnSiteRefresh event
         $core->invokeEvent("OnSiteRefresh");
@@ -71,25 +78,29 @@ class RefreshSite extends AbstractController implements ManagerTheme\PageControl
         return true;
     }
 
-    protected function publishDocuments(int $time) : int
+    /**
+     * @return int[] ids of the documents published
+     */
+    protected function publishDocuments(int $time) : array
     {
-        $query = Models\SiteContent::publishDocuments($time);
+        $ids = Models\SiteContent::publishDocuments($time)->pluck('id')->map('intval')->all();
+        if ($ids !== []) {
+            Models\SiteContent::whereIn('id', $ids)->update(['published' => 1, 'publishedon' => $time]);
+        }
 
-        $count = $query->count();
-
-        $query->update(['published' => 1]);
-
-        return $count;
+        return $ids;
     }
 
-    protected function unPublishDocuments(int $time) : int
+    /**
+     * @return int[] ids of the documents unpublished
+     */
+    protected function unPublishDocuments(int $time) : array
     {
-        $query = Models\SiteContent::unPublishDocuments($time);
+        $ids = Models\SiteContent::unPublishDocuments($time)->pluck('id')->map('intval')->all();
+        if ($ids !== []) {
+            Models\SiteContent::whereIn('id', $ids)->update(['published' => 0, 'publishedon' => 0]);
+        }
 
-        $count = $query->count();
-
-        $query->update(['published' => 0]);
-
-        return $count;
+        return $ids;
     }
 }
