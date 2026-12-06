@@ -52,3 +52,31 @@ it('reads the remembered login name from either cookie name', function (array $c
     'none' => [[], null],
     'not a string' => [['modx_remember_manager' => ['x']], null],
 ]);
+
+// The login service writes one name; a cookie under the other one would keep filling in the form.
+it('removes the remember cookie the login did not write', function (array $headers, array $expected) {
+    $both = ['evo_remember_manager' => 'old-name', 'modx_remember_manager' => 'old-name'];
+
+    expect(AuthServices::staleRememberCookies($headers, $both))->toBe($expected);
+})->with([
+    'pinned user-manager remembers a new name' => [
+        ['Set-Cookie: modx_remember_manager=new-name; expires=Mon, 06 Dec 2027 15:00:00 GMT; Max-Age=31536000; path=/; HttpOnly'],
+        ['evo_remember_manager'],
+    ],
+    'pinned user-manager forgets (unticked)' => [
+        ['Set-Cookie: modx_remember_manager=deleted; expires=Thu, 01 Jan 1970 00:00:01 GMT; Max-Age=0; path=/'],
+        ['evo_remember_manager'],
+    ],
+    'a writer of the core name' => [
+        ['Set-Cookie: modx_remember_manager=deleted; Max-Age=0; path=/', 'Set-Cookie: evo_remember_manager=new-name; path=/'],
+        ['modx_remember_manager'],
+    ],
+    'no remember cookie written' => [['Set-Cookie: evo_session=abc; path=/'], []],
+]);
+
+it('leaves cookies the browser does not have alone', function () {
+    expect(AuthServices::staleRememberCookies(
+        ['Set-Cookie: modx_remember_manager=new-name; path=/'],
+        ['modx_remember_manager' => 'old-name']
+    ))->toBe([]);
+});
