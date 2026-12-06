@@ -16,7 +16,7 @@ use Illuminate\Database\ConnectionInterface;
  * UTC plus the offset, and the legacy layer shows and reads them as UTC, never in the server's or the
  * site's timezone.
  *
- * @since 3.5.13
+ * @since 3.6.1
  */
 final class ServerOffset
 {

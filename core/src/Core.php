@@ -6934,7 +6934,7 @@ class Core extends AbstractLaravel implements Interfaces\CoreInterface
     /**
      * Whether server_offset_time is automatic: the legacy layer then works in the site timezone.
      *
-     * @since 3.5.13
+     * @since 3.6.1
      */
     public function usesAutomaticServerOffset(): bool
     {
@@ -6946,7 +6946,7 @@ class Core extends AbstractLaravel implements Interfaces\CoreInterface
      * The timezone legacy timestamps (time() + server_offset_time) are shown and read in:
      * the site timezone when the offset is automatic, UTC when it is a number.
      *
-     * @since 3.5.13
+     * @since 3.6.1
      */
     public function timestampTimezone(): string
     {
@@ -6956,7 +6956,7 @@ class Core extends AbstractLaravel implements Interfaces\CoreInterface
     /**
      * Format a legacy timestamp (time() + server_offset_time) with a date() format.
      *
-     * @since 3.5.13
+     * @since 3.6.1
      */
     public function formatTimestamp(int $timestamp, string $format): string
     {
