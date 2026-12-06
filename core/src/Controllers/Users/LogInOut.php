@@ -90,6 +90,7 @@ class LogInOut extends AbstractController implements ManagerTheme\PageController
                 exit();
             }
         }
+        \EvolutionCMS\Services\AuthServices::syncRememberCookies();
         $log = new \EvolutionCMS\Legacy\LogHandler();
         $log->initAndWriteLog('Logged in', $user->id, $user->username, '58', '-', 'EVO');
 
@@ -146,6 +147,8 @@ class LogInOut extends AbstractController implements ManagerTheme\PageController
             jsAlert($exception->getMessage());
             exit();
         }
+
+        \EvolutionCMS\Services\AuthServices::syncRememberCookies();
 
         // hashLogin() clears the token; drop the expiry with it so no stale deadline
         // is left behind on the row.

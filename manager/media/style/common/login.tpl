@@ -60,7 +60,7 @@
 </head>
 <body>
 <div id="mx_loginbox">
-    <form method="post" name="loginfrm" id="loginfrm" action="processors/login.processor.php">
+    <form method="post" name="loginfrm" id="loginfrm" action="?a=0">
         [+OnManagerLoginFormPrerender+]
         <fieldset>
             <div class="text-center">
@@ -117,7 +117,7 @@
     form.onsubmit = function(e) {
         form.submitButton.classList.add('scaleX');
         var xhr = new XMLHttpRequest();
-        xhr.open('POST', 'processors/login.processor.php', true);
+        xhr.open('POST', '?a=0', true);
         xhr.setRequestHeader('Content-Type', 'application/x-www-form-urlencoded');
         xhr.onload = function() {
             if(this.readyState === 4) {
@@ -132,7 +132,13 @@
                 }
             }
         };
-        xhr.send('ajax=1&username=' + encodeURIComponent(form.username.value) + '&password=' + encodeURIComponent(form.password.value) + (form.captcha_code ? '&captcha_code=' + encodeURIComponent(form.captcha_code.value) : ''));
+        // every named field, so plugin widgets (OnManagerLoginFormRender) arrive too
+        var body = new URLSearchParams(new FormData(form));
+        body.set('ajax', '1');
+        if (form.rememberme && !form.rememberme.checked) {
+            body.set('rememberme', '0');
+        }
+        xhr.send(body.toString());
         e.preventDefault();
     }
     /* ]]> */
