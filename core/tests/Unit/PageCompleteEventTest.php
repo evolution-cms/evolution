@@ -22,9 +22,12 @@ class PageCompleteCore extends Core
         return $this->settings[$name] ?? $default;
     }
 
+    public array $params = [];
+
     public function invokeEvent($evtName, $extParams = [])
     {
         $this->fired[] = $evtName;
+        $this->params[] = $extParams;
 
         return false;
     }
@@ -53,4 +56,46 @@ it('fires OnWebPageComplete for a template-file page without caching it', functi
     $core->postProcess();
 
     expect($core->fired)->toBe(['OnWebPageComplete']);
+});
+
+it('tells the document, the status and whether the page came from the cache', function (int $generated, bool $fromCache) {
+    $core = new PageCompleteCore();
+    $core->documentIdentifier = 5;
+    $core->documentGenerated = $generated;
+    $core->documentObject = ['id' => 5, 'type' => 'document', 'published' => 1, 'cacheable' => 0];
+
+    $core->postProcess();
+
+    // the CLI has no response code; a web request reports its own
+    expect($core->params)->toBe([['docid' => 5, 'http_status' => 200, 'from_cache' => $fromCache]]);
+})->with([
+    'generated' => [1, false],
+    'from the page cache' => [0, true],
+]);
+
+it('tells OnPageNotFound the request', function () {
+    $server = $_SERVER;
+    $_SERVER['REQUEST_URI'] = '/old-path?utm=x';
+    $_SERVER['REQUEST_METHOD'] = 'HEAD';
+    $core = new class extends PageCompleteCore {
+        public function setSystemCacheKey(string $systemCacheKey): void
+        {
+        }
+
+        public function sendForward($id, $responseCode = '')
+        {
+            throw new RuntimeException('forwarded');
+        }
+    };
+
+    try {
+        $core->sendErrorPage();
+    } catch (Throwable) {
+        // what follows the event (the forward to the error page) needs a running site
+    } finally {
+        $_SERVER = $server;
+    }
+
+    expect($core->fired[0])->toBe('OnPageNotFound')
+        ->and($core->params[0])->toBe(['request_uri' => '/old-path?utm=x', 'request_method' => 'HEAD']);
 });

@@ -816,8 +816,11 @@ class Core extends AbstractLaravel implements Interfaces\CoreInterface
     {
         $this->setSystemCacheKey('notfound');
         if (!$noEvent) {
-            // invoke OnPageNotFound event
-            $this->invokeEvent('OnPageNotFound');
+            // the request a plugin may redirect or log (a URL that moved, a scanner's probe)
+            $this->invokeEvent('OnPageNotFound', [
+                'request_uri' => is_string($_SERVER['REQUEST_URI'] ?? null) ? $_SERVER['REQUEST_URI'] : '',
+                'request_method' => is_string($_SERVER['REQUEST_METHOD'] ?? null) ? $_SERVER['REQUEST_METHOD'] : 'GET',
+            ]);
         }
         $url = UrlProcessor::getNotFoundPageId();
 
@@ -1478,8 +1481,14 @@ class Core extends AbstractLaravel implements Interfaces\CoreInterface
             }
         }
 
-        // Useful for example to external page counters/stats packages
-        $this->invokeEvent('OnWebPageComplete');
+        // Useful for example to external page counters/stats packages. The names are prefixed: a plugin's
+        // own properties of the same name would be overwritten by them.
+        $status = http_response_code();
+        $this->invokeEvent('OnWebPageComplete', [
+            'docid' => (int) $this->documentIdentifier,
+            'http_status' => is_int($status) ? $status : 200,
+            'from_cache' => !$this->documentGenerated,
+        ]);
 
         // end post processing
     }
