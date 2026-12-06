@@ -688,6 +688,8 @@ if (isset($action)) {
                                         'menuindex' => $key,
                                     ]);
                                 }
+                                // after the cache clear below, with the move events
+                                $sorted = $menuindex;
                             } else {
                                 // TODO: max(*) menuindex
                             }
@@ -701,6 +703,7 @@ if (isset($action)) {
                                     'new_parent' => $parent,
                                 ]);
                                 evo()->clearCache('document');
+                                \EvolutionCMS\Support\DocumentSort::announce((int) $parent, $sorted ?? []);
                             }
                         }
                     }

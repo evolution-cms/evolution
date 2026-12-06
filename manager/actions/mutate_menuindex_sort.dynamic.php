@@ -51,6 +51,7 @@ if (isset($_POST['listSubmitted'])) {
             }
         }
         evo()->clearCache('document');
+        \EvolutionCMS\Support\DocumentSort::announce((int) $id, $docIds, (bool) $reset);
     }
 }
 
