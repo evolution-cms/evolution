@@ -242,10 +242,10 @@ class EventLog extends BaseModel
     }
 
     /**
-     * Format the stored legacy event timestamp in the selected site timezone.
+     * Format the stored legacy event timestamp in the given timezone.
      *
-     * Event timestamps historically include server_offset_time when they are written,
-     * so presentation must not add that legacy offset a second time.
+     * Event timestamps include server_offset_time when they are written, so presentation must not
+     * add it a second time: callers pass Core::timestampTimezone() (UTC for a numeric offset).
      *
      * @since 3.5.8
      */
@@ -282,7 +282,7 @@ class EventLog extends BaseModel
     {
         return static::formatStoredTimestamp(
             $timestamp,
-            evo()->getConfig('site_timezone'),
+            evo()->timestampTimezone(),
             evo()->normalizeFormat()
         );
     }
