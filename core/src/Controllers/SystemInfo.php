@@ -123,11 +123,13 @@ class SystemInfo extends AbstractController implements ManagerTheme\PageControll
             ],
             'localtime' => [
                 'is_lexicon' => true,
-                'data' => date('H:i:s', time() + $this->managerTheme->getCore()->getConfig('server_offset_time'))
+                'data' => $this->managerTheme->getCore()->formatTimestamp($this->managerTheme->getCore()->timestamp(), 'H:i:s')
             ],
             'serveroffset' => [
                 'is_lexicon' => true,
-                'data' => $this->managerTheme->getCore()->getConfig('server_offset_time') / (60 * 60) . ' h'
+                'data' => $this->managerTheme->getCore()->usesAutomaticServerOffset()
+                    ? $this->managerTheme->getLexicon('serveroffset_automatic')
+                    : 'UTC ' . sprintf('%+g', $this->managerTheme->getCore()->getConfig('server_offset_time') / (60 * 60)) . ' h'
             ],
             'database_name'      => [
                 'is_lexicon' => true,
