@@ -108,7 +108,8 @@ return [
     'server_protocol' => 'http',
     'settings_version' => 0,
     'site_timezone' => date_default_timezone_get(),
-    'server_offset_time' => 0,
+    // empty: automatic, from site_timezone; a number: seconds from UTC (Support\ServerOffset)
+    'server_offset_time' => '',
     'default_template' => 0,
     'publish_default' => '0',
     'cache_default' => '1',
