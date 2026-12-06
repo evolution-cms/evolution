@@ -59,7 +59,9 @@ class OverduePubSyncCore extends Core
 
     public function clearCache($type = '', $report = false)
     {
-        $this->clearedCaches[] = (string) $type;
+        foreach ((array) $type as $one) {
+            $this->clearedCaches[] = (string) $one;
+        }
     }
 
     public function bootstrapPath($path = '')
