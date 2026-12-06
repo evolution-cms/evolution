@@ -48,7 +48,7 @@ it('runs the due (un)publish on Refresh site only with publish_document, but sti
 
     $process = strpos($source, 'public function process()');
     $gate = strpos($source, "hasPermission('publish_document')", $process);
-    $publish = strpos($source, '$this->publishDocuments($time)', $process);
+    $publish = strpos($source, 'SiteContent::applyDueStatus($time)', $process);
     $skip = strpos($source, '$published = $unpublished = [];', $process);
     $clear = strpos($source, "clearCache('full'", $process);
 
