@@ -10,7 +10,7 @@ use Illuminate\Routing\Contracts\CallableDispatcher as CallableDispatcherContrac
 use Illuminate\Routing\Router;
 use Symfony\Component\HttpFoundation\Response;
 
-function managerRouteDispatch(Request $request, ?Closure $module = null): Response
+function managerRouteDispatch(Request $request, ?Closure $module = null, array &$events = []): Response
 {
     $container = new Container();
     $container->instance(Request::class, $request);
@@ -21,7 +21,14 @@ function managerRouteDispatch(Request $request, ?Closure $module = null): Respon
         $router->get('modules/{id}', $module);
     }
 
-    $theme = new class(Mockery::mock(CoreInterface::class), 'default') extends ManagerTheme {
+    $core = Mockery::mock(CoreInterface::class);
+    $core->shouldReceive('invokeEvent')->andReturnUsing(function ($name, $params = []) use (&$events) {
+        $events[] = [$name, $params];
+
+        return ['a listener answer'];
+    });
+
+    $theme = new class($core, 'default') extends ManagerTheme {
         public function __construct($core, $theme)
         {
             $this->core = $core;
@@ -65,3 +72,24 @@ test('a fault inside a route still reaches the error handler', function () {
         fn () => throw new RuntimeException('module failed')
     );
 })->throws(RuntimeException::class, 'module failed');
+
+test('a path no manager route takes is told to OnManagerPageNotFound, the answer stays fixed', function () {
+    $events = [];
+    $response = managerRouteDispatch(
+        Request::create('/wp-login.php?x=1', 'POST', [], [], [], ['REMOTE_ADDR' => '203.0.113.7', 'HTTP_X_FORWARDED_FOR' => '198.51.100.1']),
+        null,
+        $events
+    );
+
+    expect($events)->toBe([['OnManagerPageNotFound', ['request_uri' => '/wp-login.php?x=1', 'request_method' => 'POST', 'ip' => '203.0.113.7']]])
+        ->and($response->getStatusCode())->toBe(404)
+        ->and($response->getContent())->toBe('Not Found');
+});
+
+test('a route that exists or a wrong method is not a missing page', function () {
+    $events = [];
+    managerRouteDispatch(Request::create('/'), null, $events);
+    managerRouteDispatch(Request::create('/', 'DELETE'), null, $events);
+
+    expect($events)->toBe([]);
+});
