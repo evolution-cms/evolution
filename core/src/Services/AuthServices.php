@@ -37,7 +37,7 @@ class AuthServices
     public static function syncRememberCookies(): void
     {
         foreach (self::staleRememberCookies(headers_list(), $_COOKIE) as $name) {
-            setcookie($name, '', time() - 3600, MODX_BASE_URL);
+            setcookie($name, '', time() - 3600, EVO_BASE_URL);
             unset($_COOKIE[$name]);
         }
     }
