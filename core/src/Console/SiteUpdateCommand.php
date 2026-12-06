@@ -1348,8 +1348,16 @@ EXAMPLES;
      */
     protected function preflightComposer(string $targetCore, array $packages, array $previous): ?string
     {
+        // Every update runs Composer after moveFiles(); without one it would stop there.
+        if (!$this->composerFound()) {
+            $this->error('No Composer was found: neither COMPOSER_BINARY, composer on the PATH nor core/vendor/bin/composer.'
+                . ' Set COMPOSER_BINARY to a Composer executable. Nothing was changed.');
+
+            return null;
+        }
+
         $composer = $this->composerBinaryCommand();
-        $bundled = $this->customComposerPackages()->isBundledComposer($composer);
+        $bundled = $this->runsBundledComposer($composer);
         if ($packages === [] && !$bundled) {
             return '';
         }
@@ -1483,10 +1491,39 @@ EXAMPLES;
      */
     protected function composerBinaryCommand(): string
     {
-        $command = $this->resolveComposerBinaryCommand() ?? 'composer';
+        $command = $this->resolveComposerBinaryCommand();
+        if ($command === null) {
+            return $this->bundledComposerCommand() ?? 'composer';
+        }
         $script = $this->customComposerPackages()->bundledPhpScript($command);
 
         return $script === null ? $command : $this->phpBinaryCommand() . ' ' . escapeshellarg($script);
+    }
+
+    /**
+     * Whether any Composer can run: a configured or system one, or the copy of core/vendor.
+     *
+     * @since 3.5.13
+     * @return bool
+     */
+    protected function composerFound(): bool
+    {
+        return $this->resolveComposerBinaryCommand() !== null || $this->bundledComposerCommand() !== null;
+    }
+
+    /**
+     * Whether a Composer command runs the copy of core/vendor, which must not replace its own packages.
+     *
+     * The fallback counts by where it came from: isBundledComposer() recognises a PHP
+     * binary in front of the script only by a name such as php8.4, not lsphp or php-cli.
+     *
+     * @since 3.5.13
+     * @param string $composer Composer command safe for shell usage.
+     * @return bool
+     */
+    protected function runsBundledComposer(string $composer): bool
+    {
+        return $composer === $this->bundledComposerCommand() || $this->customComposerPackages()->isBundledComposer($composer);
     }
 
     /**
