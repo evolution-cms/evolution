@@ -49,7 +49,7 @@ it('runs the due (un)publish on Refresh site only with publish_document, but sti
     $process = strpos($source, 'public function process()');
     $gate = strpos($source, "hasPermission('publish_document')", $process);
     $publish = strpos($source, '$this->publishDocuments($time)', $process);
-    $skip = strpos($source, "'num_rows_pub' => 0", $process);
+    $skip = strpos($source, '$published = $unpublished = [];', $process);
     $clear = strpos($source, "clearCache('full'", $process);
 
     expect($process)->not->toBeFalse()
@@ -57,8 +57,9 @@ it('runs the due (un)publish on Refresh site only with publish_document, but sti
         // the state-changing (un)publish sits behind the permission gate
         ->and($publish)->not->toBeFalse()
         ->and($gate)->toBeLessThan($publish)
-        // an explicit no-op branch for a user without the right
+        // nothing is (un)published for a user without the right (RefreshSiteTest runs it)
         ->and($skip)->not->toBeFalse()
+        ->and($skip)->toBeLessThan($gate)
         // the cache clear runs after the branch, for empty_cache holders either way
         ->and($clear)->not->toBeFalse()
         ->and($publish)->toBeLessThan($clear)
