@@ -10,6 +10,13 @@ use EvolutionCMS\Interfaces\ManagerTheme;
 
 class LogInOut extends AbstractController implements ManagerTheme\PageControllerInterface
 {
+    /** Reasons OnManagerLoginFailed reports. */
+    public const FAILED_CAPTCHA = 'captcha';
+    public const FAILED_INVALID = 'invalid';
+    public const FAILED_REFUSED = 'refused';
+    public const FAILED_TWO_FACTOR = 'two_factor';
+    public const FAILED_RECOVERY_LINK = 'recovery_link';
+
     protected $view = '';
 
     /**
@@ -78,9 +85,11 @@ class LogInOut extends AbstractController implements ManagerTheme\PageController
     {
         if (EvolutionCMS()->getConfig('use_captcha') == 1) {
             if (!isset ($_SESSION['veriword'])) {
+                static::reportFailure(self::FAILED_CAPTCHA, $_POST['username'] ?? '');
                 jsAlert(\Lang::get('global.login_processor_captcha_config'));
                 exit();
             } elseif ($_SESSION['veriword'] != $_POST['captcha_code']) {
+                static::reportFailure(self::FAILED_CAPTCHA, $_POST['username'] ?? '');
                 jsAlert(\Lang::get('global.login_processor_bad_code'));
                 exit();
             }
@@ -89,15 +98,46 @@ class LogInOut extends AbstractController implements ManagerTheme\PageController
             $user = \UserManager::login($_POST);
         } catch (ServiceActionException $exception) {
             $this->goToSecondFactor($exception);
+            if ($exception->getCode() !== SecondFactor::PENDING) {
+                static::reportFailure(self::FAILED_REFUSED, $_POST['username'] ?? '');
+            }
             jsAlert($exception->getMessage());
             exit();
         } catch (ServiceValidationException $exception) {
+            static::reportFailure(self::FAILED_INVALID, $_POST['username'] ?? '');
             foreach ($exception->getValidationErrors() as $error){
                 jsAlert($error[0]);
                 exit();
             }
         }
         $this->redirectAfterLogin($this->finishLogin($user));
+    }
+
+    /**
+     * Tells OnManagerLoginFailed listeners (an address blocker, an audit log) that a manager login
+     * was refused. Never the password, the captcha or a code, only what is safe to keep.
+     *
+     * @param string $reason one of the FAILED_* constants
+     * @param mixed $username the login name as posted
+     */
+    public static function reportFailure(string $reason, $username): void
+    {
+        evo()->invokeEvent('OnManagerLoginFailed', static::failureParameters($reason, $username));
+    }
+
+    /**
+     * @param mixed $username
+     * @return array{username: string, reason: string, ip: string}
+     */
+    public static function failureParameters(string $reason, $username): array
+    {
+        return [
+            // posted by anyone: a scalar, cut to the length of the users.username column
+            'username' => is_scalar($username) ? mb_substr(trim((string) $username), 0, 255) : '',
+            'reason' => $reason,
+            // the address the login throttle counts, not a forwarded header
+            'ip' => is_string($_SERVER['REMOTE_ADDR'] ?? null) ? $_SERVER['REMOTE_ADDR'] : '',
+        ];
     }
 
     /**
@@ -109,6 +149,8 @@ class LogInOut extends AbstractController implements ManagerTheme\PageController
      */
     protected function finishLogin($user, string $stage = LoginPipeline::STAGE_LOGIN): string
     {
+        \EvolutionCMS\Services\AuthServices::syncRememberCookies();
+
         if ($stage === LoginPipeline::STAGE_HASH_LOGIN) {
             return EVO_MANAGER_URL . '#?a=28';
         }
@@ -171,6 +213,7 @@ class LogInOut extends AbstractController implements ManagerTheme\PageController
         $user = $recovery->findByToken($hash);
 
         if (is_null($user)) {
+            static::reportFailure(self::FAILED_RECOVERY_LINK, '');
             jsAlert(\Lang::get('global.login_processor_hash_expired'));
             exit();
         }
@@ -179,9 +222,14 @@ class LogInOut extends AbstractController implements ManagerTheme\PageController
             \UserManager::hashLogin($_GET);
         } catch (ServiceActionException $exception) {
             $this->goToSecondFactor($exception);
+            if ($exception->getCode() !== SecondFactor::PENDING) {
+                static::reportFailure(self::FAILED_RECOVERY_LINK, $user->username);
+            }
             jsAlert($exception->getMessage());
             exit();
         }
+
+        \EvolutionCMS\Services\AuthServices::syncRememberCookies();
 
         // hashLogin() clears the token; drop the expiry with it so no stale deadline
         // is left behind on the row.

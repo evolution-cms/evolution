@@ -177,13 +177,29 @@ class TwoFactor extends AbstractController implements ManagerTheme\PageControlle
                     $service->resend($context);
                     break;
                 default:
-                    return [$service->complete($context, static::postedCode()), ''];
+                    return [static::complete($service, $context), ''];
             }
         } catch (ServiceActionException $exception) {
             return [null, $exception->getMessage()];
         }
 
         return [null, ''];
+    }
+
+    /**
+     * A wrong second factor of a manager login is a failed login (OnManagerLoginFailed).
+     */
+    protected static function complete(Service $service, string $context): array
+    {
+        $userId = $context === 'mgr' ? (int) ($service->pending($context)['user'] ?? 0) : 0;
+        try {
+            return $service->complete($context, static::postedCode());
+        } catch (ServiceActionException $exception) {
+            if ($userId > 0) {
+                LogInOut::reportFailure(LogInOut::FAILED_TWO_FACTOR, (string) User::query()->whereKey($userId)->value('username'));
+            }
+            throw $exception;
+        }
     }
 
     protected static function postedCode(): string
