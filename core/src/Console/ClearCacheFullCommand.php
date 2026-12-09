@@ -34,6 +34,8 @@ class ClearCacheFullCommand extends Command
         }
 
         evo()->clearCache('full');
+        // the same refresh as the manager's "Refresh site", so listeners (CDN purge, search index) hear of it
+        evo()->invokeEvent('OnSiteRefresh');
         $this->info('Cache clear');
     }
 }

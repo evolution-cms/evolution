@@ -29,6 +29,7 @@ beforeEach(function () {
     // the EVO_CLASS constant path is never reached.
     global $evo;
     $evo = Mockery::mock(MockDocumentParser::class);
+    $evo->shouldReceive('invokeEvent')->andReturn(false)->byDefault();
     $this->modx = $evo;
 
     // Create the command instance
@@ -198,4 +199,22 @@ test('handle clears all caches in correct order', function () {
     if (file_exists($tempPackages)) {
         unlink($tempPackages);
     }
+});
+
+test('handle fires OnSiteRefresh after the cache is cleared', function () {
+    $this->app->shouldReceive('getCachedServicesPath')->andReturn('/non/existent/services.php');
+    $this->app->shouldReceive('getCachedPackagesPath')->andReturn('/non/existent/packages.php');
+
+    $calls = [];
+    $this->modx->shouldReceive('clearCache')->once()->with('full')->andReturnUsing(function () use (&$calls) {
+        $calls[] = 'clearCache';
+    });
+    $this->modx->shouldReceive('invokeEvent')->once()->with('OnSiteRefresh')->andReturnUsing(function () use (&$calls) {
+        $calls[] = 'OnSiteRefresh';
+        return false;
+    });
+
+    $this->command->handle();
+
+    expect($calls)->toBe(['clearCache', 'OnSiteRefresh']);
 });
