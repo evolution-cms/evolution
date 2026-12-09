@@ -7,7 +7,7 @@
 # enough to prove the installed site answers. Which web server serves it is what
 # the Salo images in .github/docker/Dockerfile are for.
 ARG PHP_VERSION=8.4
-FROM php:${PHP_VERSION}-cli
+FROM php:${PHP_VERSION}-cli AS runtime
 
 # libpq/libzip/libicu are the build inputs of the extensions below; the -dev
 # packages stay out of the final image only in multi stage builds, and a CI
@@ -36,6 +36,8 @@ RUN { \
 
 COPY --from=composer:2 /usr/bin/composer /usr/local/bin/composer
 ENV COMPOSER_ALLOW_SUPERUSER=1
+
+FROM runtime AS tests
 
 WORKDIR /var/www/html
 
