@@ -63,6 +63,12 @@ The [CI workflow](.github/workflows/ci.yml) runs static analysis and unit tests 
 
 Use the latest patch release of your chosen PHP version. See the [PHP support lifecycle](https://www.php.net/supported-versions.php) for maintenance and security support dates.
 
+### Offline bundles with Extras
+
+Open **Actions → Evo Extras offline bundle → Run workflow**. Set `EVO_REF` to an Evo branch such as `3.5.x` or `3.6.x`, or to a release tag such as `3.5.12`. Enter comma-separated Composer package names in `EVO_EXTRAS`, for example `evolution-cms/emcp,elcreator/aimage`. The chosen packages must support the target version of Evo.
+
+The workflow builds an archive with the resolved production dependencies and checks installation, asset publishing, and migrations in a container without network access. The run summary contains a download link and the offline installation steps. Configure package credentials in the target environment.
+
 ## Update and switch versions
 
 A site can move between a release (such as `3.5.9`), a development branch (such as `3.6.x`) and a fork in either direction. The target version must support the server's PHP version. Take a database backup first: a switch back to an older release keeps the database schema of the newer one.

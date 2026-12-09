@@ -16,13 +16,39 @@ trait RunsComposerShell
      * Some shared-hosting environments expose Composer only as a shell alias such
      * as ~/.composer/composer. PHP executes update commands through /bin/sh, where
      * interactive bash aliases are not available, so we need a real executable path.
+     * Without any, the Composer that core/vendor ships is run through PHP.
      *
      * @since 3.5.7
      * @return string Composer command safe for shell usage.
      */
     protected function composerBinaryCommand(): string
     {
-        return $this->resolveComposerBinaryCommand() ?? 'composer';
+        return $this->resolveComposerBinaryCommand() ?? $this->bundledComposerCommand() ?? 'composer';
+    }
+
+    /**
+     * The Composer that core/vendor ships (composer/composer is a core requirement), run through PHP.
+     *
+     * Through PHP because an update package does not keep the executable bit of
+     * vendor/bin/composer.
+     *
+     * @since 3.5.13
+     * @return string|null Composer command safe for shell usage, or null when core/vendor has none.
+     */
+    protected function bundledComposerCommand(): ?string
+    {
+        $script = $this->bundledComposerScript();
+
+        return is_file($script) ? $this->phpBinaryCommand() . ' ' . escapeshellarg($script) : null;
+    }
+
+    /**
+     * @since 3.5.13
+     * @return string Path of vendor/bin/composer in the core directory.
+     */
+    protected function bundledComposerScript(): string
+    {
+        return (defined('EVO_CORE_PATH') ? EVO_CORE_PATH : dirname(__DIR__, 2) . '/') . 'vendor/bin/composer';
     }
 
     /**

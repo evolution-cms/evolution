@@ -103,7 +103,7 @@ jobs:
         uses: shivammathur/setup-php@v2
         with:
           php-version: ${{ matrix.php }}
-          extensions: ${{ env.PHP_EXTENSIONS }}
+          extensions: ${{ env.PHP_EXTENSIONS }}, pdo_mysql
           coverage: none
           tools: composer:v2
 
@@ -126,14 +126,22 @@ jobs:
         run: |
           php -r 'exit(extension_loaded("redis") ? 0 : 1);' || echo "::warning title=No ext-redis on PHP ${{ matrix.php }}::the Redis tests are skipped"
 
+      # The MySQL tests (FileGroupsMysqlTest: the file_groups migrations on MyISAM and under
+      # NO_BACKSLASH_ESCAPES, which sqlite cannot show) skip without a server; the lowest
+      # PHP version runs them.
+      - name: Start mysql
+        if: matrix.php == needs.php.outputs.lowest
+        run: docker compose -f .github/docker/ci/docker-compose.yml --profile mysql up -d --wait mysql
+
       - name: Run Pest
         working-directory: core
-        # env:
+        env:
+          EVO_TEST_MYSQL: ${{ matrix.php == needs.php.outputs.lowest && 'root:secret@127.0.0.1:3306' || '' }}
         #   EVO_TEST_REDIS: 127.0.0.1:6379
         run: composer test -- --compact --fail-on-warning --fail-on-risky --fail-on-deprecation
 
   install:
-    name: Install on ${{ matrix.db }}
+    name: Install on ${{ matrix.db }}${{ matrix.engine && format(' ({0})', matrix.engine) || '' }}
     needs: php
     runs-on: ubuntu-latest
     strategy:
@@ -147,6 +155,13 @@ jobs:
         # already runs the analysis and the tests on every supported version.
         include:
           - db: mysql
+            user: root
+            password: secret
+          # MyISAM is a supported engine (the installers write it for older
+          # servers, sites keep it), and its key limit of 1000 bytes is one a
+          # utf8mb4 index has to fit; the suite runs on sqlite and never sees it.
+          - db: mysql
+            engine: MyISAM
             user: root
             password: secret
           - db: pgsql
@@ -197,6 +212,7 @@ jobs:
           EVO_DB_PASSWORD: ${{ matrix.password }}
           EVO_DB_NAME: evolution
           EVO_DB_PREFIX: evo_
+          EVO_DB_ENGINE: ${{ matrix.engine || '' }}
         run: .github/docker/ci/install-and-smoke.sh
 
       - name: Database server log

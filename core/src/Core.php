@@ -823,8 +823,16 @@ class Core extends AbstractLaravel implements Interfaces\CoreInterface
     {
         $this->setSystemCacheKey('notfound');
         if (!$noEvent) {
-            // invoke OnPageNotFound event
-            $this->invokeEvent('OnPageNotFound');
+            $uri = $_SERVER['REQUEST_URI'] ?? '';
+            $uri = is_string($uri) ? $uri : '';
+            $path = str_starts_with($uri, '/')
+                ? substr($uri, 0, strcspn($uri, '?#'))
+                : parse_url($uri, PHP_URL_PATH);
+
+            $this->invokeEvent('OnPageNotFound', [
+                'request_uri' => is_string($path) ? $path : '',
+                'request_method' => is_string($_SERVER['REQUEST_METHOD'] ?? null) ? $_SERVER['REQUEST_METHOD'] : 'GET',
+            ]);
         }
         $url = UrlProcessor::getNotFoundPageId();
 
@@ -1485,8 +1493,12 @@ class Core extends AbstractLaravel implements Interfaces\CoreInterface
             }
         }
 
-        // Useful for example to external page counters/stats packages
-        $this->invokeEvent('OnWebPageComplete');
+        $status = http_response_code();
+        $this->invokeEvent('OnWebPageComplete', [
+            'docid' => (int) $this->documentIdentifier,
+            'http_status' => is_int($status) ? $status : 200,
+            'from_cache' => !$this->documentGenerated,
+        ]);
 
         // end post processing
     }

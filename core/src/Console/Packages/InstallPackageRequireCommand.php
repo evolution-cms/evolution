@@ -243,10 +243,9 @@ class InstallPackageRequireCommand extends Command
             return $this->composerProcessCommand;
         }
 
-        $vendorComposer = EVO_CORE_PATH . 'vendor/bin/composer';
-        if (is_file($vendorComposer)) {
+        $this->composerProcessCommand = $this->bundledComposerCommand();
+        if ($this->composerProcessCommand !== null) {
             $this->warn('Standalone Composer not found; using the copy from the vendor directory.');
-            $this->composerProcessCommand = $this->phpBinaryCommand() . ' ' . escapeshellarg($vendorComposer);
         }
 
         return $this->composerProcessCommand;
