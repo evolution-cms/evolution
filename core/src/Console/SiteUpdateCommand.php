@@ -7,6 +7,7 @@ use EvolutionCMS\Models\SystemSetting;
 use EvolutionCMS\Services\ComposerEnvironment;
 use EvolutionCMS\Services\ComposerVersionSynchronizer;
 use EvolutionCMS\Services\CustomComposerPackages;
+use EvolutionCMS\Services\MySqlBackupClient;
 use EvolutionCMS\Services\Store\RemoteTransportService;
 use EvolutionCMS\Support\HtaccessRules;
 use EvolutionCMS\Support\UpdateRollback;
@@ -427,6 +428,9 @@ EXAMPLES;
      */
     protected function runFinishSteps(): void
     {
+        if (!MySqlBackupClient::checkConfiguredPrivileges()) {
+            $this->warn(MySqlBackupClient::PHP_FALLBACK_NOTICE);
+        }
         $this->runCoreMigrations();
         $this->runUpdateSeeders();
         $this->clearCompiledViews();

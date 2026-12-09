@@ -286,6 +286,18 @@ if ($dbh && $errors === 0) {
     }
 }
 
+if ($dbh && $errors === 0) {
+    try {
+        if (!checkInstallBackupPrivileges($dbh, $database_server, $database_name, $database_user, $database_password, $table_prefix)) {
+            echo '<p class="notes">' . $_lang['database_backup_php_fallback'] . '</p>';
+        }
+    } catch (RuntimeException $exception) {
+        $errors++;
+        echo '<p class="notok">' . $_lang['database_backup_check_failed'] . ' '
+            . htmlspecialchars($exception->getMessage(), ENT_QUOTES, 'UTF-8') . '</p>';
+    }
+}
+
 if (is_writable("../assets/cache")) {
     if (file_exists('../assets/cache/installProc.inc.php')) {
         @chmod('../assets/cache/installProc.inc.php', 0755);

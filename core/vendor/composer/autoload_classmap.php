@@ -1402,6 +1402,7 @@ return array(
     'EvolutionCMS\\Services\\CustomComposerPackages' => $baseDir . '/src/Services/CustomComposerPackages.php',
     'EvolutionCMS\\Services\\DatabaseBackupArchive' => $baseDir . '/src/Services/DatabaseBackupArchive.php',
     'EvolutionCMS\\Services\\DatabaseBackupService' => $baseDir . '/src/Services/DatabaseBackupService.php',
+    'EvolutionCMS\\Services\\MySqlBackupClient' => $baseDir . '/src/Services/MySqlBackupClient.php',
     'EvolutionCMS\\Services\\DocumentSaveService' => $baseDir . '/src/Services/DocumentSaveService.php',
     'EvolutionCMS\\Services\\DocumentSave\\DocumentSaveContext' => $baseDir . '/src/Services/DocumentSave/DocumentSaveContext.php',
     'EvolutionCMS\\Services\\DocumentSave\\DocumentSaveDenied' => $baseDir . '/src/Services/DocumentSave/DocumentSaveDenied.php',

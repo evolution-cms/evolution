@@ -82,6 +82,19 @@ try {
         $dbh = new PDO(databaseDsn($database_type, $database_server, $database_name), $database_user, $database_password, $pdoOptions);
     }
 
+    $backupPrefix = validateTablePrefix($_POST['tableprefix'] ?? '');
+    if ($installMode === 1) {
+        $databaseConfig = require EVO_CORE_PATH . 'config/database/connections/default.php';
+        $backupPrefix = $databaseConfig['prefix'];
+    }
+    try {
+        $usesPhpBackupFallback = !checkInstallBackupPrivileges($dbh, $database_server, $database_name, $database_user, $database_password, $backupPrefix);
+    } catch (RuntimeException $exception) {
+        echo '<p class="notok">' . $_lang['database_backup_check_failed'] . ' '
+            . htmlspecialchars($exception->getMessage(), ENT_QUOTES, 'UTF-8') . '</p>';
+        return;
+    }
+
     include dirname(__DIR__) . '/processor/result.php';
 
     if ($installMode == 1) {
