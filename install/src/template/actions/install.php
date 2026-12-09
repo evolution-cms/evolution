@@ -10,6 +10,9 @@
 </div>
 <h2><?=$_lang['install_results']?></h2>
 <h3><?=$_lang['setup_database']?></h3>
+<?php if (!empty($usesPhpBackupFallback)) : ?>
+    <p class="notes"><?=$_lang['database_backup_php_fallback']?></p>
+<?php endif; ?>
 <?php if ($conn === false) : ?>
     <p>
         <?=$_lang['setup_database_create_connection']?>

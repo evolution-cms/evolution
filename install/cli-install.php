@@ -2,6 +2,7 @@
 
 use ExecWithFallback\ExecWithFallback;
 use EvolutionCMS\Facades\Console;
+use EvolutionCMS\Services\MySqlBackupClient;
 
 $base_path = dirname(__DIR__) . '/';
 defined('EVO_API_MODE') || define('EVO_API_MODE', true);
@@ -245,6 +246,9 @@ class InstallEvo
     public function update()
     {
         $this->initEvo();
+        if (!MySqlBackupClient::checkConfiguredPrivileges()) {
+            warning(MySqlBackupClient::PHP_FALLBACK_NOTICE);
+        }
         $installMigrationsPath = EVO_BASE_PATH . 'install/stubs/migrations';
         bootstrapInstallMigrationHistory($installMigrationsPath);
         Console::call('migrate', ['--path' => $installMigrationsPath, '--realpath' => true, '--force' => true]);
@@ -403,6 +407,10 @@ class InstallEvo
         $this->checkConnectToDatabaseWithBase();
         $this->checkTablePrefix();
         $this->checkIssetTablePrefix();
+        if (!checkInstallBackupPrivileges($this->dbh, $this->databaseServer, $this->database,
+            $this->databaseUser, $this->databasePassword, $this->tablePrefix)) {
+            warning(MySqlBackupClient::PHP_FALLBACK_NOTICE);
+        }
         $this->checkCmsAdmin();
         $this->checkCmsAdminEmail();
         $this->checkCmsPassword();
