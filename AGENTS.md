@@ -217,8 +217,10 @@ Without a standalone Composer (`COMPOSER_BINARY`, the `PATH`, the usual install 
 `package:installrequire` and the web installer run that copy through PHP
 (`RunsComposerShell::bundledComposerCommand()`: an update package drops its executable bit), and `make:site`
 counts it as the vendor copy whatever the PHP binary is called (`runsBundledComposer()`). With no Composer at
-all `make:site` refuses before `moveFiles()`; a Composer the shell cannot start (exit 126 / 127) is reported as
-such, never as a dependency conflict.
+all `make:site` refuses before `moveFiles()`. An explicit `COMPOSER_BINARY` or `COMPOSER_BIN` takes
+precedence and an unusable override stops the update. For standalone Composer with no custom packages,
+`make:site` checks `composer --version` before `moveFiles()`. A dry run that cannot start Composer
+(exit 126 / 127) reports that failure directly.
 
 ### Installing Evolution CMS packages
 

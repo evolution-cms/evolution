@@ -1329,8 +1329,8 @@ EXAMPLES;
      * merged requirements still have to fit the release's lock. When they do not fit, when
      * Composer would move other packages, or when the Composer of core/vendor would replace
      * its own, the update stops here with the site untouched. A site without custom packages
-     * is checked only when it runs that Composer. --update-custom-packages accepts the
-     * changes the dry run lists.
+     * that runs standalone Composer checks its version instead of running an install dry run.
+     * --update-custom-packages accepts the changes the dry run lists.
      *
      * @since 3.5.9
      * @param string $targetCore Core directory of the unpacked update.
@@ -1351,6 +1351,12 @@ EXAMPLES;
         $composer = $this->composerBinaryCommand();
         $bundled = $this->runsBundledComposer($composer);
         if ($packages === [] && !$bundled) {
+            if ($this->composerVersion($composer) === null) {
+                $this->error('Could not read the selected Composer version. Set COMPOSER_BINARY to a working Composer executable. Nothing was changed.');
+
+                return null;
+            }
+
             return '';
         }
 
