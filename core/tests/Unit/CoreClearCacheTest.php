@@ -120,11 +120,11 @@ it('drops all page caches but keeps the site cache files', function () {
 
 
 it('reports a clear once, with the documents whose pages went', function () {
-    $this->core->clearCache(['5', '6']);
+    $this->core->clearCache(['5', 6, 5]);
     $this->core->clearCache('5');
 
     expect($this->core->events)->toBe([
-        ['OnCacheCleared', ['types' => [5, 6], 'all_pages' => false, 'ids' => [5, 6]]],
+        ['OnCacheCleared', ['types' => [5, 6, 5], 'all_pages' => false, 'ids' => [5, 6]]],
         ['OnCacheCleared', ['types' => [5], 'all_pages' => false, 'ids' => [5]]],
     ]);
 });
@@ -135,7 +135,7 @@ it('reports every page gone for a clear that is not of one document', function (
     expect($this->core->events)->toBe([['OnCacheCleared', ['types' => $types, 'all_pages' => true, 'ids' => []]]]);
 })->with([
     'page caches' => ['', ['']],
-    'mixed' => [['5', ''], [5, '']],
+    'mixed' => [['5', 5, ''], [5, 5, '']],
 ]);
 
 it('does not report again what a listener clears', function () {

@@ -4839,13 +4839,13 @@ class Core extends AbstractLaravel implements Interfaces\CoreInterface
         try {
             $this->clearCacheOf($type, $report);
             $cleared = $this->cacheCleared;
-            $ids = array_values(array_unique(array_filter($cleared, 'is_int')));
-            $allPages = count($ids) < count($cleared);
+            $documentIds = array_filter($cleared, 'is_int');
+            $allPages = count($documentIds) !== count($cleared);
             $this->invokeEvent('OnCacheCleared', [
                 'types' => $cleared,
                 // every page cache went with a type that is not an id ('', 'full', 'document' ...)
                 'all_pages' => $allPages,
-                'ids' => $allPages ? [] : $ids,
+                'ids' => $allPages ? [] : array_values(array_unique($documentIds)),
             ]);
         } finally {
             $this->cacheCleared = null;
