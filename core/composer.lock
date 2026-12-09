@@ -6291,16 +6291,16 @@
         },
         {
             "name": "seiger/stask",
-            "version": "v2.3.2",
+            "version": "v2.3.3",
             "source": {
                 "type": "git",
                 "url": "https://github.com/Seiger/sTask.git",
-                "reference": "aae0b66a4539dcb8eb2e22f24402a9c8056bbd8f"
+                "reference": "d72bccbc134301828270cdd8460f5d30486f9b7a"
             },
             "dist": {
                 "type": "zip",
-                "url": "https://api.github.com/repos/Seiger/sTask/zipball/aae0b66a4539dcb8eb2e22f24402a9c8056bbd8f",
-                "reference": "aae0b66a4539dcb8eb2e22f24402a9c8056bbd8f",
+                "url": "https://api.github.com/repos/Seiger/sTask/zipball/d72bccbc134301828270cdd8460f5d30486f9b7a",
+                "reference": "d72bccbc134301828270cdd8460f5d30486f9b7a",
                 "shasum": ""
             },
             "require": {
@@ -6342,7 +6342,7 @@
             ],
             "support": {
                 "issues": "https://github.com/Seiger/sTask/issues",
-                "source": "https://github.com/Seiger/sTask/tree/v2.3.2"
+                "source": "https://github.com/Seiger/sTask/tree/v2.3.3"
             },
             "funding": [
                 {
@@ -6350,8 +6350,7 @@
                     "type": "ko_fi"
                 }
             ],
-            "time": "2026-11-23T10:58:41+00:00",
-            "published-time": "2026-11-23T11:02:45+00:00"
+            "time": "2026-12-09T18:36:37+00:00"
         },
         {
             "name": "seld/jsonlint",
