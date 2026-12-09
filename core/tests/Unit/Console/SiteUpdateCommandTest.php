@@ -1113,7 +1113,7 @@ test('a custom constraint that fails the install alone stops the update too', fu
     }
 });
 
-test('without custom packages only the Composer of core/vendor is checked, against replacing itself', function () {
+test('without custom packages standalone Composer is probed and bundled Composer gets a dry run', function () {
     [$workspace, $target] = preflightWorkspace();
     $bundled = escapeshellarg(dirname(__DIR__, 3) . '/vendor/bin/composer');
     // The 3.5.8 archive: a vendor directory newer than its own lock.
@@ -1122,7 +1122,7 @@ test('without custom packages only the Composer of core/vendor is checked, again
     try {
         $standalone = preflightCommand($workspace . '/custom-composer.json', $drift);
         expect(withoutBundledComposerOnPath(fn () => invokeSiteUpdateMethod($standalone, 'preflightComposer', [$target, [], []])))->toBe('')
-            ->and($standalone->commands)->toBe([]);
+            ->and($standalone->commands)->toBe(['composer --version --no-ansi']);
 
         $vendorCopy = preflightCommand($workspace . '/custom-composer.json', $drift, false, $bundled);
         expect(invokeSiteUpdateMethod($vendorCopy, 'preflightComposer', [$target, [], []]))->toBeNull()
@@ -1288,6 +1288,17 @@ test('with no Composer at all make:site refuses before it replaces a single file
         SiteUpdateCommand::rmdirs($workspace);
     }
 });
+
+test('an unusable Composer override leaves a site without custom packages unchanged', function (string $override) {
+    $output = evoRunPhp(dirname(__DIR__, 2) . '/Fixtures/site-update-composer-override.php', [$override], $exitCode);
+
+    expect($exitCode)->toBe(0);
+    $result = json_decode($output, true, flags: JSON_THROW_ON_ERROR);
+    expect($result['result'])->toBeFalse()
+        ->and(implode("\n", $result['errors']))->toContain('Could not read the selected Composer version', 'Nothing was changed.')
+        ->and($result['manifest'])->toBe('{"name":"fixture/current"}')
+        ->and($result['siteEntries'])->toBe(['core']);
+})->with(['COMPOSER_BINARY', 'COMPOSER_BIN']);
 
 test('a Composer the shell cannot start is reported as such, not as a dependency conflict', function () {
     [$workspace, $target] = preflightWorkspace();
