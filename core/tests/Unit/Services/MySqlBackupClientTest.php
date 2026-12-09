@@ -1,6 +1,7 @@
 <?php
 
 use EvolutionCMS\Services\MySqlBackupClient;
+use Symfony\Component\Process\Process;
 
 it('uses the backup options for the schema-only privilege check', function () {
     $dump = MySqlBackupClient::process('mysqldump', 'client.cnf', 'cms', ['evo_site_content'])->getCommandLine();
@@ -24,7 +25,7 @@ it('keeps the database password in the private options file and out of diagnosti
 });
 
 it('skips the MySQL backup check for SQLite', function () {
-    expect(MySqlBackupClient::checkPrivileges(new PDO('sqlite::memory:'), []))->toBeTrue();
+    expect(MySqlBackupClient::capabilityWarning(new PDO('sqlite::memory:'), []))->toBeNull();
 });
 
 it('falls back only for the dump client flush privilege failure', function () {
@@ -33,4 +34,18 @@ it('falls back only for the dump client flush privilege failure', function () {
     ))->toBeTrue()
         ->and(MySqlBackupClient::isMissingFlushPrivilege("mysqldump: Couldn't execute 'FLUSH TABLES': Unknown error (1234)"))->toBeFalse()
         ->and(MySqlBackupClient::isMissingFlushPrivilege("mysqldump: Couldn't execute 'SHOW CREATE TABLE': Access denied (1227)"))->toBeFalse();
+});
+
+it('warns and reaches update migrations when the dump process cannot start', function () {
+    $process = new Process([
+        PHP_BINARY, '-d', 'disable_functions=proc_open',
+        dirname(__DIR__, 2) . '/Fixtures/mysql-backup-probe-unavailable.php',
+    ]);
+    $process->mustRun();
+
+    expect(preg_split('/\R/', trim($process->getOutput())))->toBe([
+        MySqlBackupClient::CHECK_UNAVAILABLE,
+        MySqlBackupClient::NOTICES[MySqlBackupClient::CHECK_UNAVAILABLE],
+        'Reached migrations',
+    ]);
 });

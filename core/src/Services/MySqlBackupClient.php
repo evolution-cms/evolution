@@ -2,6 +2,7 @@
 
 use PDO;
 use RuntimeException;
+use Symfony\Component\Process\Exception\LogicException as ProcessLogicException;
 use Symfony\Component\Process\ExecutableFinder;
 use Symfony\Component\Process\Process;
 use Throwable;
@@ -15,35 +16,48 @@ final class MySqlBackupClient
         return $finder->find('mariadb-dump') ?: $finder->find('mysqldump');
     }
 
-    public const PHP_FALLBACK_NOTICE = 'The MySQL dump client requires RELOAD or FLUSH_TABLES. Backups will use the built-in PHP exporter.';
+    public const CHECK_UNAVAILABLE = 'database_backup_check_failed';
+    public const PHP_FALLBACK = 'database_backup_php_fallback';
 
-    public static function checkConfiguredPrivileges(): bool
+    public const NOTICES = [
+        self::CHECK_UNAVAILABLE => 'The MySQL dump capability check could not complete. Setup will continue. Check that the dump client can start and connect to the database.',
+        self::PHP_FALLBACK => 'The MySQL dump client requires RELOAD or FLUSH_TABLES. Backups will use the built-in PHP exporter.',
+    ];
+
+    public static function configuredCapabilityWarning(): ?string
     {
         $connection = \DB::connection();
 
-        return !in_array($connection->getDriverName(), ['mysql', 'mariadb'], true)
-            || self::checkPrivileges($connection->getPdo(), $connection->getConfig());
+        return in_array($connection->getDriverName(), ['mysql', 'mariadb'], true)
+            ? self::capabilityWarning($connection->getPdo(), $connection->getConfig())
+            : null;
     }
 
-    public static function checkPrivileges(PDO $pdo, array $config): bool
+    public static function capabilityWarning(PDO $pdo, array $config): ?string
     {
-        if ($pdo->getAttribute(PDO::ATTR_DRIVER_NAME) !== 'mysql' || !($binary = self::find())) {
-            return true;
+        if ($pdo->getAttribute(PDO::ATTR_DRIVER_NAME) !== 'mysql') {
+            return null;
         }
 
-        $database = (string) $config['database'];
-        $options = ['--no-data'];
-        $pattern = $pdo->quote(($config['prefix'] ?? '') . '%');
-        $tables = $pdo->query("SHOW TABLE STATUS LIKE {$pattern}")->fetchAll(PDO::FETCH_COLUMN);
-        if ($tables === []) {
-            // An empty install still needs to start a dump without selecting unrelated tables.
-            foreach ($pdo->query('SHOW FULL TABLES')->fetchAll(PDO::FETCH_COLUMN) as $table) {
-                $options[] = '--ignore-table=' . $database . '.' . $table;
-            }
-        }
-
-        $credentials = self::createOptionsFile($config);
+        $credentials = null;
         try {
+            $binary = self::find();
+            if ($binary === null) {
+                return self::CHECK_UNAVAILABLE;
+            }
+
+            $database = (string) $config['database'];
+            $options = ['--no-data'];
+            $pattern = $pdo->quote(($config['prefix'] ?? '') . '%');
+            $tables = $pdo->query("SHOW TABLE STATUS LIKE {$pattern}")->fetchAll(PDO::FETCH_COLUMN);
+            if ($tables === []) {
+                // An empty install still needs to start a dump without selecting unrelated tables.
+                foreach ($pdo->query('SHOW FULL TABLES')->fetchAll(PDO::FETCH_COLUMN) as $table) {
+                    $options[] = '--ignore-table=' . $database . '.' . $table;
+                }
+            }
+
+            $credentials = self::createOptionsFile($config);
             $process = self::process($binary, $credentials, $database, $tables, $options);
             $process->setTimeout(15);
             $process->run(static function (string $type) use ($process): void {
@@ -51,17 +65,19 @@ final class MySqlBackupClient
                     $process->clearOutput();
                 }
             });
-            if (!$process->isSuccessful()) {
-                $error = $process->getErrorOutput();
-                if (self::isMissingFlushPrivilege($error)) {
-                    return false;
-                }
-                throw new RuntimeException(self::errorMessage($error, $config));
+            if ($process->isSuccessful()) {
+                return null;
             }
 
-            return true;
+            return self::isMissingFlushPrivilege($process->getErrorOutput())
+                ? self::PHP_FALLBACK
+                : self::CHECK_UNAVAILABLE;
+        } catch (RuntimeException | ProcessLogicException) {
+            return self::CHECK_UNAVAILABLE;
         } finally {
-            unlink($credentials);
+            if ($credentials !== null) {
+                unlink($credentials);
+            }
         }
     }
 

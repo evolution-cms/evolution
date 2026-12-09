@@ -190,17 +190,17 @@ function databaseDsn(string $driver, string $host, ?string $database = null): st
     return $dsn;
 }
 
-function checkInstallBackupPrivileges(PDO $pdo, string $host, string $database, string $username, string $password, string $prefix): bool
+function installBackupCapabilityWarning(PDO $pdo, string $host, string $database, string $username, string $password, string $prefix): ?string
 {
     if ($pdo->getAttribute(PDO::ATTR_DRIVER_NAME) !== 'mysql' || !is_file(EVO_CORE_PATH . 'vendor/autoload.php')) {
-        return true;
+        return null;
     }
 
     require_once EVO_CORE_PATH . 'functions/laravel.php';
     require_once EVO_CORE_PATH . 'vendor/autoload.php';
     require_once EVO_CORE_PATH . 'src/Services/MySqlBackupClient.php';
 
-    return \EvolutionCMS\Services\MySqlBackupClient::checkPrivileges($pdo, databaseHostParts($host) + [
+    return \EvolutionCMS\Services\MySqlBackupClient::capabilityWarning($pdo, databaseHostParts($host) + [
         'database' => $database,
         'username' => $username,
         'password' => $password,

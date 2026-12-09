@@ -430,8 +430,9 @@ EXAMPLES;
      */
     protected function runFinishSteps(): void
     {
-        if (!MySqlBackupClient::checkConfiguredPrivileges()) {
-            $this->warn(MySqlBackupClient::PHP_FALLBACK_NOTICE);
+        $backupWarning = MySqlBackupClient::configuredCapabilityWarning();
+        if ($backupWarning !== null) {
+            $this->warn(MySqlBackupClient::NOTICES[$backupWarning]);
         }
         $this->runCoreMigrations();
         $this->runUpdateSeeders();
