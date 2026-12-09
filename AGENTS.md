@@ -213,6 +213,14 @@ is asked of the command (`isBundledComposer()`: `COMPOSER_BINARY`, the `PATH`, l
 are resolved), never of the way it was found; `plan()` and `planInstall()` refuse changes to
 `composerRuntimePackages()` for it, and `make:site` asks them on every update that runs it, custom
 packages or not (an update package's `vendor/` may differ from its lock: 3.5.8's does).
+Without a standalone Composer (`COMPOSER_BINARY`, the `PATH`, the usual install paths), `make:site`,
+`package:installrequire` and the web installer run that copy through PHP
+(`RunsComposerShell::bundledComposerCommand()`: an update package drops its executable bit), and `make:site`
+counts it as the vendor copy whatever the PHP binary is called (`runsBundledComposer()`). With no Composer at
+all `make:site` refuses before `moveFiles()`. An explicit `COMPOSER_BINARY` or `COMPOSER_BIN` takes
+precedence and an unusable override stops the update. For standalone Composer with no custom packages,
+`make:site` checks `composer --version` before `moveFiles()`. A dry run that cannot start Composer
+(exit 126 / 127) reports that failure directly.
 
 ### Migrations on MySQL: MyISAM and older charsets
 

@@ -266,7 +266,7 @@ final class CustomComposerPackages
      * @param bool $allowChanges Whether the operator allowed other versions.
      * @param bool $bundled Whether that Composer runs from core/vendor (isBundledComposer()).
      * @return array{ok: bool, reason: string, arguments: string, changes: list<string>, runtime: list<string>, pinsFit: bool, output: string}
-     *         reason is '' when ok, else 'unresolvable', 'changes' or 'runtime'.
+     *         reason is '' when ok, else 'unavailable', 'unresolvable', 'changes' or 'runtime'.
      */
     public function plan(callable $run, string $composer, array $pins, array $packages, bool $minimalChanges, bool $allowChanges, bool $bundled): array
     {
@@ -275,6 +275,12 @@ final class CustomComposerPackages
             . ' --working-dir=' . escapeshellarg(rtrim($this->corePath, '/\\')) . ' --dry-run 2>&1');
 
         [$exitCode, $output] = $dryRun($plan['arguments']);
+        if (self::notStarted((int) $exitCode)) {
+            $plan['reason'] = 'unavailable';
+            $plan['output'] = self::outputTail((string) $output);
+
+            return $plan;
+        }
         if ((int) $exitCode !== 0) {
             $plan['pinsFit'] = false;
             // Every custom package, also one the release ships at a version its constraint
@@ -349,7 +355,7 @@ final class CustomComposerPackages
             . ' --working-dir=' . escapeshellarg(rtrim($this->corePath, '/\\')) . ' --dry-run 2>&1');
         $plan['output'] = self::outputTail((string) $output);
         if ((int) $exitCode !== 0) {
-            $plan['reason'] = 'unresolvable';
+            $plan['reason'] = self::notStarted((int) $exitCode) ? 'unavailable' : 'unresolvable';
 
             return $plan;
         }
@@ -369,6 +375,18 @@ final class CustomComposerPackages
     }
 
     /**
+     * Whether the shell could not start the command at all: 127 not found, 126 not executable.
+     *
+     * @since 3.5.13
+     * @param int $exitCode Exit code of the shell command.
+     * @return bool
+     */
+    private static function notStarted(int $exitCode): bool
+    {
+        return $exitCode === 126 || $exitCode === 127;
+    }
+
+    /**
      * Explain in a few lines why plan() or planInstall() refused.
      *
      * @param array{reason: string, changes: list<string>, runtime: list<string>, pinsFit: bool, output: string} $plan
@@ -384,6 +402,8 @@ final class CustomComposerPackages
         }
 
         switch ($plan['reason']) {
+            case 'unavailable':
+                return "Composer could not be started (set COMPOSER_BINARY to a Composer executable):\n" . $plan['output'];
             case 'changes':
                 return ($plan['pinsFit']
                         ? 'Restoring the custom Composer packages would change installed versions:'
