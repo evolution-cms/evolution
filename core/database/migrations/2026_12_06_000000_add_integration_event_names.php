@@ -31,8 +31,6 @@ return new class extends Migration {
 
     public function down()
     {
-        if (Schema::hasTable('system_eventnames')) {
-            DB::table('system_eventnames')->whereIn('name', array_column(self::EVENTS, 'name'))->delete();
-        }
+        // Registrations may predate this migration or have plugin bindings.
     }
 };
