@@ -81,6 +81,7 @@ class MoveDocument extends AbstractController implements ManagerTheme\PageContro
                 $newParentID = $newParent;
             }
         }
+        $oldParentID = (int) $document->parent;
         if ($newParentID > 0) {
             $parentDocument = $this->getDocument($newParentID);
             if (MoveDocumentTargetGuard::blocksParent($parentDocument)) {
@@ -92,23 +93,26 @@ class MoveDocument extends AbstractController implements ManagerTheme\PageContro
 
             $parentDocument->isfolder = true;
             $parentDocument->save();
-            if ($document->ancestor && $document->ancestor->children()->count() <= 1) {
-                $document->ancestor->isfolder = false;
-                $document->ancestor->save();
-            }
             $document->parent = $parentDocument->getKey();
         } else {
             $document->parent = 0;
         }
         $document->save();
 
+        // the old parent stays a folder only while it has children left, whichever way the document went
+        if ($oldParentID > 0 && $oldParentID !== (int) $document->parent
+            && !Models\SiteContent::withTrashed()->where('parent', $oldParentID)->exists()
+        ) {
+            Models\SiteContent::withTrashed()->where('id', $oldParentID)->update(['isfolder' => 0]);
+        }
+
         // Set the item name for logger
         $_SESSION['itemname'] = $document->pagetitle;
 
         $this->managerTheme->getCore()->invokeEvent('onAfterMoveDocument', [
             'id_document' => $document->getKey(),
-            'old_parent'  => $document->parent,
-            'new_parent'  => $newParentID
+            'old_parent'  => $oldParentID,
+            'new_parent'  => (int) $document->parent
         ]);
 
         // empty cache & sync site

@@ -82,6 +82,15 @@ if grep -nE 'SQLSTATE\[|Fatal error:' "$SOURCE_LOG"; then
     fail "the ${from_version} installer failed to build a database to upgrade"
 fi
 
+# EVO_DB_LEGACY=myisam (mysql): the site an old installation still is - every table MyISAM
+# with utf8mb3 text, and a connection config that says so (engine MyISAM, charset utf8).
+# The migration chain has to get through it as it is.
+if [ "${EVO_DB_LEGACY:-}" = "myisam" ]; then
+    say "Turning the ${from_version} database into an old MyISAM / utf8mb3 site"
+    php "$NEW_DIR/.github/docker/ci/legacy-myisam.php" "$APP_DIR" || fail "could not convert the ${from_version} database"
+    export DB_ENGINE=MyISAM DB_CHARSET=utf8 DB_COLLATION=utf8_general_ci EVO_DB_ENGINE=MyISAM
+fi
+
 say "Recording what ${from_version} left in the database"
 php "$SMOKE" --mode=baseline "$APP_DIR" || fail "the ${from_version} install is not usable as an upgrade source"
 

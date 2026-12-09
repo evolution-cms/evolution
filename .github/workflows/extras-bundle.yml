@@ -1,0 +1,116 @@
+name: Evo Extras offline bundle
+
+on:
+  workflow_dispatch:
+    inputs:
+      EVO_REF:
+        description: 'Evolution CMS branch or release tag, such as 3.5.x, 3.6.x, or 3.5.12'
+        default: '3.6.x'
+        required: true
+        type: string
+      EVO_EXTRAS:
+        description: 'Comma-separated Composer names, such as evolution-cms/emcp,elcreator/aimage'
+        required: true
+        type: string
+
+permissions:
+  contents: read
+
+jobs:
+  bundle:
+    runs-on: ubuntu-latest
+    env:
+      EVO_EXTRAS: ${{ inputs.EVO_EXTRAS }}
+    steps:
+      - uses: actions/checkout@v7
+        with:
+          persist-credentials: false
+
+      - name: Check out the selected Evo version
+        uses: actions/checkout@v7
+        with:
+          repository: evolution-cms/evolution
+          ref: ${{ inputs.EVO_REF }}
+          path: evo-source
+          persist-credentials: false
+
+      - name: Select PHP for the target Evo version
+        id: php
+        run: sh .github/scripts/php-versions.sh evo-source
+
+      - name: Build the PHP runtime
+        env:
+          PHP_VERSION: ${{ steps.php.outputs.lowest }}
+        run: |
+          docker build --target runtime --build-arg "PHP_VERSION=$PHP_VERSION" \
+            --tag evo-extras-runtime:ci .github/docker/ci
+
+      - name: Resolve production dependencies and export the archive
+        run: |
+          set -euo pipefail
+          mkdir bundle
+          git -C evo-source archive HEAD | tar -xf - -C bundle
+          cp evo-source/LICENSE bundle/
+          docker run --rm --user "$(id -u):$(id -g)" -e EVO_EXTRAS \
+            -e COMPOSER_HOME=/tmp/evo-bundle-composer \
+            -v "$PWD/bundle:/site" \
+            -v "$PWD/.github/scripts:/evo-ci:ro" \
+            -w /site/core evo-extras-runtime:ci \
+            bash -euc 'composer install --no-dev --no-interaction --no-progress --prefer-dist
+              php /evo-ci/prepare-extras-bundle.php "$EVO_EXTRAS"'
+          rm -f bundle/core/storage/cache/env.php bundle/core/storage/bootstrap/packages.php bundle/core/storage/bootstrap/services.php
+          tar -czf evo-extras-offline.tar.gz -C bundle .
+          sha256sum evo-extras-offline.tar.gz > evo-extras-offline.tar.gz.sha256
+
+      - name: Install exported bundle and publish Extras assets offline
+        run: |
+          docker run --rm --network none -e EVO_EXTRAS \
+            -v "$PWD/evo-extras-offline.tar.gz:/bundle.tar.gz:ro" \
+            -v "$PWD/.github/scripts:/evo-ci:ro" \
+            evo-extras-runtime:ci bash /evo-ci/verify-extras-bundle.sh /bundle.tar.gz
+
+      - name: Upload the tested offline bundle
+        id: upload
+        uses: actions/upload-artifact@v7
+        with:
+          name: evo-extras-offline
+          path: |
+            evo-extras-offline.tar.gz
+            evo-extras-offline.tar.gz.sha256
+          if-no-files-found: error
+          compression-level: 0
+
+      - name: Show offline installation instructions
+        env:
+          ARTIFACT_URL: ${{ steps.upload.outputs.artifact-url }}
+        run: |
+          {
+            printf '## Install the Evo Extras bundle offline\n\n'
+            printf 'Download and unpack the [evo-extras-offline artifact](%s).\n\n' "$ARTIFACT_URL"
+            cat <<'SUMMARY'
+          Verify the archive and extract it into an empty document root:
+
+          ```bash
+          sha256sum -c evo-extras-offline.tar.gz.sha256
+          tar -xzf evo-extras-offline.tar.gz -C /path/to/document-root
+          ```
+
+          From the document root:
+
+          ```bash
+          cd install
+          php cli-install.php --skipComposer=y
+          cd ../core
+          php artisan package:discover
+          php artisan migrate --force
+          ```
+
+          Apply any provider-specific publish steps the selected Extras document. For example, if the bundle includes eMCP:
+
+          ```bash
+          php artisan vendor:publish --provider='EvolutionCMS\eMCP\eMCPServiceProvider'
+          ```
+
+          Open `/manager/` and sign in with the administrator account created during installation. Set any required runtime credentials on the target server.
+          SUMMARY
+          } >> "$GITHUB_STEP_SUMMARY"

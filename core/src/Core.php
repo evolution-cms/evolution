@@ -76,6 +76,13 @@ class Core extends AbstractLaravel implements Interfaces\CoreInterface
     public $pluginEvent = [];
 
     /**
+     * What the clearCache() call under way has cleared, null outside one.
+     *
+     * @var list<int|string>|null
+     */
+    private ?array $cacheCleared = null;
+
+    /**
      * @var array
      */
     public $configGlobal = []; // contains backup of settings overwritten by user-settings
@@ -816,8 +823,16 @@ class Core extends AbstractLaravel implements Interfaces\CoreInterface
     {
         $this->setSystemCacheKey('notfound');
         if (!$noEvent) {
-            // invoke OnPageNotFound event
-            $this->invokeEvent('OnPageNotFound');
+            $uri = $_SERVER['REQUEST_URI'] ?? '';
+            $uri = is_string($uri) ? $uri : '';
+            $path = str_starts_with($uri, '/')
+                ? substr($uri, 0, strcspn($uri, '?#'))
+                : parse_url($uri, PHP_URL_PATH);
+
+            $this->invokeEvent('OnPageNotFound', [
+                'request_uri' => is_string($path) ? $path : '',
+                'request_method' => is_string($_SERVER['REQUEST_METHOD'] ?? null) ? $_SERVER['REQUEST_METHOD'] : 'GET',
+            ]);
         }
         $url = UrlProcessor::getNotFoundPageId();
 
@@ -1351,27 +1366,19 @@ class Core extends AbstractLaravel implements Interfaces\CoreInterface
      */
     protected function runPubStatusSync($timeNow)
     {
-        // documents that need publishing; a window whose unpub_date has passed too is over
-        // (the same scopes as Refresh site), so it is not published only to be unpublished
-        $resultPub = \EvolutionCMS\Models\SiteContent::publishDocuments($timeNow)->select('id')->get();
-        if ($resultPub->isNotEmpty()) {
-            \EvolutionCMS\Models\SiteContent::whereIn('id', $resultPub->pluck('id'))
-                ->update(['published' => 1, 'publishedon' => $timeNow]);
-            foreach ($resultPub as $rowPub) {
-                $this->invokeEvent('OnDocPublished', ['docid' => $rowPub->id]);
-            }
+        // a window whose unpub_date has passed too is over (the same scopes as Refresh site), so it is
+        // not published only to be unpublished; Refresh site may run at the same time, and each
+        // document is reported by the run that changed it
+        $changed = \EvolutionCMS\Models\SiteContent::applyDueStatus((int) $timeNow);
+        foreach ($changed['published'] as $id) {
+            $this->invokeEvent('OnDocPublished', ['docid' => $id]);
         }
-
-        // documents that need un-publishing
-        $resultUnpub = \EvolutionCMS\Models\SiteContent::unPublishDocuments($timeNow)->select('id')->get();
-        if ($resultUnpub->isNotEmpty()) {
-            \EvolutionCMS\Models\SiteContent::whereIn('id', $resultUnpub->pluck('id'))
-                ->update(['published' => 0, 'publishedon' => 0]);
-            foreach ($resultUnpub as $rowUnpub) {
-                // drop only this page's cache instead of wiping the whole site
-                $this->clearCache((string) $rowUnpub->id);
-                $this->invokeEvent('OnDocUnPublished', ['docid' => $rowUnpub->id]);
-            }
+        if ($changed['unpublished'] !== []) {
+            // drop only these pages' caches instead of wiping the whole site, in one call
+            $this->clearCache(array_map('strval', $changed['unpublished']));
+        }
+        foreach ($changed['unpublished'] as $id) {
+            $this->invokeEvent('OnDocUnPublished', ['docid' => $id]);
         }
 
         // recalculate the next scheduled (un)publish time without clearing cache
@@ -1478,8 +1485,12 @@ class Core extends AbstractLaravel implements Interfaces\CoreInterface
             }
         }
 
-        // Useful for example to external page counters/stats packages
-        $this->invokeEvent('OnWebPageComplete');
+        $status = http_response_code();
+        $this->invokeEvent('OnWebPageComplete', [
+            'docid' => (int) $this->documentIdentifier,
+            'http_status' => is_int($status) ? $status : 200,
+            'from_cache' => !$this->documentGenerated,
+        ]);
 
         // end post processing
     }
@@ -3591,12 +3602,11 @@ class Core extends AbstractLaravel implements Interfaces\CoreInterface
             }
         }
 
-        if (!$template) {
-            evo_register_shutdown([
-                &$this,
-                'postProcess'
-            ]); // tell PHP to call postProcess when it shuts down
-        }
+        // A template file is not cached (cacheable = 0 above), but OnWebPageComplete fires for it too.
+        evo_register_shutdown([
+            &$this,
+            'postProcess'
+        ]); // tell PHP to call postProcess when it shuts down
 
         // [!snippets!], [^stats^], tag cleanup, URL rewriting, escaped tag recovery.
         $this->outputContent(false, $this->runDocumentParser);
@@ -4814,27 +4824,66 @@ class Core extends AbstractLaravel implements Interfaces\CoreInterface
     /**
      * Clear the cache of MODX.
      *
-     * @param string|array $type '' page caches, 'full', 'document' (no opcache reset / compiled views) or a document id
+     * @param string|array $type '' page caches, 'full', 'document' (no opcache reset / compiled views), a document id
+     *                           (its page caches only) or a list of these
      * @param bool $report
      * @return void
      */
     public function clearCache($type = '', $report = false)
     {
+        // a list, or a listener that clears again, is reported by the outermost call alone
+        if ($this->cacheCleared !== null) {
+            $this->clearCacheOf($type, $report);
+
+            return;
+        }
+
+        $this->cacheCleared = [];
+        try {
+            $this->clearCacheOf($type, $report);
+            $cleared = $this->cacheCleared;
+            $documentIds = array_filter($cleared, 'is_int');
+            $allPages = count($documentIds) !== count($cleared);
+            $this->invokeEvent('OnCacheCleared', [
+                'types' => $cleared,
+                // every page cache went with a type that is not an id ('', 'full', 'document' ...)
+                'all_pages' => $allPages,
+                'ids' => $allPages ? [] : array_values(array_unique($documentIds)),
+            ]);
+        } finally {
+            $this->cacheCleared = null;
+        }
+    }
+
+    /**
+     * @param string|array $type see clearCache()
+     */
+    protected function clearCacheOf($type, $report): void
+    {
         $cache_dir = $this->bootstrapPath();
+        // bootstrapPath() has no trailing separator; page cache files are named inside that folder
+        $page_dir = rtrim($cache_dir, '/\\') . DIRECTORY_SEPARATOR;
+
+        if (is_array($type)) {
+            foreach ($type as $_) {
+                $this->clearCacheOf($_, $report);
+            }
+
+            return;
+        }
+
+        $isPage = is_scalar($type) && preg_match('@^[1-9]\d*$@', (string) $type);
+        $this->cacheCleared[] = $isPage ? (int) $type : (is_scalar($type) ? (string) $type : '');
 
         /*$this['command.view.clear']->handle();*/
-        $path = $type === 'document' ? '' : $this['config']['view.compiled'];
+        $path = $type === 'document' || $isPage ? '' : $this['config']['view.compiled'];
         if ($path) {
             foreach ($this['files']->glob("{$path}/*") as $view) {
                 $this['files']->delete($view);
             }
         }
 
-        if (is_array($type)) {
-            foreach ($type as $_) {
-                $this->clearCache($_, $report);
-            }
-        } elseif ($type === 'full') {
+        if ($type === 'full') {
             $sync = new Legacy\Cache();
             $sync->setCachepath($cache_dir);
             $sync->setReport($report);
@@ -4845,25 +4894,25 @@ class Core extends AbstractLaravel implements Interfaces\CoreInterface
             $sync->setCachepath($cache_dir);
             // a manager request gets its answer first, the file rebuild follows once the response is out
             $sync->refreshDocumentCache($this, $this->isBackend() && !is_cli());
-        } elseif (preg_match('@^[1-9]\d*$@', $type)) {
-            $key = ($this->getConfig('cache_type') == 2) ? $this->makePageCacheKey($type) : $type;
-            $file_name = "docid_" . $key . "_*.pageCache.php";
-            $cache_path = $cache_dir . $file_name;
-            $files = glob($cache_path);
-            $files[] = $cache_dir . "docid_" . $key . ".pageCache.php";
-            foreach ($files as $file) {
+        } elseif ($isPage) {
+            // Every variant of the page: "docid_<id>" and, with cache_type 2, "docid_<id>_<hash of $_GET>".
+            // makePageCacheKey() is not asked: it hashes the $_GET of the request that clears.
+            $files = glob($page_dir . 'docid_' . $type . '_*.pageCache.php') ?: [];
+            $files[] = $page_dir . 'docid_' . $type . '.pageCache.php';
+            // a key set by setSystemCacheKey() or OnMakePageCacheKey need not carry the id; the current page's is known
+            if ((string) $this->documentIdentifier === (string) $type
+                && !empty($this->cacheKey) && is_scalar($this->cacheKey)
+            ) {
+                $files[] = $this->getHashFile($this->cacheKey);
+            }
+            foreach (array_unique($files) as $file) {
                 if (!is_file($file)) {
                     continue;
                 }
                 unlink($file);
             }
         } else {
-            $files = glob($cache_dir . '*');
-            foreach ($files as $file) {
-                $name = basename($file);
-                if (strpos($name, '.pageCache.php') === false) {
-                    continue;
-                }
+            foreach (glob($page_dir . '*.pageCache.php') ?: [] as $file) {
                 if (!is_file($file)) {
                     continue;
                 }
