@@ -73,15 +73,15 @@ test('a fault inside a route still reaches the error handler', function () {
     );
 })->throws(RuntimeException::class, 'module failed');
 
-test('a path no manager route takes is told to OnManagerPageNotFound, the answer stays fixed', function () {
+test('OnManagerPageNotFound receives only the request path and the answer stays fixed', function () {
     $events = [];
     $response = managerRouteDispatch(
-        Request::create('/wp-login.php?x=1', 'POST', [], [], [], ['REMOTE_ADDR' => '203.0.113.7', 'HTTP_X_FORWARDED_FOR' => '198.51.100.1']),
+        Request::create('/manager/missing%3Fpage?token=demo-only&other=value', 'POST', [], [], [], ['REMOTE_ADDR' => '203.0.113.7', 'HTTP_X_FORWARDED_FOR' => '198.51.100.1']),
         null,
         $events
     );
 
-    expect($events)->toBe([['OnManagerPageNotFound', ['request_uri' => '/wp-login.php?x=1', 'request_method' => 'POST', 'ip' => '203.0.113.7']]])
+    expect($events)->toBe([['OnManagerPageNotFound', ['request_uri' => '/manager/missing%3Fpage', 'request_method' => 'POST', 'ip' => '203.0.113.7']]])
         ->and($response->getStatusCode())->toBe(404)
         ->and($response->getContent())->toBe('Not Found');
 });

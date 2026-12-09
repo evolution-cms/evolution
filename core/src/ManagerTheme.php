@@ -521,7 +521,7 @@ class ManagerTheme implements ManagerThemeInterface
             if ($exception->getStatusCode() === 404) {
                 // told, not asked: anyone may request any path, so the fixed answer stays whatever listeners do
                 $this->getCore()->invokeEvent('OnManagerPageNotFound', [
-                    'request_uri' => $request->getRequestUri(),
+                    'request_uri' => explode('?', $request->getRequestUri(), 2)[0],
                     'request_method' => $request->getMethod(),
                     // the client address itself, not a forwarded header
                     'ip' => (string) $request->server('REMOTE_ADDR', ''),
