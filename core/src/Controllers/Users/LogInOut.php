@@ -109,6 +109,8 @@ class LogInOut extends AbstractController implements ManagerTheme\PageController
      */
     protected function finishLogin($user, string $stage = LoginPipeline::STAGE_LOGIN): string
     {
+        \EvolutionCMS\Services\AuthServices::syncRememberCookies();
+
         if ($stage === LoginPipeline::STAGE_HASH_LOGIN) {
             return EVO_MANAGER_URL . '#?a=28';
         }
@@ -182,6 +184,8 @@ class LogInOut extends AbstractController implements ManagerTheme\PageController
             jsAlert($exception->getMessage());
             exit();
         }
+
+        \EvolutionCMS\Services\AuthServices::syncRememberCookies();
 
         // hashLogin() clears the token; drop the expiry with it so no stale deadline
         // is left behind on the row.
