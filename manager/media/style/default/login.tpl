@@ -622,7 +622,13 @@
                 }
             }
         };
-        xhr.send('ajax=1&username=' + encodeURIComponent(form.username.value) + '&password=' + encodeURIComponent(form.password.value) + (form.captcha_code ? '&captcha_code=' + encodeURIComponent(form.captcha_code.value) : '') + '&rememberme=' + form.rememberme.value);
+        // every named field, so plugin widgets (OnManagerLoginFormRender) arrive too
+        var body = new URLSearchParams(new FormData(form));
+        body.set('ajax', '1');
+        if (form.rememberme && !form.rememberme.checked) {
+            body.set('rememberme', '0');
+        }
+        xhr.send(body.toString());
         e.preventDefault();
     };
     /* ]]> */

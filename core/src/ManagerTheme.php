@@ -801,7 +801,7 @@ class ManagerTheme implements ManagerThemeInterface
     public function renderLoginPage()
     {
         $plh = [
-            'remember_me' => isset($_COOKIE['evo_remember_manager']) ? 'checked="checked"' : ''
+            'remember_me' => Services\AuthServices::rememberedUsername() !== null ? 'checked="checked"' : ''
         ];
 
         // invoke OnManagerLoginFormPrerender event
@@ -835,10 +835,7 @@ class ManagerTheme implements ManagerThemeInterface
         }
 
         // login info
-        $uid = '';
-        if (isset($_COOKIE['evo_remember_manager'])) {
-            $uid = preg_replace('/[^a-zA-Z0-9\-_@\.]*/', '', $_COOKIE['evo_remember_manager']);
-        }
+        $uid = preg_replace('/[^a-zA-Z0-9\-_@\.]*/', '', (string) Services\AuthServices::rememberedUsername());
         $plh['uid'] = $uid;
 
         // invoke OnManagerLoginFormRender event
