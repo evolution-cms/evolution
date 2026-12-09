@@ -26,6 +26,20 @@ class ClearCacheCore extends Core
     {
         return $this->settings[$name] ?? $default;
     }
+
+    public array $events = [];
+    /** @var callable|null a listener of OnCacheCleared */
+    public $listener = null;
+
+    public function invokeEvent($evtName, $extParams = [])
+    {
+        $this->events[] = [$evtName, $extParams];
+        if ($this->listener !== null) {
+            ($this->listener)($this);
+        }
+
+        return false;
+    }
 }
 
 function clearCacheFiles(string $dir): array
@@ -104,3 +118,37 @@ it('drops all page caches but keeps the site cache files', function () {
         ->and(clearCacheFiles($this->views))->toBe([]);
 });
 
+
+it('reports a clear once, with the documents whose pages went', function () {
+    $this->core->clearCache(['5', 6, 5]);
+    $this->core->clearCache('5');
+
+    expect($this->core->events)->toBe([
+        ['OnCacheCleared', ['types' => [5, 6, 5], 'all_pages' => false, 'ids' => [5, 6]]],
+        ['OnCacheCleared', ['types' => [5], 'all_pages' => false, 'ids' => [5]]],
+    ]);
+});
+
+it('reports every page gone for a clear that is not of one document', function (string|array $type, array $types) {
+    $this->core->clearCache($type);
+
+    expect($this->core->events)->toBe([['OnCacheCleared', ['types' => $types, 'all_pages' => true, 'ids' => []]]]);
+})->with([
+    'page caches' => ['', ['']],
+    'mixed' => [['5', 5, ''], [5, 5, '']],
+]);
+
+it('does not report again what a listener clears', function () {
+    $this->core->listener = function (ClearCacheCore $core) {
+        $core->listener = null;
+        $core->clearCache('6');
+    };
+
+    $this->core->clearCache('5');
+
+    expect($this->core->events)->toHaveCount(1)
+        ->and(clearCacheFiles($this->pages))->not->toContain('docid_6.pageCache.php');
+
+    $this->core->clearCache('50');
+    expect($this->core->events)->toHaveCount(2);
+});
