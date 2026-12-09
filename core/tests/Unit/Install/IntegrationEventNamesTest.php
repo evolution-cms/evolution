@@ -53,9 +53,22 @@ test('the migration adds each event once to an installed site', function () {
         ->and((int) $rows['OnDocSort']->service)->toBe(1)
         ->and($rows['OnDocSort']->groupname)->toBe('Documents')
         ->and((int) $rows['OnCacheCleared']->service)->toBe(4);
+});
+
+test('the migration preserves an existing registration on upgrade and rollback', function () {
+    $capsule = bootEventNamesDatabase(true);
+    $table = $capsule->table('system_eventnames');
+    $existingId = $table->insertGetId(['name' => 'OnCacheCleared', 'service' => 3, 'groupname' => 'Custom']);
+    $existing = (clone $table)->find($existingId);
+    $migration = integrationEventsMigration();
+
+    $migration->up();
+    expect((clone $table)->find($existingId))->toEqual($existing)
+        ->and($table->count())->toBe(5);
 
     $migration->down();
-    expect($capsule->table('system_eventnames')->pluck('name')->all())->toBe(['OnDocFormSave']);
+    expect((clone $table)->find($existingId))->toEqual($existing)
+        ->and($table->count())->toBe(5);
 });
 
 test('the migration leaves an empty table to the installer seeder', function () {
