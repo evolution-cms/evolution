@@ -6204,6 +6204,29 @@ class Core extends AbstractLaravel implements Interfaces\CoreInterface
     }
 
     /**
+     * Whether invokeEvent($evtName) would reach anyone: a plugin bound to it or a listener of
+     * "evolution.$evtName". Lets a caller skip building costly parameters (old URLs, lists of ids)
+     * when nobody listens. A provider declared on demand for the event is registered first, as
+     * invokeEvent() does, so its listeners count.
+     *
+     * @since 3.6.0
+     */
+    public function hasEventListeners(string $evtName): bool
+    {
+        if ($evtName === '') {
+            return false;
+        }
+        if (!empty($this->pluginEvent[$evtName])) {
+            return true;
+        }
+        if ($this->onDemandProviders !== null) {
+            $this->loadOnDemandProvidersForEvent($evtName);
+        }
+
+        return $this['events']->hasListeners('evolution.' . $evtName);
+    }
+
+    /**
      * Invoke an event.
      *
      * @param string $evtName

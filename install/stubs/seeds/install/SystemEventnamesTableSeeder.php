@@ -860,6 +860,30 @@ class SystemEventnamesTableSeeder extends Seeder
                     'service'   => 1,
                     'groupname' => 'Users',
                 ],
+            147 =>
+                [
+                    'name'      => 'OnManagerLoginFailed',
+                    'service'   => 2,
+                    'groupname' => '',
+                ],
+            148 =>
+                [
+                    'name'      => 'OnCacheCleared',
+                    'service'   => 4,
+                    'groupname' => '',
+                ],
+            149 =>
+                [
+                    'name'      => 'OnDocSort',
+                    'service'   => 1,
+                    'groupname' => 'Documents',
+                ],
+            150 =>
+                [
+                    'name'      => 'OnManagerPageNotFound',
+                    'service'   => 2,
+                    'groupname' => '',
+                ],
         ]);
     }
 }
