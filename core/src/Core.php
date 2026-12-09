@@ -4826,27 +4826,36 @@ class Core extends AbstractLaravel implements Interfaces\CoreInterface
     /**
      * Clear the cache of MODX.
      *
-     * @param string|array $type '' page caches, 'full', 'document' (no opcache reset / compiled views) or a document id
+     * @param string|array $type '' page caches, 'full', 'document' (no opcache reset / compiled views), a document id
+     *                           (its page caches only) or a list of these
      * @param bool $report
      * @return void
      */
     public function clearCache($type = '', $report = false)
     {
         $cache_dir = $this->bootstrapPath();
+        // bootstrapPath() has no trailing separator; page cache files are named inside that folder
+        $page_dir = rtrim($cache_dir, '/\\') . DIRECTORY_SEPARATOR;
+
+        if (is_array($type)) {
+            foreach ($type as $_) {
+                $this->clearCache($_, $report);
+            }
+
+            return;
+        }
+
+        $isPage = is_scalar($type) && preg_match('@^[1-9]\d*$@', (string) $type);
 
         /*$this['command.view.clear']->handle();*/
-        $path = $type === 'document' ? '' : $this['config']['view.compiled'];
+        $path = $type === 'document' || $isPage ? '' : $this['config']['view.compiled'];
         if ($path) {
             foreach ($this['files']->glob("{$path}/*") as $view) {
                 $this['files']->delete($view);
             }
         }
 
-        if (is_array($type)) {
-            foreach ($type as $_) {
-                $this->clearCache($_, $report);
-            }
-        } elseif ($type === 'full') {
+        if ($type === 'full') {
             $sync = new Legacy\Cache();
             $sync->setCachepath($cache_dir);
             $sync->setReport($report);
@@ -4857,25 +4866,25 @@ class Core extends AbstractLaravel implements Interfaces\CoreInterface
             $sync->setCachepath($cache_dir);
             // a manager request gets its answer first, the file rebuild follows once the response is out
             $sync->refreshDocumentCache($this, $this->isBackend() && !is_cli());
-        } elseif (preg_match('@^[1-9]\d*$@', $type)) {
-            $key = ($this->getConfig('cache_type') == 2) ? $this->makePageCacheKey($type) : $type;
-            $file_name = "docid_" . $key . "_*.pageCache.php";
-            $cache_path = $cache_dir . $file_name;
-            $files = glob($cache_path);
-            $files[] = $cache_dir . "docid_" . $key . ".pageCache.php";
-            foreach ($files as $file) {
+        } elseif ($isPage) {
+            // Every variant of the page: "docid_<id>" and, with cache_type 2, "docid_<id>_<hash of $_GET>".
+            // makePageCacheKey() is not asked: it hashes the $_GET of the request that clears.
+            $files = glob($page_dir . 'docid_' . $type . '_*.pageCache.php') ?: [];
+            $files[] = $page_dir . 'docid_' . $type . '.pageCache.php';
+            // a key set by setSystemCacheKey() or OnMakePageCacheKey need not carry the id; the current page's is known
+            if ((string) $this->documentIdentifier === (string) $type
+                && !empty($this->cacheKey) && is_scalar($this->cacheKey)
+            ) {
+                $files[] = $this->getHashFile($this->cacheKey);
+            }
+            foreach (array_unique($files) as $file) {
                 if (!is_file($file)) {
                     continue;
                 }
                 unlink($file);
             }
         } else {
-            $files = glob($cache_dir . '*');
-            foreach ($files as $file) {
-                $name = basename($file);
-                if (strpos($name, '.pageCache.php') === false) {
-                    continue;
-                }
+            foreach (glob($page_dir . '*.pageCache.php') ?: [] as $file) {
                 if (!is_file($file)) {
                     continue;
                 }
