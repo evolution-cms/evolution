@@ -246,8 +246,9 @@ class InstallEvo
     public function update()
     {
         $this->initEvo();
-        if (!MySqlBackupClient::checkConfiguredPrivileges()) {
-            warning(MySqlBackupClient::PHP_FALLBACK_NOTICE);
+        $backupWarning = MySqlBackupClient::configuredCapabilityWarning();
+        if ($backupWarning !== null) {
+            warning(MySqlBackupClient::NOTICES[$backupWarning]);
         }
         $installMigrationsPath = EVO_BASE_PATH . 'install/stubs/migrations';
         bootstrapInstallMigrationHistory($installMigrationsPath);
@@ -407,9 +408,10 @@ class InstallEvo
         $this->checkConnectToDatabaseWithBase();
         $this->checkTablePrefix();
         $this->checkIssetTablePrefix();
-        if (!checkInstallBackupPrivileges($this->dbh, $this->databaseServer, $this->database,
-            $this->databaseUser, $this->databasePassword, $this->tablePrefix)) {
-            warning(MySqlBackupClient::PHP_FALLBACK_NOTICE);
+        $backupWarning = installBackupCapabilityWarning($this->dbh, $this->databaseServer, $this->database,
+            $this->databaseUser, $this->databasePassword, $this->tablePrefix);
+        if ($backupWarning !== null) {
+            warning(MySqlBackupClient::NOTICES[$backupWarning]);
         }
         $this->checkCmsAdmin();
         $this->checkCmsAdminEmail();
