@@ -1,4 +1,7 @@
 <?php
+
+use EvolutionCMS\Support\DocumentSort;
+
 if (!defined('IN_MANAGER_MODE') || IN_MANAGER_MODE !== true) {
     die("<b>INCLUDE_ORDERING_ERROR</b><br /><br />Please use the EVO Content Manager instead of accessing this file directly.");
 }
@@ -8,7 +11,7 @@ if (!evo()->hasPermission('edit_document') || !evo()->hasPermission('save_docume
 }
 
 $id = isset($_REQUEST['id']) ? (int) $_REQUEST['id'] : null;
-$reset = isset($_POST['reset']) && $_POST['reset'] == 'true' ? 1 : 0;
+$reset = isset($_POST['reset']) && $_POST['reset'] == 'true';
 $items = isset($_POST['list']) ? $_POST['list'] : '';
 $resourcelist = '';
 $updateMsg = '';
@@ -23,7 +26,7 @@ if (!$udperms->checkPermissions()) {
     evo()->webAlertAndQuit($_lang["access_permission_denied"]);
 }
 
-if (isset($_POST['listSubmitted'])) {
+if ($id !== null && isset($_POST['listSubmitted'])) {
     $updateMsg .= '<div class="text-success" id="updated">' . $_lang['sort_updated'] . '</div>';
     if (strlen($items) > 0) {
         $items = explode(';', $items);
@@ -31,26 +34,20 @@ if (isset($_POST['listSubmitted'])) {
         // The posted list is attacker-controlled: it may name documents outside the
         // sorted folder, private to a group the manager is not in. Checking $id (the
         // parent) above is not enough, so each reordered id is checked too.
-        $docIds = [];
-        foreach ($items as $value) {
-            $docid = ltrim($value, 'item_');
-            if (is_numeric($docid)) {
-                $docIds[] = (int) $docid;
-            }
-        }
+        $docIds = DocumentSort::documentIds(array_map(
+            static fn ($value) => str_starts_with($value, 'item_') ? substr($value, 5) : $value,
+            $items
+        ));
         $denied = \EvolutionCMS\Support\DocumentCascadeGuard::deniedForSession($docIds);
         if (!empty($denied)) {
             evo()->webAlertAndQuit($_lang["access_permission_denied"]);
         }
 
-        foreach ($items as $key => $value) {
-            $docid = ltrim($value, 'item_');
-            $key = $reset ? 0 : $key;
-            if (is_numeric($docid)) {
-                \EvolutionCMS\Models\SiteContent::where('id', $docid)->withTrashed()->update(['menuindex' => $key]);
-            }
+        $sorted = DocumentSort::save($id, $docIds, $reset);
+        if ($sorted !== []) {
+            evo()->clearCache('document');
+            DocumentSort::announce($id, $sorted, $reset);
         }
-        evo()->clearCache('document');
     }
 }
 
@@ -75,6 +72,7 @@ if ($id !== null) {
             ->leftJoin('document_groups', 'document_groups.document', '=', 'site_content.id')
             ->where('site_content.parent', $id)
             ->orderBy('menuindex', 'ASC')
+            ->orderBy('site_content.id', 'ASC')
             ->groupBy([
                     'site_content.id', 'site_content.pagetitle', 'site_content.parent', 'site_content.menuindex',
                     'site_content.published', 'site_content.hidemenu', 'site_content.deleted', 'site_content.isfolder'

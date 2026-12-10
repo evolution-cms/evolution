@@ -1,6 +1,7 @@
 <?php
 
 use EvolutionCMS\Models\SiteContent;
+use EvolutionCMS\Support\DocumentSort;
 use EvolutionCMS\Support\MoveDocumentTargetGuard;
 
 define('IN_MANAGER_MODE', true);  // we use this to make sure files are accessed through
@@ -680,14 +681,9 @@ if (isset($action)) {
                                 ]);
                             }
 
-                            // set menuindex
+                            $sorted = [];
                             if (!empty($menuindex)) {
-                                $menuindex = explode(',', $menuindex);
-                                foreach ($menuindex as $key => $value) {
-                                    SiteContent::withTrashed()->where('id', $value)->update([
-                                        'menuindex' => $key,
-                                    ]);
-                                }
+                                $sorted = DocumentSort::save((int) $parent, explode(',', $menuindex));
                             } else {
                                 // TODO: max(*) menuindex
                             }
@@ -701,6 +697,7 @@ if (isset($action)) {
                                     'new_parent' => $parent,
                                 ]);
                                 evo()->clearCache('document');
+                                DocumentSort::announce((int) $parent, $sorted);
                             }
                         }
                     }
