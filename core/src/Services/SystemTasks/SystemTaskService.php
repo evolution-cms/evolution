@@ -24,6 +24,9 @@ class SystemTaskService
 
     protected CatalogService $catalogService;
 
+    /** Replaces a text that a registered redactor failed on, so that nothing unmasked is written. */
+    public const DIAGNOSTICS_REDACTION_FAILED = '[diagnostics withheld: redaction failed]';
+
     /** @var array<int, callable(string): string> */
     protected static array $diagnosticsRedactors = [];
 
@@ -46,6 +49,8 @@ class SystemTaskService
 
     /**
      * The value with every registered redactor applied to each string in it, keys included.
+     * A redactor that throws or returns a non-string turns that string into
+     * DIAGNOSTICS_REDACTION_FAILED instead of failing the caller, so the task still records its outcome.
      */
     public static function redactDiagnostics(mixed $value): mixed
     {
@@ -67,7 +72,15 @@ class SystemTaskService
         }
 
         foreach (static::$diagnosticsRedactors as $redactor) {
-            $value = (string) $redactor($value);
+            try {
+                $value = $redactor($value);
+            } catch (\Throwable) {
+                return static::DIAGNOSTICS_REDACTION_FAILED;
+            }
+
+            if (!is_string($value)) {
+                return static::DIAGNOSTICS_REDACTION_FAILED;
+            }
         }
 
         return $value;
@@ -941,17 +954,17 @@ class SystemTaskService
             }
 
             if (trim((string) $message) !== '') {
-                $details[] = 'Message: ' . trim((string) $message);
+                $details[] = 'Message: ' . static::redactDiagnostics(trim((string) $message));
             }
 
             if (!empty($result)) {
-                $details[] = 'Context: ' . json_encode($result, JSON_UNESCAPED_SLASHES | JSON_UNESCAPED_UNICODE);
+                $details[] = 'Context: ' . json_encode(static::redactDiagnostics($result), JSON_UNESCAPED_SLASHES | JSON_UNESCAPED_UNICODE);
             }
 
             $core->logEvent(
                 0,
                 (int) $type,
-                static::redactDiagnostics(implode("\n", $details)),
+                implode("\n", $details),
                 'Store System Tasks'
             );
         } catch (\Throwable $exception) {
