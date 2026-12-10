@@ -996,25 +996,14 @@ test('a failed task keeps its message within the column and the whole text in th
         ->and(\EvolutionCMS\Models\SystemCliTaskLog::query()->where('task_id', $task->id)->where('step', 'failed')->value('message'))->toBe($long);
 });
 
-test('a registered redactor masks a secret in the task record, its log, the event log and the worker log', function () {
-    // dummy value; placed so that the message column cut falls inside it
-    $secret = 'dummy-credential-0123456789abcdef';
-    $prefix = str_repeat('p', SystemTaskService::MESSAGE_LENGTH - 10);
-    $handler = new class($secret, $prefix) implements SystemTaskHandlerInterface {
-        public function __construct(private string $secret, private string $prefix)
-        {
-        }
-
-        public function execute(SystemCliTask $task, ?callable $report = null)
-        {
-            $report('install_require', 40, $this->prefix . $this->secret, 'info', ['env' => ['TOKEN' => $this->secret]]);
-
-            throw new \EvolutionCMS\Services\SystemTasks\TaskFailedException('INSTALL_FAILED', $this->prefix . $this->secret . ' rejected', [
-                'output' => ['stderr' => 'auth ' . $this->secret],
-                $this->secret => 'as a key',
-            ]);
-        }
-    };
+/**
+ * Run one queued worker task with this redactor registered, capturing what reaches the Manager
+ * event log, the Laravel log and the console.
+ *
+ * @return array{task: SystemCliTask, exit: int, stored: string, events: array, log: string, display: string}
+ */
+function runRedactedWorkerTask(SystemTaskHandlerInterface $handler, callable $redactor): array
+{
     SystemTaskRegistry::register('custom.worker_test', $handler, ['label' => 'Custom worker test']);
     $task = seedSiteUpdateTask(['type' => 'custom.worker_test', 'status' => 'queued', 'step' => 'queued', 'locked_by' => '', 'lease_expires_at' => null]);
 
@@ -1045,12 +1034,12 @@ test('a registered redactor masks a secret in the task record, its log, the even
     $previousEvo = $GLOBALS['evo'] ?? null;
     $GLOBALS['evo'] = $events;
     \Illuminate\Support\Facades\Log::swap($laravelLog);
-    SystemTaskService::addDiagnosticsRedactor(fn(string $text): string => str_replace($secret, '[redacted]', $text));
+    SystemTaskService::addDiagnosticsRedactor($redactor);
     $command = new TaskWorkerCommand();
     $command->setLaravel(new SystemTaskWorkerTestContainer());
     $tester = new CommandTester($command);
     try {
-        $tester->execute(['--once' => true]);
+        $exit = $tester->execute(['--once' => true]);
     } finally {
         $GLOBALS['evo'] = $previousEvo;
         \Illuminate\Support\Facades\Log::clearResolvedInstance('log');
@@ -1061,21 +1050,116 @@ test('a registered redactor masks a secret in the task record, its log, the even
         \Illuminate\Database\Capsule\Manager::table('system_cli_tasks')->where('id', $task->id)->first(),
         \Illuminate\Database\Capsule\Manager::table('system_cli_task_logs')->where('task_id', $task->id)->get(),
     ], JSON_UNESCAPED_SLASHES);
-    $task->refresh();
 
-    expect($task->status)->toBe('failed')
-        ->and($task->message)->toBe(mb_substr($prefix . '[redacted] rejected', 0, SystemTaskService::MESSAGE_LENGTH))
-        ->and($task->result_json['output']['stderr'])->toBe('auth [redacted]')
-        ->and($stored)->toContain('[redacted]')
-        ->and($events->messages)->toHaveCount(1)
-        ->and($events->messages[0])->toContain('auth [redacted]')
-        ->and($laravelLog->records)->not->toBe([])
-        ->and($tester->getDisplay())->toContain('[redacted] rejected');
+    return [
+        'task' => $task->refresh(),
+        'exit' => $exit,
+        'stored' => $stored,
+        'events' => $events->messages,
+        'log' => json_encode($laravelLog->records, JSON_UNESCAPED_SLASHES),
+        'display' => $tester->getDisplay(),
+    ];
+}
+
+/** A task that reports the secret while running, then fails or succeeds with it in the message and result. */
+function secretReportingHandler(string $secret, string $prefix, bool $fail): SystemTaskHandlerInterface
+{
+    return new class($secret, $prefix, $fail) implements SystemTaskHandlerInterface {
+        public function __construct(private string $secret, private string $prefix, private bool $fail)
+        {
+        }
+
+        public function execute(SystemCliTask $task, ?callable $report = null)
+        {
+            $report('install_require', 40, $this->prefix . $this->secret, 'info', ['env' => ['TOKEN' => $this->secret]]);
+            $result = ['output' => ['stderr' => 'auth ' . $this->secret], $this->secret => 'as a key'];
+
+            if ($this->fail) {
+                throw new \EvolutionCMS\Services\SystemTasks\TaskFailedException('INSTALL_FAILED', $this->prefix . $this->secret . ' rejected', $result);
+            }
+
+            return ['message' => 'Installed with ' . $this->secret, 'result' => $result];
+        }
+    };
+}
+
+test('a registered redactor masks a secret in the task record, its log, the event log and the worker log', function () {
+    // dummy value; placed so that the message column cut falls inside it
+    $secret = 'dummy-credential-0123456789abcdef';
+    $prefix = str_repeat('p', SystemTaskService::MESSAGE_LENGTH - 10);
+
+    $run = runRedactedWorkerTask(
+        secretReportingHandler($secret, $prefix, true),
+        fn(string $text): string => str_replace($secret, '[redacted]', $text)
+    );
+
+    expect($run['task']->status)->toBe('failed')
+        ->and($run['task']->message)->toBe(mb_substr($prefix . '[redacted] rejected', 0, SystemTaskService::MESSAGE_LENGTH))
+        ->and($run['task']->result_json['output']['stderr'])->toBe('auth [redacted]')
+        ->and($run['stored'])->toContain('[redacted]')
+        ->and($run['events'])->toHaveCount(1)
+        ->and($run['events'][0])->toContain('auth [redacted]')
+        ->and($run['log'])->not->toBe('[]')
+        ->and($run['display'])->toContain('[redacted] rejected');
     // no prefix of the secret long enough to identify it survives anywhere
-    foreach ([$stored, $events->messages[0], json_encode($laravelLog->records), $tester->getDisplay()] as $written) {
+    foreach ([$run['stored'], $run['events'][0], $run['log'], $run['display']] as $written) {
         expect($written)->not->toContain(substr($secret, 0, 8));
     }
 });
+
+test('a failing redactor withholds the diagnostics and the task still records its outcome', function (bool $fail, callable $redactor) {
+    $secret = 'dummy-credential-0123456789abcdef';
+    $prefix = str_repeat('p', SystemTaskService::MESSAGE_LENGTH - 10);
+
+    $run = runRedactedWorkerTask(secretReportingHandler($secret, $prefix, $fail), $redactor);
+    $task = $run['task'];
+    $placeholder = SystemTaskService::DIAGNOSTICS_REDACTION_FAILED;
+
+    // the outcome is the task's own, and the worker let go of it
+    expect($task->status)->toBe($fail ? 'failed' : 'succeeded')
+        ->and($task->error_code)->toBe($fail ? 'INSTALL_FAILED' : '')
+        ->and($task->progress)->toBe($fail ? 40 : 100)
+        ->and($task->locked_by)->toBe('')
+        ->and($task->lease_expires_at)->toBeNull()
+        ->and($task->finished_at)->not->toBeNull()
+        ->and($run['exit'])->toBe($fail ? 1 : 0)
+        ->and($task->message)->toBe($placeholder);
+    // keys are withheld too, so entries whose keys could not be masked share one key
+    $withheld = static function (array $value) use (&$withheld, $placeholder): bool {
+        foreach ($value as $key => $entry) {
+            if ((is_string($key) && $key !== $placeholder) || (is_array($entry) ? !$withheld($entry) : $entry !== $placeholder)) {
+                return false;
+            }
+        }
+
+        return true;
+    };
+    expect($task->result_json)->not->toBe([])
+        ->and($withheld($task->result_json))->toBeTrue();
+
+    $messages = \EvolutionCMS\Models\SystemCliTaskLog::query()->where('task_id', $task->id)->orderBy('seq')->pluck('message')->all();
+    expect($messages)->toContain($placeholder);
+
+    if ($fail) {
+        expect($run['events'])->toHaveCount(1)
+            ->and($run['events'][0])->toContain('Message: ' . $placeholder)
+            // what identifies the task is not a diagnostic and stays
+            ->and($run['events'][0])->toContain('Task ID: ' . $task->id)
+            ->and($run['events'][0])->toContain('Error code: INSTALL_FAILED')
+            ->and($run['log'])->toContain($placeholder)
+            ->and($run['display'])->toContain($placeholder);
+    } else {
+        expect($run['events'])->toBe([]);
+    }
+
+    foreach ([$run['stored'], implode("\n", $run['events']), $run['log'], $run['display']] as $written) {
+        expect($written)->not->toContain(substr($secret, 0, 8));
+    }
+})->with([
+    'failed task, redactor throws' => [true, fn(string $text): string => throw new \RuntimeException('cannot mask ' . $text)],
+    'failed task, redactor returns no string' => [true, fn(string $text) => null],
+    'succeeded task, redactor throws' => [false, fn(string $text): string => throw new \RuntimeException('cannot mask ' . $text)],
+]);
 
 test('a worker task that Composer refuses for a vulnerable PHP fails as PHP_VULNERABLE with the versions', function () {
     $handler = new class implements SystemTaskHandlerInterface {
