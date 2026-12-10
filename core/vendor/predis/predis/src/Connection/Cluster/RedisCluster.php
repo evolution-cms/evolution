@@ -77,6 +77,16 @@ class RedisCluster extends AbstractAggregateConnection implements ClusterInterfa
     private $retryInterval = 10;
 
     /**
+     * @var bool
+     */
+    private $followAsk = true;
+
+    /**
+     * @var int|string|null
+     */
+    private $database;
+
+    /**
      * @var int
      */
     private $readTimeout = 1000;
@@ -99,6 +109,7 @@ class RedisCluster extends AbstractAggregateConnection implements ClusterInterfa
     ) {
         $this->connections = $connections;
         $this->connectionParameters = $parameters;
+        $this->database = $parameters->database;
         $this->strategy = $strategy ?: new RedisClusterStrategy();
         $this->slotmap = new SlotMap();
 
@@ -180,6 +191,10 @@ class RedisCluster extends AbstractAggregateConnection implements ClusterInterfa
      */
     public function add(NodeConnectionInterface $connection)
     {
+        if (!$this->pool) {
+            $this->database = $connection->getParameters()->database;
+        }
+
         $this->pool[(string) $connection] = $connection;
         $this->slotmap->reset();
     }
@@ -368,6 +383,7 @@ class RedisCluster extends AbstractAggregateConnection implements ClusterInterfa
         return $this->connections->create([
             'host' => substr($connectionID, 0, $separator),
             'port' => substr($connectionID, $separator + 1),
+            'database' => $this->database,
         ]);
     }
 
@@ -475,6 +491,10 @@ class RedisCluster extends AbstractAggregateConnection implements ClusterInterfa
                 return $this->onMovedResponse($command, $details[1]);
 
             case 'ASK':
+                if (!$this->followAsk) {
+                    return $error;
+                }
+
                 return $this->onAskResponse($command, $details[1]);
 
             default:
@@ -680,6 +700,27 @@ class RedisCluster extends AbstractAggregateConnection implements ClusterInterfa
         }
 
         return $response;
+    }
+
+    /**
+     * Executes a command like executeCommand(), but returns -ASK responses
+     * instead of executing the command again on the node importing the slot,
+     * so that it only runs on the node the slots map associates to its slot.
+     *
+     * @param CommandInterface $command Command instance.
+     *
+     * @return mixed
+     */
+    public function executeCommandOnSlotOwner(CommandInterface $command)
+    {
+        $followAsk = $this->followAsk;
+        $this->followAsk = false;
+
+        try {
+            return $this->executeCommand($command);
+        } finally {
+            $this->followAsk = $followAsk;
+        }
     }
 
     /**
