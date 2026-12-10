@@ -996,6 +996,87 @@ test('a failed task keeps its message within the column and the whole text in th
         ->and(\EvolutionCMS\Models\SystemCliTaskLog::query()->where('task_id', $task->id)->where('step', 'failed')->value('message'))->toBe($long);
 });
 
+test('a registered redactor masks a secret in the task record, its log, the event log and the worker log', function () {
+    // dummy value; placed so that the message column cut falls inside it
+    $secret = 'dummy-credential-0123456789abcdef';
+    $prefix = str_repeat('p', SystemTaskService::MESSAGE_LENGTH - 10);
+    $handler = new class($secret, $prefix) implements SystemTaskHandlerInterface {
+        public function __construct(private string $secret, private string $prefix)
+        {
+        }
+
+        public function execute(SystemCliTask $task, ?callable $report = null)
+        {
+            $report('install_require', 40, $this->prefix . $this->secret, 'info', ['env' => ['TOKEN' => $this->secret]]);
+
+            throw new \EvolutionCMS\Services\SystemTasks\TaskFailedException('INSTALL_FAILED', $this->prefix . $this->secret . ' rejected', [
+                'output' => ['stderr' => 'auth ' . $this->secret],
+                $this->secret => 'as a key',
+            ]);
+        }
+    };
+    SystemTaskRegistry::register('custom.worker_test', $handler, ['label' => 'Custom worker test']);
+    $task = seedSiteUpdateTask(['type' => 'custom.worker_test', 'status' => 'queued', 'step' => 'queued', 'locked_by' => '', 'lease_expires_at' => null]);
+
+    $events = new class extends \EvolutionCMS\Core {
+        public array $messages = [];
+
+        public function __construct()
+        {
+        }
+
+        public function logEvent($evtid, $type, $msg, $source = 'Parser')
+        {
+            $this->messages[] = $msg;
+        }
+    };
+    $laravelLog = new class {
+        public array $records = [];
+
+        public function __call($method, $arguments)
+        {
+            $this->records[] = $arguments;
+        }
+    };
+    // evo() reads these; the failure path reaches the event log through it
+    foreach (['EVO_CLASS' => \EvolutionCMS\Core::class, 'IN_MANAGER_MODE' => false, 'IN_INSTALL_MODE' => false, 'EVO_API_MODE' => true] as $constant => $value) {
+        defined($constant) || define($constant, $value);
+    }
+    $previousEvo = $GLOBALS['evo'] ?? null;
+    $GLOBALS['evo'] = $events;
+    \Illuminate\Support\Facades\Log::swap($laravelLog);
+    SystemTaskService::addDiagnosticsRedactor(fn(string $text): string => str_replace($secret, '[redacted]', $text));
+    $command = new TaskWorkerCommand();
+    $command->setLaravel(new SystemTaskWorkerTestContainer());
+    $tester = new CommandTester($command);
+    try {
+        $tester->execute(['--once' => true]);
+    } finally {
+        $GLOBALS['evo'] = $previousEvo;
+        \Illuminate\Support\Facades\Log::clearResolvedInstance('log');
+        (new ReflectionProperty(SystemTaskService::class, 'diagnosticsRedactors'))->setValue(null, []);
+    }
+
+    $stored = json_encode([
+        \Illuminate\Database\Capsule\Manager::table('system_cli_tasks')->where('id', $task->id)->first(),
+        \Illuminate\Database\Capsule\Manager::table('system_cli_task_logs')->where('task_id', $task->id)->get(),
+    ], JSON_UNESCAPED_SLASHES);
+    $task->refresh();
+
+    expect($task->status)->toBe('failed')
+        ->and($task->message)->toBe(mb_substr($prefix . '[redacted] rejected', 0, SystemTaskService::MESSAGE_LENGTH))
+        ->and($task->result_json['output']['stderr'])->toBe('auth [redacted]')
+        ->and($stored)->toContain('[redacted]')
+        ->and($events->messages)->toHaveCount(1)
+        ->and($events->messages[0])->toContain('auth [redacted]')
+        ->and($laravelLog->records)->not->toBe([])
+        ->and($tester->getDisplay())->toContain('[redacted] rejected');
+    // no prefix of the secret long enough to identify it survives anywhere
+    foreach ([$stored, $events->messages[0], json_encode($laravelLog->records), $tester->getDisplay()] as $written) {
+        expect($written)->not->toContain(substr($secret, 0, 8));
+    }
+});
+
 test('a worker task that Composer refuses for a vulnerable PHP fails as PHP_VULNERABLE with the versions', function () {
     $handler = new class implements SystemTaskHandlerInterface {
         use \EvolutionCMS\Services\SystemTasks\ReportsProcessFailure;
