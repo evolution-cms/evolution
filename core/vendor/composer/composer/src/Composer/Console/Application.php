@@ -311,7 +311,10 @@ class Application extends BaseApplication
                 || ($commandName === '_complete' && !$isNonAllowedRoot)
             );
 
-        $mayNeedScriptCommand = $mayNeedPluginCommand || $commandName === 'run-script' || $rawCommandName !== $commandName;
+        // scripts can't override an exact built-in name or alias, so only abbreviations and unknown names need them
+        $mayNeedScriptCommand = $mayNeedPluginCommand
+            || $commandName === 'run-script'
+            || (is_string($rawCommandName) && $rawCommandName !== $commandName && !$this->has($rawCommandName));
 
         if ($mayNeedPluginCommand && !$this->disablePluginsByDefault && !$this->hasPluginCommands) {
             // at this point plugins are needed, so if we are running as root and it is not allowed we need to prompt
@@ -438,7 +441,8 @@ class Application extends BaseApplication
 
                                 $aliases = $composerJson['scripts-aliases'][$script] ?? [];
 
-                                if (!$projectLoaderRegistered) {
+                                // with --no-scripts no project code may run, so script classes are not loaded
+                                if (!$projectLoaderRegistered && !$this->disableScriptsByDefault) {
                                     $projectLoaderRegistered = true;
                                     $composer = $this->getComposer(false);
                                     if ($composer !== null) {
@@ -454,7 +458,7 @@ class Application extends BaseApplication
                                 }
 
                                 // if the command is not an array of commands, and points to a valid Command subclass, import its details directly
-                                if (is_string($dummy) && class_exists($dummy) && is_subclass_of($dummy, SymfonyCommand::class)) {
+                                if (!$this->disableScriptsByDefault && is_string($dummy) && class_exists($dummy) && is_subclass_of($dummy, SymfonyCommand::class)) {
                                     if (is_subclass_of($dummy, SingleCommandApplication::class)) {
                                         $io->writeError('<warning>The script named '.$script.' extends SingleCommandApplication which is not compatible with Composer 2.9+, make sure you extend Symfony\Component\Console\Command instead.</warning>');
                                     }
@@ -502,6 +506,10 @@ class Application extends BaseApplication
             }
 
             $result = parent::doRun($input, $output);
+
+            if (!$isProxyCommand && ($commandName ?? null) !== '_complete' && Platform::isWindowsSubsystemForLinux()) {
+                $this->warnIfCacheDirIsOnWindowsDrive($io);
+            }
 
             if (true === $input->hasParameterOption(['--version', '-V'], true)) {
                 $io->writeError(sprintf('<info>PHP</info> version <comment>%s</comment> (%s)', \PHP_VERSION, \PHP_BINARY));
@@ -887,6 +895,30 @@ class Application extends BaseApplication
         $config = Factory::createConfig($this->io);
 
         return $config->get('use-parent-dir');
+    }
+
+    private function warnIfCacheDirIsOnWindowsDrive(IOInterface $io): void
+    {
+        // reuse the loaded Composer instance if any so project-level config is taken into account
+        $config = $this->composer !== null ? $this->composer->getConfig() : Factory::createConfig($io);
+        $cacheDir = $config->get('cache-dir');
+        if (!Platform::isWindowsMountInWsl($cacheDir)) {
+            return;
+        }
+
+        // ~/.cache is no fix if the home dir itself is on the Windows drive
+        $home = Platform::getEnv('HOME');
+        $suggestedDir = is_string($home) && $home !== '' && !Platform::isWindowsMountInWsl($home) ? '~/.cache/composer' : '/path/on/wsl/filesystem';
+        // point at wherever the value comes from, as env and project config override the global config
+        $source = $config->getSourceOfValue('cache-dir');
+        if ($source === 'COMPOSER_CACHE_DIR') {
+            $fix = 'by changing the COMPOSER_CACHE_DIR env var to e.g. '.$suggestedDir;
+        } elseif (is_file($source) && realpath(dirname($source)) !== realpath($config->get('home'))) {
+            $fix = 'by changing the cache-dir config in '.$source.' to e.g. '.$suggestedDir;
+        } else {
+            $fix = 'e.g. by running: composer config --global cache-dir '.$suggestedDir;
+        }
+        $io->writeError('<warning>Your Composer cache directory ('.$cacheDir.') is on a Windows drive while Composer runs in WSL, which makes filesystem operations very slow. Move it to the WSL filesystem for better performance, '.$fix.'</warning>');
     }
 
     private function isRunningAsRoot(): bool
