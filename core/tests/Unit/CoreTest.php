@@ -221,6 +221,21 @@ test('a numeric server_offset_time shifts from UTC, not from the PHP or site tim
     });
 });
 
+test('an upgraded site keeps a stored 0 as UTC, whatever the site timezone', function () {
+    withServerOffset($this->parser, '0', 'Europe/Prague', function () {
+        (fn () => $this->resolveServerOffset(true))->call($this->parser);
+        $summer = gmmktime(8, 0, 0, 7, 15, 2027);
+
+        // not 10:00 Prague time: 0 is an offset from UTC, not Automatic
+        expect($this->parser->usesAutomaticServerOffset())->toBeFalse()
+            ->and($this->parser->config['server_offset_time'])->toBe(0)
+            ->and($this->parser->timestampTimezone())->toBe('UTC')
+            ->and($this->parser->toDateFormat($summer))->toBe('2027/07/15 08:00:00')
+            ->and($this->parser->formatTimestamp($summer, 'H:i'))->toBe('08:00')
+            ->and($this->parser->toTimeStamp('2027/07/15 08:00:00'))->toBe($summer);
+    });
+});
+
 test('an empty server_offset_time reads and shows dates in the site timezone across daylight saving time', function () {
     withServerOffset($this->parser, '', 'Europe/Prague', function () {
         expect($this->parser->usesAutomaticServerOffset())->toBeTrue()
