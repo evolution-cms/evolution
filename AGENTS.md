@@ -531,12 +531,15 @@ Tests: `core/tests/Unit/Security/BackgroundBackupPermissionTest.php`, `BackendCo
 
 ### Server offset time rules
 
-`server_offset_time` is legacy (`EvolutionCMS\Support\ServerOffset`). Empty, the default and what the update makes of
-the seeded `0`, is automatic: no offset, and `toDateFormat()`, `toTimeStamp()` and the manager's displays work in the
+`server_offset_time` is deprecated and goes in 3.7 (`EvolutionCMS\Support\ServerOffset`). Empty, what new installs
+seed, is automatic: no offset, and `toDateFormat()`, `toTimeStamp()` and the manager's displays work in the
 site timezone, daylight saving time included, as `date()` does. A number, `0` included, is a fixed offset **from UTC**:
 stored times are UTC plus it and the core shows them as UTC (`Core::timestampTimezone()`), never in the server's or the
 site's timezone. `getConfig('server_offset_time')` is always seconds (0 when automatic); ask
 `usesAutomaticServerOffset()` for the mode.
+
+- An update never changes the stored value: a `0` from the old seed cannot be told from an explicit choice of UTC,
+  so it stays UTC until an administrator picks Automatic. A site without the row falls back to the factory `0`.
 
 - Show a legacy timestamp (`time() + server_offset_time`, `createdon`, `editedon`, `lasthit`...) with
   `evo()->formatTimestamp($ts, $format)` or `toDateFormat()`, never `date()`, which adds the PHP zone on top.

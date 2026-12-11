@@ -127,34 +127,35 @@ test('a change between two numbers, or none, rewrites nothing', function () {
         ->and(ServerOffset::convertStoredTimes($db, '', null, 'Europe/Prague'))->toBe(0)
         ->and($db->table('site_content')->value('createdon'))->toBe(1800000000);
 
-    // 0 and automatic: nothing was added, publish instants stay where they are (as the update's migration)
+    // 0 and automatic: nothing was added, publish instants stay where they are
     expect(ServerOffset::convertStoredTimes($db, '0', '', 'Europe/Prague'))->toBe(0)
         ->and(ServerOffset::convertStoredTimes($db, '', '0', 'Europe/Prague'))->toBe(0)
         ->and($db->table('site_content')->value('pub_date'))->toBe(1800000000);
     $capsule->getConnection()->disconnect();
 });
 
-test('the update makes the seeded 0 automatic and keeps other numbers', function () {
-    $capsule = serverOffsetDatabase();
-    $db = $capsule->getConnection();
-    $migration = require dirname(__DIR__, 3) . '/database/migrations/2026_12_06_000000_make_seeded_server_offset_automatic.php';
+test('no update migration rewrites server_offset_time: a stored 0 may be an explicit choice of UTC', function () {
+    $root = dirname(__DIR__, 4);
+    $migrations = array_merge(
+        glob($root . '/core/database/migrations/*.php') ?: [],
+        glob($root . '/install/stubs/migrations/*.php') ?: []
+    );
 
-    $db->table('system_settings')->insert(['setting_name' => 'server_offset_time', 'setting_value' => '0']);
-    $migration->up();
-    expect($db->table('system_settings')->value('setting_value'))->toBe('');
+    $rewriting = array_map('basename', array_filter(
+        $migrations,
+        fn (string $migration) => str_contains((string) file_get_contents($migration), 'server_offset_time')
+    ));
 
-    $db->table('system_settings')->update(['setting_value' => '3600']);
-    $migration->up();
-    expect($db->table('system_settings')->value('setting_value'))->toBe('3600');
-    $capsule->getConnection()->disconnect();
+    expect($migrations)->not->toBeEmpty()
+        ->and(array_values($rewriting))->toBe([]);
 });
 
-test('new sites start automatic and the settings offer it first', function () {
+test('new sites start automatic, sites without the row keep UTC, and the settings offer automatic first', function () {
     $core = dirname(__DIR__, 3);
     $factory = (string) file_get_contents($core . '/factory/settings.php');
     $controller = (string) file_get_contents($core . '/src/Controllers/SystemSettings.php');
 
-    expect($factory)->toContain("'server_offset_time' => '',")
+    expect($factory)->toContain("'server_offset_time' => 0,")
         ->and((string) file_get_contents($core . '/database/seeders/SystemSettingsTableSeeder.php'))
         ->toMatch("~'setting_name' => 'server_offset_time',\\s+'setting_value' => '',~")
         ->and((string) file_get_contents(dirname($core) . '/install/stubs/seeds/install/SystemSettingsTableSeeder.php'))
