@@ -81,6 +81,7 @@ $_lang = [
   'connection_screen_server_connection_note' => 'Қосылымды тексермес бұрын дерекқор серверін (сервер атауы немесе IP мекенжайы), пайдаланушы атын және құпиясөзді енгізіңіз.',
   'connection_screen_server_test_connection' => 'Дерекқор серверіне қосылуды тексеру және салыстыру тәртіптерін қарау.',
   'connection_screen_table_prefix' => 'Кесте префиксі:',
+  'console_site_url_note' => 'Консоль командалары мен жоспарланған тапсырмалар сілтемелерді <code>core/custom/.env</code> ішіндегі <code>EVO_SITE_URL</code> мәні бойынша құрады, мысалы <code>EVO_SITE_URL=https://example.com/</code>; ол болмаса, <code>http://localhost/</code> қолданылады.',
   'creating_database_connection' => 'Дерекқорға қосылу: ',
   'custom_packages' => 'Жеке Composer пакеттері',
   'custom_packages_not_restored' => 'core/custom/composer.json пакеттерін қалпына келтіру мүмкін болмады, сондықтан сайт оларды әлі жүктемейді:',

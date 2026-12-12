@@ -366,6 +366,7 @@
             <?= $_lang['upgrade_note'] ?>
         </p>
     <?php endif; ?>
+    <p><?= $_lang['console_site_url_note'] ?></p>
 
     <form name="install" id="install_form"
           action="../<?= escapeHtmlAttribute(MGR_DIR) ?>/processors/remove_installer.processor.php" method="post">

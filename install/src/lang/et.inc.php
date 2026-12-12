@@ -81,6 +81,7 @@ $_lang = [
   'connection_screen_server_connection_note' => 'Enne ühenduse kontrollimist sisestage andmebaasiserveri nimi või IP-aadress, kasutajanimi ja parool.',
   'connection_screen_server_test_connection' => 'Kontrolli ühendust andmebaasiserveriga ja vaata sortimisreeglistikke.',
   'connection_screen_table_prefix' => 'Tabelite eesliide:',
+  'console_site_url_note' => 'Konsoolikäsud ja ajastatud ülesanded koostavad lingid failis <code>core/custom/.env</code> oleva <code>EVO_SITE_URL</code> põhjal, näiteks <code>EVO_SITE_URL=https://example.com/</code>; selle puudumisel kasutatakse <code>http://localhost/</code>.',
   'creating_database_connection' => 'Ühenduse loomine andmebaasiga: ',
   'custom_packages' => 'Kohandatud Composeri paketid',
   'custom_packages_not_restored' => 'Failis core/custom/composer.json määratud pakette ei saanud taastada, mistõttu sait neid veel ei laadi:',

@@ -75,6 +75,7 @@ $_lang = [
   'connection_screen_server_connection_note' => 'Před otestováním databáze zadejte hostitele (název serveru nebo IP adresu), uživatelské jméno a heslo.',
   'connection_screen_server_test_connection' => 'Otestovat připojení k databázovému serveru a zobrazit porovnávání.',
   'connection_screen_table_prefix' => 'Prefix tabulek:',
+  'console_site_url_note' => 'Konzolové příkazy a plánované úlohy sestavují odkazy z <code>EVO_SITE_URL</code> v <code>core/custom/.env</code>, například <code>EVO_SITE_URL=https://example.com/</code>; bez něj použijí <code>http://localhost/</code>.',
   'creating_database_connection' => 'Vytvářím připojení k databázi: ',
   'custom_packages' => 'Vlastní balíčky Composer',
   'custom_packages_not_restored' => 'Balíčky z core/custom/composer.json se nepodařilo obnovit, proto je web zatím nenačítá:',

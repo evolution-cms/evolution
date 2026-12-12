@@ -274,6 +274,7 @@ class InstallEvo
                 . ' The install folder was kept. Run the command above, then remove the install folder.');
         }
         echo 'Evolution CMS updated!' . "\n";
+        $this->printSiteUrlHint();
         $this->checkRemoveInstall();
         $this->removeInstall();
     }
@@ -392,6 +393,19 @@ class InstallEvo
         Console::call('package:discover');
     }
 
+    /**
+     * Tell where console commands take the site URL from; printed while the install folder,
+     * which holds the text, still exists.
+     *
+     * @since 3.5.13
+     */
+    public function printSiteUrlHint(): void
+    {
+        $_lang = [];
+        require EVO_BASE_PATH . 'install/src/lang/en.inc.php';
+        echo '- ' . strip_tags($_lang['console_site_url_note']) . PHP_EOL;
+    }
+
     public function install()
     {
         $this->checkDatabaseType();
@@ -409,6 +423,7 @@ class InstallEvo
         $this->checkLanguage();
         $this->composerUpdate();
         $this->realInstall();
+        $this->printSiteUrlHint();
         $this->checkRemoveInstall();
         $this->removeInstall();
         echo "\033[1;33;44mNow you use {$this->version}\033[0m" . PHP_EOL;

@@ -75,6 +75,7 @@ $_lang = [
   'connection_screen_server_connection_note' => 'Enter the database host (server name or IP address), the username and password before testing the connection.',
   'connection_screen_server_test_connection' => 'Test database server connection and view collations.',
   'connection_screen_table_prefix' => 'Table prefix:',
+  'console_site_url_note' => '控制台命令和计划任务会根据 <code>core/custom/.env</code> 中的 <code>EVO_SITE_URL</code> 生成链接，例如 <code>EVO_SITE_URL=https://example.com/</code>；未设置时使用 <code>http://localhost/</code>。',
   'creating_database_connection' => 'Creating connection to the database: ',
   'custom_packages' => '自定义 Composer 包',
   'custom_packages_not_restored' => '无法恢复 core/custom/composer.json 中的包，因此网站暂时不会加载它们：',
