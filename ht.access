@@ -93,6 +93,9 @@ RewriteRule .* - [F,L]
 #   except assets/cache/images          - phpThumb thumbnails (Helper::phpThumb()), linked from pages:
 #                                       existing image files only. REQUEST_FILENAME is the file Apache
 #                                       resolved, so a script with PATH_INFO (x.php/y.png) is no image.
+#                                       A package that links its own thumbnails writes them below it
+#                                       (sGallery: assets/cache/images/sgallery/); every other folder
+#                                       of assets/cache stays closed.
 RewriteRule ^(core|views|vendor|tmp)(/|$) - [F,L]
 RewriteCond %{REQUEST_FILENAME} \.(jpe?g|png|gif|webp|avif|bmp|ico|wbmp)$ [NC]
 RewriteCond %{REQUEST_FILENAME} -f
