@@ -10,6 +10,9 @@
 </div>
 <h2><?=$_lang['install_results']?></h2>
 <h3><?=$_lang['setup_database']?></h3>
+<?php if (isset($backupWarning)) : ?>
+    <p class="notes"><?=htmlspecialchars(\EvolutionCMS\Services\MySqlBackupClient::message($backupWarning, $_lang), ENT_QUOTES, 'UTF-8')?></p>
+<?php endif; ?>
 <?php if ($conn === false) : ?>
     <p>
         <?=$_lang['setup_database_create_connection']?>
