@@ -75,6 +75,7 @@ class TaskWorkerCommand extends Command
         } catch (\Throwable $exception) {
             $named = $exception instanceof TaskFailedException;
             $errorCode = $named ? $exception->errorCode() : 'TASK_EXECUTION_FAILED';
+            $message = SystemTaskService::redactDiagnostics($exception->getMessage());
             $taskService->markTaskFailed($task, $errorCode, $exception->getMessage(), ($named ? $exception->result() : []) + [
                 'exception' => get_class($exception),
             ]);
@@ -85,9 +86,9 @@ class TaskWorkerCommand extends Command
                 'target' => (string) $task->target,
                 'error_code' => $errorCode,
                 'exception' => get_class($exception),
-                'message' => $exception->getMessage(),
+                'message' => $message,
             ]);
-            $this->error('[system:task-worker] ' . $exception->getMessage());
+            $this->error('[system:task-worker] ' . $message);
 
             return self::FAILURE;
         }

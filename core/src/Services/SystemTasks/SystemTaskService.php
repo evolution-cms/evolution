@@ -24,9 +24,66 @@ class SystemTaskService
 
     protected CatalogService $catalogService;
 
+    /** Replaces a text that a registered redactor failed on, so that nothing unmasked is written. */
+    public const DIAGNOSTICS_REDACTION_FAILED = '[diagnostics withheld: redaction failed]';
+
+    /** @var array<int, callable(string): string> */
+    protected static array $diagnosticsRedactors = [];
+
     public function __construct(?CatalogService $catalogService = null)
     {
         $this->catalogService = $catalogService ?: new CatalogService();
+    }
+
+    /**
+     * Register a filter for every text a task reports (messages, results, log context) before it is
+     * written anywhere: the task record, its log, the Manager event log and the worker's Laravel log.
+     * An extension that hands secrets to a task's child processes masks them here.
+     *
+     * @param callable(string): string $redactor
+     */
+    public static function addDiagnosticsRedactor(callable $redactor): void
+    {
+        static::$diagnosticsRedactors[] = $redactor;
+    }
+
+    /**
+     * The value with every registered redactor applied to each string in it, keys included.
+     * A redactor that throws or returns a non-string turns that string into
+     * DIAGNOSTICS_REDACTION_FAILED instead of failing the caller, so the task still records its outcome.
+     */
+    public static function redactDiagnostics(mixed $value): mixed
+    {
+        if (static::$diagnosticsRedactors === []) {
+            return $value;
+        }
+
+        if (is_array($value)) {
+            $redacted = [];
+            foreach ($value as $key => $entry) {
+                $redacted[is_string($key) ? static::redactDiagnostics($key) : $key] = static::redactDiagnostics($entry);
+            }
+
+            return $redacted;
+        }
+
+        if (!is_string($value)) {
+            return $value;
+        }
+
+        foreach (static::$diagnosticsRedactors as $redactor) {
+            try {
+                $value = $redactor($value);
+            } catch (\Throwable) {
+                return static::DIAGNOSTICS_REDACTION_FAILED;
+            }
+
+            if (!is_string($value)) {
+                return static::DIAGNOSTICS_REDACTION_FAILED;
+            }
+        }
+
+        return $value;
     }
 
     public function createTaskFromStoreRequest($type, array $request, array $requesterSnapshot = [], $isSuperAdmin = false)
@@ -571,6 +628,8 @@ class SystemTaskService
 
     public function updateTaskProgress(SystemCliTask $task, $status, $progress, $step, $message, $level = null, array $context = [])
     {
+        // before the message is cut to its column, so no part of a secret survives the cut
+        $message = static::redactDiagnostics(trim((string) $message));
         $now = Carbon::now();
         $task->fill([
             'status' => trim((string) $status),
@@ -594,6 +653,8 @@ class SystemTaskService
 
     public function markTaskSucceeded(SystemCliTask $task, $message, array $result = [])
     {
+        $message = static::redactDiagnostics(trim((string) $message));
+        $result = static::redactDiagnostics($result);
         $now = Carbon::now();
         $task->fill([
             'status' => 'succeeded',
@@ -620,6 +681,8 @@ class SystemTaskService
 
     public function markTaskFailed(SystemCliTask $task, $errorCode, $message, array $result = [])
     {
+        $message = static::redactDiagnostics(trim((string) $message));
+        $result = static::redactDiagnostics($result);
         $now = Carbon::now();
         $task->fill([
             'status' => 'failed',
@@ -657,8 +720,8 @@ class SystemTaskService
             'seq' => $nextSeq,
             'level' => trim((string) $level) ?: 'info',
             'step' => trim((string) $step),
-            'message' => trim((string) $message),
-            'context_json' => $context,
+            'message' => static::redactDiagnostics(trim((string) $message)),
+            'context_json' => static::redactDiagnostics($context),
             'created_at' => Carbon::now(),
         ]);
     }
@@ -891,11 +954,11 @@ class SystemTaskService
             }
 
             if (trim((string) $message) !== '') {
-                $details[] = 'Message: ' . trim((string) $message);
+                $details[] = 'Message: ' . static::redactDiagnostics(trim((string) $message));
             }
 
             if (!empty($result)) {
-                $details[] = 'Context: ' . json_encode($result, JSON_UNESCAPED_SLASHES | JSON_UNESCAPED_UNICODE);
+                $details[] = 'Context: ' . json_encode(static::redactDiagnostics($result), JSON_UNESCAPED_SLASHES | JSON_UNESCAPED_UNICODE);
             }
 
             $core->logEvent(
