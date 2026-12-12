@@ -190,6 +190,25 @@ function databaseDsn(string $driver, string $host, ?string $database = null): st
     return $dsn;
 }
 
+/** @return array{notice: string, detail: string}|null See MySqlBackupClient::capabilityWarning(). */
+function installBackupCapabilityWarning(PDO $pdo, string $host, string $database, string $username, string $password, string $prefix): ?array
+{
+    if ($pdo->getAttribute(PDO::ATTR_DRIVER_NAME) !== 'mysql' || !is_file(EVO_CORE_PATH . 'vendor/autoload.php')) {
+        return null;
+    }
+
+    require_once EVO_CORE_PATH . 'functions/laravel.php';
+    require_once EVO_CORE_PATH . 'vendor/autoload.php';
+    require_once EVO_CORE_PATH . 'src/Services/MySqlBackupClient.php';
+
+    return \EvolutionCMS\Services\MySqlBackupClient::capabilityWarning($pdo, databaseHostParts($host) + [
+        'database' => $database,
+        'username' => $username,
+        'password' => $password,
+        'prefix' => $prefix,
+    ]);
+}
+
 function dbConnect(string $driver, string $host, $db, ?string $user = null, ?string $password = null, ?array $pdoOptions = null) {
     if ($driver === 'sqlite') {
         $dbh = new PDO('sqlite:' . EVO_CORE_PATH . "database/$db.sqlite", null, null, $pdoOptions);

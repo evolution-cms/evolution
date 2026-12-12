@@ -2064,6 +2064,7 @@ class ComposerStaticInit925fea465a58fa69f06ccf2629003e87
         'EvolutionCMS\\Services\\CustomComposerPackages' => __DIR__ . '/../..' . '/src/Services/CustomComposerPackages.php',
         'EvolutionCMS\\Services\\DatabaseBackupArchive' => __DIR__ . '/../..' . '/src/Services/DatabaseBackupArchive.php',
         'EvolutionCMS\\Services\\DatabaseBackupService' => __DIR__ . '/../..' . '/src/Services/DatabaseBackupService.php',
+        'EvolutionCMS\\Services\\MySqlBackupClient' => __DIR__ . '/../..' . '/src/Services/MySqlBackupClient.php',
         'EvolutionCMS\\Services\\DocumentSaveService' => __DIR__ . '/../..' . '/src/Services/DocumentSaveService.php',
         'EvolutionCMS\\Services\\DocumentSave\\DocumentSaveContext' => __DIR__ . '/../..' . '/src/Services/DocumentSave/DocumentSaveContext.php',
         'EvolutionCMS\\Services\\DocumentSave\\DocumentSaveDenied' => __DIR__ . '/../..' . '/src/Services/DocumentSave/DocumentSaveDenied.php',

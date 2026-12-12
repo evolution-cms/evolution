@@ -82,6 +82,13 @@ try {
         $dbh = new PDO(databaseDsn($database_type, $database_server, $database_name), $database_user, $database_password, $pdoOptions);
     }
 
+    $backupPrefix = validateTablePrefix($_POST['tableprefix'] ?? '');
+    if ($installMode === 1) {
+        $databaseConfig = require EVO_CORE_PATH . 'config/database/connections/default.php';
+        $backupPrefix = $databaseConfig['prefix'];
+    }
+    $backupWarning = installBackupCapabilityWarning($dbh, $database_server, $database_name, $database_user, $database_password, $backupPrefix);
+
     include dirname(__DIR__) . '/processor/result.php';
 
     if ($installMode == 1) {

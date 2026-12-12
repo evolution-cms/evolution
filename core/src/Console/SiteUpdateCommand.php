@@ -7,6 +7,7 @@ use EvolutionCMS\Models\SystemSetting;
 use EvolutionCMS\Services\ComposerEnvironment;
 use EvolutionCMS\Services\ComposerVersionSynchronizer;
 use EvolutionCMS\Services\CustomComposerPackages;
+use EvolutionCMS\Services\MySqlBackupClient;
 use EvolutionCMS\Services\Store\RemoteTransportService;
 use EvolutionCMS\Support\HtaccessRules;
 use EvolutionCMS\Support\UpdateRollback;
@@ -427,6 +428,11 @@ EXAMPLES;
      */
     protected function runFinishSteps(): void
     {
+        // Advisory only, so it may follow the file replacement: it never throws and never stops the update.
+        $backupWarning = MySqlBackupClient::configuredCapabilityWarning();
+        if ($backupWarning !== null) {
+            $this->warn(MySqlBackupClient::message($backupWarning));
+        }
         $this->runCoreMigrations();
         $this->runUpdateSeeders();
         $this->clearCompiledViews();
