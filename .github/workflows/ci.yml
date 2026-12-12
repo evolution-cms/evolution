@@ -213,6 +213,17 @@ jobs:
         if: always() && matrix.db != 'sqlite'
         run: docker compose -f "$COMPOSE" --profile ${{ matrix.db }} down -v
 
+  server-rules:
+    name: Apache and nginx rules
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v7
+
+      # ht.access and ng.inx in stock Apache and nginx containers: thumbnails in assets/cache/images
+      # are served, every other folder of the writable areas stays closed.
+      - name: Probe ht.access and ng.inx
+        run: bash .github/docker/server-rules/check.sh
+
   audit:
     name: Dependency audit
     needs: php

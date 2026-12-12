@@ -186,7 +186,9 @@ server {
 
     # Writable / generated areas under assets. The one exception, and it has to
     # come first: phpThumb thumbnails (Helper::phpThumb()) in assets/cache/images,
-    # which pages link to - image files only, served as static files.
+    # which pages link to - image files only, served as static files. A package
+    # that links its own thumbnails writes them below it (sGallery:
+    # assets/cache/images/sgallery/); every other folder of assets/cache stays closed.
     location ~* ^/assets/cache/images/.+\.(jpe?g|png|gif|webp|avif|bmp|ico|wbmp)$ {
         access_log off;
         log_not_found off;
