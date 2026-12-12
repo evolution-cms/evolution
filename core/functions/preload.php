@@ -30,7 +30,8 @@ if (!function_exists('evo')) {
                 && !\EvolutionCMS\Support\ManagerReferer::allows(
                     $_SERVER,
                     (string)EVO_SITE_URL,
-                    (string)$evo->getConfig('server_protocol', 'http')
+                    (string)$evo->getConfig('server_protocol', 'http'),
+                    (string)EVO_MANAGER_URL
                 )) {
                 rejectManagerReferer($evo);
             }
