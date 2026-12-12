@@ -71,11 +71,57 @@ it('never lets http count for an https site', function () {
     ))->toBeFalse();
 });
 
+/**
+ * The final GET of a sign-in through another site: the browser follows the redirect into the manager
+ * and keeps the provider's Referer on it.
+ */
+function managerLanding(array $server = []): array
+{
+    return $server + [
+        'REQUEST_METHOD' => 'GET',
+        'REQUEST_URI' => '/sub/manager/',
+        'QUERY_STRING' => '',
+        'HTTP_REFERER' => 'https://accounts.example.org/',
+        'HTTP_SEC_FETCH_SITE' => 'cross-site',
+        'HTTP_SEC_FETCH_MODE' => 'navigate',
+        'HTTP_SEC_FETCH_DEST' => 'document',
+    ];
+}
+
+it('lets the browser open the manager start page after a sign-in through another site', function (string $uri) {
+    expect(ManagerReferer::allows(managerLanding(['REQUEST_URI' => $uri]), MANAGER_REFERER_SITE, 'http', MANAGER_REFERER_SITE . 'manager/'))
+        ->toBeTrue();
+})->with(['/sub/manager/', '/sub/manager/index.php']);
+
+it('keeps refusing a foreign referer on anything but a top-level visit of the bare start page', function (array $server) {
+    expect(ManagerReferer::allows(managerLanding($server), MANAGER_REFERER_SITE, 'http', MANAGER_REFERER_SITE . 'manager/'))
+        ->toBeFalse();
+})->with([
+    'an action' => [['REQUEST_URI' => '/sub/manager/index.php?a=6&id=1', 'QUERY_STRING' => 'a=6&id=1']],
+    'an empty query' => [['REQUEST_URI' => '/sub/manager/?']],
+    'a query the server only puts in QUERY_STRING' => [['QUERY_STRING' => 'a=6']],
+    'a POST' => [['REQUEST_METHOD' => 'POST']],
+    'a frame' => [['HTTP_SEC_FETCH_DEST' => 'iframe']],
+    'a script' => [['HTTP_SEC_FETCH_MODE' => 'cors', 'HTTP_SEC_FETCH_DEST' => 'empty']],
+    'no fetch metadata' => [['HTTP_SEC_FETCH_MODE' => null, 'HTTP_SEC_FETCH_DEST' => null]],
+    'another manager path' => [['REQUEST_URI' => '/sub/manager/media/browser/mcpuk/browse.php']],
+    'another manager route' => [['REQUEST_URI' => '/sub/manager/some/route']],
+    'the site outside the manager' => [['REQUEST_URI' => '/sub/']],
+    'no request URI' => [['REQUEST_URI' => null]],
+]);
+
+it('lets only the manager URL it is given count as the start page', function () {
+    expect(ManagerReferer::allows(managerLanding(), MANAGER_REFERER_SITE))->toBeFalse()
+        ->and(ManagerReferer::allows(managerLanding(), MANAGER_REFERER_SITE, 'http', MANAGER_REFERER_SITE . 'admin/'))->toBeFalse()
+        ->and(ManagerReferer::allows(managerLanding(['REQUEST_URI' => '/sub/admin/']), MANAGER_REFERER_SITE, 'http', MANAGER_REFERER_SITE . 'admin/'))->toBeTrue();
+});
+
 it('is what evo() asks, with the Server type setting', function () {
     $source = file_get_contents(dirname(__DIR__, 3) . '/functions/preload.php');
 
     expect($source)->toContain('ManagerReferer::allows(')
         ->and($source)->toContain("getConfig('server_protocol'")
+        ->and($source)->toContain('(string)EVO_MANAGER_URL')
         ->and($source)->not->toContain("preg_quote(EVO_SITE_URL");
 });
 
