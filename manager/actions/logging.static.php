@@ -8,6 +8,14 @@ if (!EvolutionCMS()->hasPermission('logs')) {
 
 $logs = \EvolutionCMS\Models\ManagerLog::query()->select('internalKey', 'username', 'action', 'itemid', 'itemname')->distinct()->get()->toArray();
 
+// A filter the request does not carry is null: compared loosely, null matched the blank item id and
+// item name options, so those were preselected and the search showed only entries without an item.
+$logFilter = static function (string $key): ?string {
+    $value = get_by_key($_REQUEST, $key, null, 'is_scalar');
+
+    return $value === null ? null : (string)$value;
+};
+
 ?>
     <h1>
         <i class="<?= $_style['icon_user_secret'] ?>"></i><?= $_lang['mgrlog_view'] ?>
@@ -29,7 +37,7 @@ $logs = \EvolutionCMS\Models\ManagerLog::query()->select('internalKey', 'usernam
                             // get all users currently in the log
                             $logs_user = record_sort(array_unique_multi($logs, 'internalKey'), 'username');
                             foreach ($logs_user as $row) {
-                                $selectedtext = $row['internalKey'] == get_by_key($_REQUEST, 'searchuser') ? ' selected="selected"' : '';
+                                $selectedtext = (string)$row['internalKey'] === $logFilter('searchuser') ? ' selected="selected"' : '';
                                 echo "\t\t" . '<option value="' . (int)$row['internalKey'] . '"' . $selectedtext . '>' . entities((string)$row['username'], EvolutionCMS()->getConfig('modx_charset')) . "</option>\n";
                             }
                             ?>
@@ -49,7 +57,7 @@ $logs = \EvolutionCMS\Models\ManagerLog::query()->select('internalKey', 'usernam
                                 if ($action == 'Idle') {
                                     continue;
                                 }
-                                $selectedtext = $row['action'] == get_by_key($_REQUEST, 'action') ? ' selected="selected"' : '';
+                                $selectedtext = (string)$row['action'] === $logFilter('action') ? ' selected="selected"' : '';
                                 echo "\t\t" . '<option value="' . $row['action'] . '"' . $selectedtext . '>' . $row['action'] . ' - ' . $action . "</option>\n";
                             }
                             ?>
@@ -65,7 +73,7 @@ $logs = \EvolutionCMS\Models\ManagerLog::query()->select('internalKey', 'usernam
                             // get all itemid currently in logging
                             $logs_items = record_sort(array_unique_multi($logs, 'itemid'), 'itemid');
                             foreach ($logs_items as $row) {
-                                $selectedtext = $row['itemid'] == get_by_key($_REQUEST, 'itemid') ? ' selected="selected"' : '';
+                                $selectedtext = (string)$row['itemid'] === $logFilter('itemid') ? ' selected="selected"' : '';
                                 echo "\t\t" . '<option value="' . entities((string)$row['itemid'], EvolutionCMS()->getConfig('modx_charset')) . '"' . $selectedtext . '>' . entities((string)$row['itemid'], EvolutionCMS()->getConfig('modx_charset')) . "</option>\n";
                             }
                             ?>
@@ -81,7 +89,7 @@ $logs = \EvolutionCMS\Models\ManagerLog::query()->select('internalKey', 'usernam
                             // get all itemname currently in logging
                             $logs_names = record_sort(array_unique_multi($logs, 'itemname'), 'itemname');
                             foreach ($logs_names as $row) {
-                                $selectedtext = $row['itemname'] == get_by_key($_REQUEST, 'itemname') ? ' selected="selected"' : '';
+                                $selectedtext = (string)$row['itemname'] === $logFilter('itemname') ? ' selected="selected"' : '';
                                 echo "\t\t" . '<option value="' . entities((string)$row['itemname'], EvolutionCMS()->getConfig('modx_charset')) . '"' . $selectedtext . '>' . entities((string)$row['itemname'], EvolutionCMS()->getConfig('modx_charset')) . "</option>\n";
                             }
                             ?>
@@ -151,17 +159,18 @@ $logs = \EvolutionCMS\Models\ManagerLog::query()->select('internalKey', 'usernam
 if (isset($_REQUEST['log_submit'])) {
     $logs = \EvolutionCMS\Models\ManagerLog::query()->orderBy('timestamp', 'DESC')->orderBy('id', 'DESC');
     // get the selections the user made.
-    if (get_by_key($_REQUEST, 'searchuser') != 0) {
-        $logs = $logs->where('internalKey', (int)get_by_key($_REQUEST, 'searchuser'));
+    // '0' is "Any/All"; a blank item id or item name is a value of its own
+    if (!in_array($logFilter('searchuser'), [null, '', '0'], true)) {
+        $logs = $logs->where('internalKey', (int)$logFilter('searchuser'));
     }
-    if (get_by_key($_REQUEST, 'action') != 0) {
-        $logs = $logs->where('action', (int)get_by_key($_REQUEST, 'action'));
+    if (!in_array($logFilter('action'), [null, '', '0'], true)) {
+        $logs = $logs->where('action', (int)$logFilter('action'));
     }
-    if (get_by_key($_REQUEST, 'itemid') != 0 || get_by_key($_REQUEST, 'itemid') == "-") {
-        $logs = $logs->where('itemid', get_by_key($_REQUEST, 'itemid'));
+    if (!in_array($logFilter('itemid'), [null, '0'], true)) {
+        $logs = $logs->where('itemid', $logFilter('itemid'));
     }
-    if ((string)get_by_key($_REQUEST, 'itemname', '0', 'is_scalar') !== '0') {
-        $logs = $logs->where('itemname', get_by_key($_REQUEST, 'itemname'));
+    if (!in_array($logFilter('itemname'), [null, '0'], true)) {
+        $logs = $logs->where('itemname', $logFilter('itemname'));
     }
     $message = (string)get_by_key($_REQUEST, 'message', '', 'is_scalar');
     if ($message !== '') {
@@ -189,10 +198,10 @@ if (isset($_REQUEST['log_submit'])) {
     // keep filter values that contain '&' or '=' intact.
     $extargv = '&' . str_replace('%', '%25', http_build_query([
         'a' => 13,
-        'searchuser' => (string)get_by_key($_REQUEST, 'searchuser', '', 'is_scalar'),
-        'action' => (string)get_by_key($_REQUEST, 'action', '', 'is_scalar'),
-        'itemid' => (string)get_by_key($_REQUEST, 'itemid', '', 'is_scalar'),
-        'itemname' => (string)get_by_key($_REQUEST, 'itemname', '', 'is_scalar'),
+        'searchuser' => $logFilter('searchuser') ?? '0',
+        'action' => $logFilter('action') ?? '0',
+        'itemid' => $logFilter('itemid') ?? '0',
+        'itemname' => $logFilter('itemname') ?? '0',
         'message' => (string)get_by_key($_REQUEST, 'message', '', 'is_scalar'),
         'dateto' => (string)get_by_key($_REQUEST, 'dateto', '', 'is_scalar'),
         'datefrom' => (string)get_by_key($_REQUEST, 'datefrom', '', 'is_scalar'),
