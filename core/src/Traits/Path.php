@@ -372,14 +372,4 @@ trait Path
     {
         return true;
     }
-
-    /**
-     * Terminate the application.
-     *
-     * @return void
-     */
-    public function terminate()
-    {
-
-    }
 }
