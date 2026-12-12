@@ -75,6 +75,7 @@ $_lang = [
   'connection_screen_server_connection_note' => 'Enter the database host (server name or IP address), the username and password before testing the connection.',
   'connection_screen_server_test_connection' => 'Test database server connection and view collations.',
   'connection_screen_table_prefix' => 'Table prefix:',
+  'console_site_url_note' => 'Console commands and scheduled tasks build links from <code>EVO_SITE_URL</code> in <code>core/custom/.env</code>, for example <code>EVO_SITE_URL=https://example.com/</code>; without it they use <code>http://localhost/</code>.',
   'creating_database_connection' => 'Creating connection to the database: ',
   'custom_packages' => 'Custom Composer packages',
   'custom_packages_not_restored' => 'Packages of core/custom/composer.json could not be restored, so the site does not load them yet:',
