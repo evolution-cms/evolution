@@ -74,7 +74,7 @@ if (!function_exists('rejectManagerReferer')) {
 
         $evo->webAlertAndQuit(
             \EvolutionCMS\Support\CsrfMessage::text(\EvolutionCMS\Support\CsrfMessage::REFERER, $language),
-            '/' . MGR_DIR . '/index.php'
+            EVO_MANAGER_URL . 'index.php'
         );
         exit;
     }
