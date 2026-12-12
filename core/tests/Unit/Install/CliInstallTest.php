@@ -71,6 +71,37 @@ final class CliInstallTest extends TestCase
         parent::tearDown();
     }
 
+    public function testCliTellsWhereConsoleCommandsTakeTheSiteUrlFrom(): void
+    {
+        ob_start();
+        try {
+            (new \InstallEvo([]))->printSiteUrlHint();
+        } finally {
+            $output = (string) ob_get_clean();
+        }
+
+        $this->assertStringContainsString('EVO_SITE_URL', $output);
+        $this->assertStringContainsString('core/custom/.env', $output);
+        $this->assertStringNotContainsString('<code>', $output);
+    }
+
+    public function testBothInstallersShowTheSiteUrlHintWithoutWritingTheEnvFile(): void
+    {
+        $root = dirname(__DIR__, 4);
+        $cli = (string) file_get_contents($root . '/install/cli-install.php');
+        foreach (['public function install()', 'public function update()'] as $method) {
+            $body = substr($cli, strpos($cli, $method));
+            $this->assertLessThan(strpos($body, '$this->checkRemoveInstall();'), strpos($body, '$this->printSiteUrlHint();'), $method);
+        }
+
+        $web = (string) file_get_contents($root . '/install/src/template/actions/install.php');
+        $this->assertStringContainsString("<?= \$_lang['console_site_url_note'] ?>", $web);
+
+        foreach (['install/cli-install.php', 'install/src/controllers/install.php', 'install/src/functions.php'] as $file) {
+            $this->assertDoesNotMatchRegularExpression('~file_put_contents\([^;]*\.env~', (string) file_get_contents($root . '/' . $file), $file);
+        }
+    }
+
     public function testWriteConfigUsesTheProvidedDatabaseName(): void
     {
         $installer = new \InstallEvo([]);
