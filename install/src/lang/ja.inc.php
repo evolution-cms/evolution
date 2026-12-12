@@ -76,6 +76,7 @@ $_lang = [
   'connection_screen_server_connection_note' => 'データベースサーバのホスト名・ログイン名・パスワードを入力し、「ここをクリック」をクリックし接続テストをしてください。<br />ポート番号を指定する場合は「ホスト名:ポート番号」とします(例：localhost:3306)。<br />※Evolution CMS本体はMySQL4.0.2以上をサポートしますが、MySQL4.1未満ではAjaxSearchなど同梱アドオンの一部の機能が制限されます。ご注意ください。<br />※通常の運用ではWebサーバがデータベースサーバを兼ねるためホスト名は<a href="http://www.google.com/search?q=localhost&lr=lang_ja" target="_blank">「localhost」</a>となりますが、さくらインターネット・ロリポップ・エックスサーバーなどメジャーなレンタルサーバでは専用のサーバを指定するケースが多いです。ご確認ください。',
   'connection_screen_server_test_connection' => 'ここをクリックして、接続テストを行ってください。',
   'connection_screen_table_prefix' => 'Tableプリフィクス:',
+  'console_site_url_note' => 'コンソールコマンドとスケジュールタスクは、<code>core/custom/.env</code> の <code>EVO_SITE_URL</code> を基にリンクを生成します（例: <code>EVO_SITE_URL=https://example.com/</code>）。設定がない場合は <code>http://localhost/</code> が使われます。',
   'creating_database_connection' => 'データベース接続: ',
   'custom_packages' => 'カスタム Composer パッケージ',
   'custom_packages_not_restored' => 'core/custom/composer.json のパッケージを復元できなかったため、サイトはまだそれらを読み込んでいません:',

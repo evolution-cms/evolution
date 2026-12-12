@@ -76,6 +76,7 @@ $_lang = [
   'connection_screen_server_connection_note' => 'Voer de database host (servernaam of het IP-adres), de gebruikersnaam en het wachtwoord in voor het testen van de verbinding.',
   'connection_screen_server_test_connection' => 'Server verbinding testdatabase en bekijk collations.',
   'connection_screen_table_prefix' => 'Tabel voorvoegsel:',
+  'console_site_url_note' => 'Consolecommando\'s en geplande taken maken links op basis van <code>EVO_SITE_URL</code> in <code>core/custom/.env</code>, bijvoorbeeld <code>EVO_SITE_URL=https://example.com/</code>; zonder deze instelling gebruiken ze <code>http://localhost/</code>.',
   'creating_database_connection' => 'Verbindingen maken met de database:',
   'custom_packages' => 'Aangepaste Composer-pakketten',
   'custom_packages_not_restored' => 'De pakketten van core/custom/composer.json konden niet worden hersteld, dus de site laadt ze nog niet:',

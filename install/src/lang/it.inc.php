@@ -76,6 +76,7 @@ $_lang = [
   'connection_screen_server_connection_note' => 'Prima di verificare la connessione occorre indicare il server del Database (nome del server o indirizzo IP), username e password.',
   'connection_screen_server_test_connection' => 'Verifica del server del Database e delle collations.',
   'connection_screen_table_prefix' => 'Prefisso per la Tabella:',
+  'console_site_url_note' => 'I comandi da console e le attività pianificate generano i link a partire da <code>EVO_SITE_URL</code> in <code>core/custom/.env</code>, ad esempio <code>EVO_SITE_URL=https://example.com/</code>; senza di esso usano <code>http://localhost/</code>.',
   'creating_database_connection' => 'Creo la connessione al database: ',
   'custom_packages' => 'Pacchetti Composer personalizzati',
   'custom_packages_not_restored' => 'Non è stato possibile ripristinare i pacchetti di core/custom/composer.json, quindi il sito non li carica ancora:',

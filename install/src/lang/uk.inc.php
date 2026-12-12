@@ -76,6 +76,7 @@ $_lang = [
     'connection_screen_server_connection_note' => 'Введіть дані для входу в базу даних і перевірте їх.',
     'connection_screen_server_test_connection' => 'Натисніть тут для перевірки з\'єднання з вашим сервером бази даних та отримання порівняння кодування',
     'connection_screen_table_prefix' => 'Префікс таблиць:',
+    'console_site_url_note' => 'Консольні команди та заплановані завдання формують посилання з <code>EVO_SITE_URL</code> у <code>core/custom/.env</code>, наприклад <code>EVO_SITE_URL=https://example.com/</code>; без нього вони використовують <code>http://localhost/</code>.',
     'creating_database_connection' => 'Перевірка з\'єднання з базою даних: ',
     'custom_packages' => 'Власні пакети Composer',
     'custom_packages_not_restored' => 'Пакети з core/custom/composer.json не вдалося відновити, тому сайт поки що їх не завантажує:',

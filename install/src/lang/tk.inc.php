@@ -82,6 +82,7 @@ $_lang = [
   'connection_screen_server_connection_note' => 'Birikmäni barlamazdan ozal maglumat binýadynyň serwerini (serwer adyny ýa-da IP salgysyny), ulanyjy adyny we parolyny giriziň.',
   'connection_screen_server_test_connection' => 'Maglumat binýadynyň serwerine birikmäni barlaň we deňeşdirme tertiplerine serediň.',
   'connection_screen_table_prefix' => 'Tablisa prefiksi:',
+  'console_site_url_note' => 'Konsol buýruklary we meýilleşdirilen işler salgylary <code>core/custom/.env</code> faýlyndaky <code>EVO_SITE_URL</code> esasynda düzýär, meselem <code>EVO_SITE_URL=https://example.com/</code>; ol bolmasa, <code>http://localhost/</code> ulanylýar.',
   'creating_database_connection' => 'Maglumat binýadyna birikme döredilýär: ',
   'custom_packages' => 'Ýörite Composer paketleri',
   'custom_packages_not_restored' => 'core/custom/composer.json paketlerini dikeldip bolmady, şonuň üçin saýt olary entek ýüklemeýär:',

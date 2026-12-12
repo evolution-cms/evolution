@@ -82,6 +82,7 @@ $_lang = [
   'connection_screen_server_connection_note' => 'Пеш аз санҷиши пайвастшавӣ мизбони пойгоҳи додаҳо (номи сервер ё нишонии IP), номи корбар ва гузарвожаро ворид кунед.',
   'connection_screen_server_test_connection' => 'Санҷиши пайвастшавӣ ба сервери пойгоҳи додаҳо ва дидани муқоисаҳои аломатҳо.',
   'connection_screen_table_prefix' => 'Пешванди ҷадвал:',
+  'console_site_url_note' => 'Фармонҳои консол ва вазифаҳои ба нақша гирифташуда пайвандҳоро дар асоси <code>EVO_SITE_URL</code> дар <code>core/custom/.env</code> месозанд, масалан <code>EVO_SITE_URL=https://example.com/</code>; бе он <code>http://localhost/</code> истифода мешавад.',
   'creating_database_connection' => 'Пайвастшавӣ ба пойгоҳи додаҳо: ',
   'custom_packages' => 'Бастаҳои фармоишии Composer',
   'custom_packages_not_restored' => 'Бастаҳои core/custom/composer.json барқарор нашуданд, бинобар ин сомона ҳанӯз онҳоро бор намекунад:',

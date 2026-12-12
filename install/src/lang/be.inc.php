@@ -76,6 +76,7 @@ $_lang = [
   'connection_screen_server_connection_note' => 'Enter the database host (server name or IP address), the username and password before testing the connection.',
   'connection_screen_server_test_connection' => 'Test database server connection and view collations.',
   'connection_screen_table_prefix' => 'Table prefix:',
+  'console_site_url_note' => 'Кансольныя каманды і запланаваныя задачы фармуюць спасылкі з <code>EVO_SITE_URL</code> у <code>core/custom/.env</code>, напрыклад <code>EVO_SITE_URL=https://example.com/</code>; без яго яны выкарыстоўваюць <code>http://localhost/</code>.',
   'creating_database_connection' => 'Creating connection to the database: ',
   'custom_packages' => 'Уласныя пакеты Composer',
   'custom_packages_not_restored' => 'Пакеты з core/custom/composer.json не ўдалося аднавіць, таму сайт пакуль іх не загружае:',
