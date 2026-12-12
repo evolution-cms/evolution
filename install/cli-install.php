@@ -817,6 +817,8 @@ class InstallEvo
         $systemSettings[] = ['setting_name' => 'manager_theme', 'setting_value' => 'default'];
         $systemSettings[] = ['setting_name' => 'site_id', 'setting_value' => uniqid('')];
         \EvolutionCMS\Models\SystemSetting::insert($systemSettings);
+        // Package providers wait for the CMS tables; registered now, their migrations run below.
+        $this->evo->registerConfiguredProviders();
         // Apply core-only migrations (core/database/migrations) not present in the
         // install/stubs chain, e.g. the system task tables. Runs after seeding so the
         // guarded ACL repairs inside those migrations detect a healthy baseline.
