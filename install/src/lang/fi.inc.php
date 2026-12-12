@@ -75,6 +75,7 @@ $_lang = [
   'connection_screen_server_connection_note' => 'Ole hyvä ja syötä palvelimen osoite sekä kirjautumistiedot ja testaa yhteysasetuksia.',
   'connection_screen_server_test_connection' => 'Napsauta tähän testataksesi palvelimen yhteysasetuksia ja nähdäksesi käytössä olevat merkistöt',
   'connection_screen_table_prefix' => 'Tietokannan taulujen etuliite:',
+  'console_site_url_note' => 'Konsolikomennot ja ajastetut tehtävät muodostavat linkit tiedostossa <code>core/custom/.env</code> olevan <code>EVO_SITE_URL</code>-asetuksen perusteella, esimerkiksi <code>EVO_SITE_URL=https://example.com/</code>; ilman sitä ne käyttävät osoitetta <code>http://localhost/</code>.',
   'creating_database_connection' => 'Luodaan yhteys tietokantaan: ',
   'custom_packages' => 'Mukautetut Composer-paketit',
   'custom_packages_not_restored' => 'Tiedoston core/custom/composer.json paketteja ei voitu palauttaa, joten sivusto ei vielä lataa niitä:',

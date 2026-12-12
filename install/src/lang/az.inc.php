@@ -75,6 +75,7 @@ $_lang = [
   'connection_screen_server_connection_note' => 'Bağlantını test etmədən əvvəl məlumat bazası hostunu (server adı və ya IP ünvanını), istifadəçi adını və şifrəsini daxil edin.',
   'connection_screen_server_test_connection' => 'Məlumat bazası serverinə bağlantını test edin və collations-u görün.',
   'connection_screen_table_prefix' => 'Cədvəl prefiksləri:',
+  'console_site_url_note' => 'Konsol əmrləri və planlaşdırılmış tapşırıqlar keçidləri <code>core/custom/.env</code> faylındakı <code>EVO_SITE_URL</code> əsasında yaradır, məsələn <code>EVO_SITE_URL=https://example.com/</code>; o olmadan <code>http://localhost/</code> istifadə olunur.',
   'creating_database_connection' => 'Məlumat bazası ilə bağlantı yaradılır: ',
   'custom_packages' => 'Xüsusi Composer paketləri',
   'custom_packages_not_restored' => 'core/custom/composer.json paketləri bərpa edilə bilmədi, buna görə sayt onları hələ yükləmir:',

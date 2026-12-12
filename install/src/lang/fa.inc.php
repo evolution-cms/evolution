@@ -75,6 +75,7 @@ $_lang = [
   'connection_screen_server_connection_note' => 'لطفا نام میزبان، نام کاربری، کلمه عبور را وارد کنید و سپس درستی آنها را بررسی کنید.',
   'connection_screen_server_test_connection' => 'برای اینکه ارتباط با پایگاه داده را بررسی کنید اینجا کلیک کنید.',
   'connection_screen_table_prefix' => 'پیشوند جداول:',
+  'console_site_url_note' => 'دستورهای کنسول و کارهای زمان‌بندی‌شده پیوندها را از <code>EVO_SITE_URL</code> در <code>core/custom/.env</code> می‌سازند، برای مثال <code>EVO_SITE_URL=https://example.com/</code>؛ بدون آن از <code>http://localhost/</code> استفاده می‌کنند.',
   'creating_database_connection' => 'ایجاد ارتباط با پایگاه داده : ',
   'custom_packages' => 'بسته‌های سفارشی Composer',
   'custom_packages_not_restored' => 'بسته‌های core/custom/composer.json بازیابی نشدند، بنابراین سایت هنوز آن‌ها را بارگذاری نمی‌کند:',

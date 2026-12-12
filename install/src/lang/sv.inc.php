@@ -75,6 +75,7 @@ $_lang = [
   'connection_screen_server_connection_note' => 'Ange databasnamnet (servernamnet eller IP-adressen), användarnamnet och lösenordet innan du testar anslutningen.',
   'connection_screen_server_test_connection' => 'Testa anslutningen till databasservern och visa tillgängliga kollationeringar',
   'connection_screen_table_prefix' => 'Tabellprefix:',
+  'console_site_url_note' => 'Konsolkommandon och schemalagda uppgifter skapar länkar utifrån <code>EVO_SITE_URL</code> i <code>core/custom/.env</code>, till exempel <code>EVO_SITE_URL=https://example.com/</code>; utan den används <code>http://localhost/</code>.',
   'creating_database_connection' => 'Skapar en anslutning till databasen: ',
   'custom_packages' => 'Anpassade Composer-paket',
   'custom_packages_not_restored' => 'Paketen i core/custom/composer.json kunde inte återställas, så webbplatsen läser inte in dem ännu:',
