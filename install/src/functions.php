@@ -190,7 +190,8 @@ function databaseDsn(string $driver, string $host, ?string $database = null): st
     return $dsn;
 }
 
-function installBackupCapabilityWarning(PDO $pdo, string $host, string $database, string $username, string $password, string $prefix): ?string
+/** @return array{notice: string, detail: string}|null See MySqlBackupClient::capabilityWarning(). */
+function installBackupCapabilityWarning(PDO $pdo, string $host, string $database, string $username, string $password, string $prefix): ?array
 {
     if ($pdo->getAttribute(PDO::ATTR_DRIVER_NAME) !== 'mysql' || !is_file(EVO_CORE_PATH . 'vendor/autoload.php')) {
         return null;

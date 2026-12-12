@@ -2,7 +2,6 @@
 
 use PDO;
 use RuntimeException;
-use Symfony\Component\Process\Exception\LogicException as ProcessLogicException;
 use Symfony\Component\Process\ExecutableFinder;
 use Symfony\Component\Process\Process;
 use Throwable;
@@ -16,6 +15,9 @@ final class MySqlBackupClient
         return $finder->find('mariadb-dump') ?: $finder->find('mysqldump');
     }
 
+    /** Seconds the schema-only check may take before it counts as unavailable. */
+    public const CHECK_TIMEOUT = 15;
+
     public const CHECK_UNAVAILABLE = 'database_backup_check_failed';
     public const PHP_FALLBACK = 'database_backup_php_fallback';
 
@@ -24,26 +26,44 @@ final class MySqlBackupClient
         self::PHP_FALLBACK => 'The MySQL dump client requires RELOAD or FLUSH_TABLES. Backups will use the built-in PHP exporter.',
     ];
 
-    public static function configuredCapabilityWarning(): ?string
+    /**
+     * The check for the configured connection. It never throws: a failure of its own is reported as unavailable.
+     *
+     * @return array{notice: string, detail: string}|null
+     */
+    public static function configuredCapabilityWarning(float $timeout = self::CHECK_TIMEOUT): ?array
     {
-        $connection = \DB::connection();
+        try {
+            $connection = \DB::connection();
 
-        return in_array($connection->getDriverName(), ['mysql', 'mariadb'], true)
-            ? self::capabilityWarning($connection->getPdo(), $connection->getConfig())
-            : null;
+            return in_array($connection->getDriverName(), ['mysql', 'mariadb'], true)
+                ? self::capabilityWarning($connection->getPdo(), $connection->getConfig(), $timeout)
+                : null;
+        } catch (Throwable) {
+            return self::warning(self::CHECK_UNAVAILABLE);
+        }
     }
 
-    public static function capabilityWarning(PDO $pdo, array $config): ?string
+    /**
+     * Run the dump client schema-only, as a backup would, and say what backups can expect.
+     *
+     * Null when native dumps work, or when no client is installed and backups use the PHP exporter.
+     * PHP_FALLBACK when the account lacks the FLUSH privilege, as backups then use the PHP exporter.
+     * CHECK_UNAVAILABLE, advisory only, when the client could not start, timed out or the check itself
+     * failed; when the client ran and failed otherwise, its error is the detail, as a native backup would fail too.
+     *
+     * @return array{notice: string, detail: string}|null
+     */
+    public static function capabilityWarning(PDO $pdo, array $config, float $timeout = self::CHECK_TIMEOUT): ?array
     {
-        if ($pdo->getAttribute(PDO::ATTR_DRIVER_NAME) !== 'mysql') {
-            return null;
-        }
-
         $credentials = null;
         try {
+            if ($pdo->getAttribute(PDO::ATTR_DRIVER_NAME) !== 'mysql') {
+                return null;
+            }
             $binary = self::find();
             if ($binary === null) {
-                return self::CHECK_UNAVAILABLE;
+                return null;
             }
 
             $database = (string) $config['database'];
@@ -59,7 +79,7 @@ final class MySqlBackupClient
 
             $credentials = self::createOptionsFile($config);
             $process = self::process($binary, $credentials, $database, $tables, $options);
-            $process->setTimeout(15);
+            $process->setTimeout($timeout);
             $process->run(static function (string $type) use ($process): void {
                 if ($type === Process::OUT) {
                     $process->clearOutput();
@@ -68,17 +88,42 @@ final class MySqlBackupClient
             if ($process->isSuccessful()) {
                 return null;
             }
+            if (self::didNotStart($process)) {
+                return self::warning(self::CHECK_UNAVAILABLE);
+            }
 
-            return self::isMissingFlushPrivilege($process->getErrorOutput())
-                ? self::PHP_FALLBACK
-                : self::CHECK_UNAVAILABLE;
-        } catch (RuntimeException | ProcessLogicException) {
-            return self::CHECK_UNAVAILABLE;
+            $error = $process->getErrorOutput();
+
+            return self::isMissingFlushPrivilege($error)
+                ? self::warning(self::PHP_FALLBACK)
+                : self::warning(self::CHECK_UNAVAILABLE, self::summary(self::redact($error, $config)));
+        } catch (Throwable) {
+            // PDO already answered, so a client that cannot start or times out must not stop setup or an update.
+            return self::warning(self::CHECK_UNAVAILABLE);
         } finally {
-            if ($credentials !== null) {
+            if ($credentials !== null && is_file($credentials)) {
                 unlink($credentials);
             }
         }
+    }
+
+    /**
+     * The text of a warning, in the given language.
+     *
+     * @param array{notice: string, detail: string} $warning
+     * @param array<string, string> $notices Language strings by notice key, such as the installer's $_lang.
+     */
+    public static function message(array $warning, array $notices = self::NOTICES): string
+    {
+        return trim(($notices[$warning['notice']] ?? self::NOTICES[$warning['notice']]) . ' ' . $warning['detail']);
+    }
+
+    /**
+     * A client that never ran: the shell's "cannot execute" and "not found" codes, which mysqldump does not use.
+     */
+    public static function didNotStart(Process $process): bool
+    {
+        return in_array($process->getExitCode(), [126, 127], true);
     }
 
     public static function isMissingFlushPrivilege(string $error): bool
@@ -127,8 +172,25 @@ final class MySqlBackupClient
 
     public static function errorMessage(string $error, array $config): string
     {
-        $error = str_replace((string) ($config['password'] ?? ''), '[redacted]', $error);
+        return rtrim('Database client dump failed: ' . self::redact($error, $config));
+    }
 
-        return 'Database client dump failed: ' . trim($error);
+    private static function redact(string $error, array $config): string
+    {
+        $password = (string) ($config['password'] ?? '');
+
+        return trim($password === '' ? $error : str_replace($password, '[redacted]', $error));
+    }
+
+    /** One line of bounded length, to follow a notice in installer and console output. */
+    private static function summary(string $error): string
+    {
+        return mb_strimwidth((string) preg_replace('/\s+/u', ' ', $error), 0, 500, '...');
+    }
+
+    /** @return array{notice: string, detail: string} */
+    private static function warning(string $notice, string $detail = ''): array
+    {
+        return ['notice' => $notice, 'detail' => $detail];
     }
 }

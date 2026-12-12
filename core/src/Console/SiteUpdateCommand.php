@@ -428,9 +428,10 @@ EXAMPLES;
      */
     protected function runFinishSteps(): void
     {
+        // Advisory only, so it may follow the file replacement: it never throws and never stops the update.
         $backupWarning = MySqlBackupClient::configuredCapabilityWarning();
         if ($backupWarning !== null) {
-            $this->warn(MySqlBackupClient::NOTICES[$backupWarning]);
+            $this->warn(MySqlBackupClient::message($backupWarning));
         }
         $this->runCoreMigrations();
         $this->runUpdateSeeders();
