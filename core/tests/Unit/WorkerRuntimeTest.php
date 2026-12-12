@@ -57,6 +57,33 @@ test('failed request cleanup does not skip subsequent cleanup or leak callbacks'
     WorkerRuntime::terminate();
 });
 
+test('a kept application runs boot terminating callbacks in every request, request ones only once, and logs a failure', function () {
+    $output = evoRunPhp(dirname(__DIR__) . '/Mocks/worker_runtime_probe.php', ['keep-app-terminating'], $code);
+    expect($code)->toBe(0)->and(json_decode($output, true))->toBe([
+        'first' => ['deferred', 'string:injected', 'closure:injected', 'request', 'log:Terminating callback failed: request failed'],
+        'second' => ['deferred', 'string:injected', 'closure:injected'],
+    ]);
+});
+
+test('classic requests run terminating callbacks after the shutdown cleanup, with the session saved', function () {
+    expect(evoRunPhp(dirname(__DIR__) . '/Mocks/worker_runtime_probe.php', ['classic-terminating'], $code))
+        ->toBe('body|shutdown|string:injected|closure:injected|request|session:closed:saved')
+        ->and($code)->toBe(0);
+});
+
+test('a failing terminating callback does not skip the following ones', function () {
+    $core = (new ReflectionClass(Core::class))->newInstanceWithoutConstructor();
+    $ran = [];
+    $core->terminating(static function () { throw new RuntimeException('terminating failed'); });
+    $core->terminating(function () use (&$ran, $core) {
+        $ran[] = 'second';
+        $core->terminating(function () use (&$ran) { $ran[] = 'appended'; });
+    });
+    expect(fn () => $core->terminate())->toThrow(RuntimeException::class, 'terminating failed')
+        ->and($ran)->toBe(['second', 'appended'])
+        ->and($core->terminating(static fn () => null))->toBe($core);
+});
+
 test('successive worker sessions load and save the correct user independently', function () {
     $output = evoRunPhp(dirname(__DIR__) . '/Mocks/worker_runtime_probe.php', ['session'], $code);
     expect($code)->toBe(0)->and(json_decode($output, true))->toBe([

@@ -302,6 +302,7 @@ class Core extends AbstractLaravel implements Interfaces\CoreInterface
 
     public function initialize()
     {
+        $this->scheduleTermination();
         if (defined('EVO_SESSION') && EVO_SESSION) {
             \EvoSessionProxy::init();
         } elseif (class_exists('EvoSessionProxy', false) && \EvoSessionProxy::startsAfterBoot()
@@ -1401,6 +1402,37 @@ class Core extends AbstractLaravel implements Interfaces\CoreInterface
             } catch (\Throwable $e) {
                 Log::error('Deferred after-response work failed: ' . $e->getMessage(), ['exception' => $e]);
             }
+        });
+    }
+
+    /**
+     * Runs the terminating callbacks (Laravel's terminating()) at the end of this request, classic or worker.
+     * Registered from a shutdown callback, so the run comes after the cleanup the request has registered by then.
+     * A kept worker application gets back the callbacks of its boot with the rest of its state; the ones a
+     * request added are gone, so it is called on every request, never once per application.
+     * As in Laravel the client is released first; Laravel's view provider registers callbacks, so in practice
+     * every request ends that way. A failure is logged, as in deferAfterResponse(), and does not retire a worker.
+     * The session is saved before, as Laravel saves it before the response: otherwise its lock would hold the
+     * user's next request until the callbacks end. What they write to it is not kept, as in Laravel.
+     */
+    protected function scheduleTermination(): void
+    {
+        evo_register_shutdown(function () {
+            evo_register_shutdown(function () {
+                if ($this->terminatingCallbacks === []) {
+                    return;
+                }
+                if (session_status() === PHP_SESSION_ACTIVE) {
+                    session_write_close();
+                }
+                $this->finishRequest();
+                try {
+                    $this->terminate();
+                } catch (Runtime\RequestTerminated) {
+                } catch (\Throwable $e) {
+                    Log::error('Terminating callback failed: ' . $e->getMessage(), ['exception' => $e]);
+                }
+            });
         });
     }
 
@@ -7503,15 +7535,6 @@ class Core extends AbstractLaravel implements Interfaces\CoreInterface
     public function maintenanceMode(): \Illuminate\Contracts\Foundation\MaintenanceMode
     {
         return new MaintenanceMode();
-    }
-
-    /**
-     * @param $callback
-     * @return \Illuminate\Contracts\Foundation\Application|\DocumentParser
-     */
-    public function terminating($callback)
-    {
-        return evo();
     }
 
     public function hasDebugModeEnabled()

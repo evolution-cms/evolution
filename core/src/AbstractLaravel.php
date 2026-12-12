@@ -129,6 +129,12 @@ abstract class AbstractLaravel extends Container implements ApplicationContract
      * @var array
      */
     protected $bootedCallbacks = [];
+    /**
+     * The array of terminating callbacks.
+     *
+     * @var callable[]
+     */
+    protected $terminatingCallbacks = [];
 
     /**
      * Deprecated Evolution CMS property names mapped to container abstracts.
@@ -799,6 +805,40 @@ abstract class AbstractLaravel extends Container implements ApplicationContract
         $this->bootedCallbacks[] = $callback;
         if ($this->isBooted()) {
             $this->fireAppCallbacks([$callback]);
+        }
+    }
+
+    /**
+     * Register a terminating callback with the application.
+     *
+     * @param callable|string $callback
+     * @return $this
+     */
+    public function terminating($callback)
+    {
+        $this->terminatingCallbacks[] = $callback;
+
+        return $this;
+    }
+
+    /**
+     * Terminate the application: run every terminating callback, those added meanwhile included.
+     * A failing callback does not skip the others; the first failure is rethrown once all have run.
+     *
+     * @return void
+     */
+    public function terminate()
+    {
+        $failure = null;
+        for ($index = 0; $index < count($this->terminatingCallbacks); $index++) {
+            try {
+                $this->call($this->terminatingCallbacks[$index]);
+            } catch (\Throwable $exception) {
+                $failure ??= $exception;
+            }
+        }
+        if ($failure !== null) {
+            throw $failure;
         }
     }
 
