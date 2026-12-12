@@ -289,7 +289,7 @@ if ($dbh && $errors === 0) {
 if ($dbh && $errors === 0) {
     $backupWarning = installBackupCapabilityWarning($dbh, $database_server, $database_name, $database_user, $database_password, $table_prefix);
     if ($backupWarning !== null) {
-        echo '<p class="notes">' . $_lang[$backupWarning] . '</p>';
+        echo '<p class="notes">' . htmlspecialchars(\EvolutionCMS\Services\MySqlBackupClient::message($backupWarning, $_lang), ENT_QUOTES, 'UTF-8') . '</p>';
     }
 }
 

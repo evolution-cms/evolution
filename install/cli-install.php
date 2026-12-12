@@ -248,7 +248,7 @@ class InstallEvo
         $this->initEvo();
         $backupWarning = MySqlBackupClient::configuredCapabilityWarning();
         if ($backupWarning !== null) {
-            warning(MySqlBackupClient::NOTICES[$backupWarning]);
+            warning(MySqlBackupClient::message($backupWarning));
         }
         $installMigrationsPath = EVO_BASE_PATH . 'install/stubs/migrations';
         bootstrapInstallMigrationHistory($installMigrationsPath);
@@ -411,7 +411,7 @@ class InstallEvo
         $backupWarning = installBackupCapabilityWarning($this->dbh, $this->databaseServer, $this->database,
             $this->databaseUser, $this->databasePassword, $this->tablePrefix);
         if ($backupWarning !== null) {
-            warning(MySqlBackupClient::NOTICES[$backupWarning]);
+            warning(MySqlBackupClient::message($backupWarning));
         }
         $this->checkCmsAdmin();
         $this->checkCmsAdminEmail();
