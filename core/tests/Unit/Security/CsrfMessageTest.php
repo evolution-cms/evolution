@@ -134,3 +134,25 @@ it('lets the login form alert only the text of a refusal', function (string $tem
         ->and($source)->toContain('body.message')
         ->and($source)->toContain("DOMParser().parseFromString(text, 'text/html')");
 })->with(['default', 'common']);
+
+it('sends a refused browser back to the manager of a site in a subfolder', function () {
+    // The alert used to go to /manager/index.php at the host root, a 404 for a site under /shop/.
+    $script = tempnam(sys_get_temp_dir(), 'evo-referer-alert-') . '.php';
+    file_put_contents($script, '<?php
+require $argv[1];
+define("MGR_DIR", "manager");
+define("EVO_MANAGER_URL", "http://example.test/shop/manager/");
+rejectManagerReferer(new class {
+    public function getConfig($name, $default = null) { return $default; }
+    public function webAlertAndQuit($message, $url = "") { echo "URL:" . $url; exit(0); }
+});
+');
+    try {
+        $output = evoRunPhp($script, [dirname(__DIR__, 3) . '/vendor/autoload.php'], $status);
+    } finally {
+        @unlink($script);
+    }
+
+    expect($status)->toBe(0, $output)
+        ->and($output)->toEndWith('URL:http://example.test/shop/manager/index.php');
+});
