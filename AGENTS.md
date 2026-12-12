@@ -529,6 +529,27 @@ The Backup manager (`manager/actions/bkmanager.static.php`, action 93) needs `bk
 There is no queued restore. Do not add one, nor another way to start a snapshot, without these checks.
 Tests: `core/tests/Unit/Security/BackgroundBackupPermissionTest.php`, `BackendCodePermissionsTest.php`, `BackupManagerShellTest.php`.
 
+### Server offset time rules
+
+`server_offset_time` is deprecated and goes in 3.7 (`EvolutionCMS\Support\ServerOffset`). Empty, what new installs
+seed, is automatic: no offset, and `toDateFormat()`, `toTimeStamp()` and the manager's displays work in the
+site timezone, daylight saving time included, as `date()` does. A number, `0` included, is a fixed offset **from UTC**:
+stored times are UTC plus it and the core shows them as UTC (`Core::timestampTimezone()`), never in the server's or the
+site's timezone. `getConfig('server_offset_time')` is always seconds (0 when automatic); ask
+`usesAutomaticServerOffset()` for the mode.
+
+- An update never changes the stored value: a `0` from the old seed cannot be told from an explicit choice of UTC,
+  so it stays UTC until an administrator picks Automatic. A site without the row falls back to the factory `0`.
+
+- Show a legacy timestamp (`time() + server_offset_time`, `createdon`, `editedon`, `lasthit`...) with
+  `evo()->formatTimestamp($ts, $format)` or `toDateFormat()`, never `date()`, which adds the PHP zone on top.
+- Switching between automatic and a number on the settings page rewrites the stored times (`convertStoredTimes()`):
+  `event_log.createdon` loses or gains the offset, `pub_date` / `unpub_date` keep their wall clock. Document and
+  element `createdon` / `editedon` are not touched: models store plain `time()` there, the element processors add
+  the offset. A column belongs in `ServerOffset::RECORDED_COLUMNS` only when every writer adds the offset.
+
+Test: `core/tests/Unit/Support/ServerOffsetTest.php`.
+
 ### Password recovery rules
 
 The "Forgot your password?" form of the login screen (`ManagerTheme::repairPassword()`,

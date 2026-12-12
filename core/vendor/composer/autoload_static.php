@@ -2139,6 +2139,7 @@ class ComposerStaticInit925fea465a58fa69f06ccf2629003e87
         'EvolutionCMS\\Support\\ResourceParentGuard' => __DIR__ . '/../..' . '/src/Support/ResourceParentGuard.php',
         'EvolutionCMS\\Support\\RoleGuard' => __DIR__ . '/../..' . '/src/Support/RoleGuard.php',
         'EvolutionCMS\\Support\\SecuritySettings' => __DIR__ . '/../..' . '/src/Support/SecuritySettings.php',
+        'EvolutionCMS\\Support\\ServerOffset' => __DIR__ . '/../..' . '/src/Support/ServerOffset.php',
         'EvolutionCMS\\Support\\SiteTimezone' => __DIR__ . '/../..' . '/src/Support/SiteTimezone.php',
         'EvolutionCMS\\Support\\SqliteDumper' => __DIR__ . '/../..' . '/src/Support/SqliteDumper.php',
         'EvolutionCMS\\Support\\SystemFilesChecksum' => __DIR__ . '/../..' . '/src/Support/SystemFilesChecksum.php',
