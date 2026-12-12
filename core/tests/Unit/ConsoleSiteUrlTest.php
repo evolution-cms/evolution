@@ -9,9 +9,10 @@
 /**
  * @param array<string, string> $constants defined before define.inc.php, as custom/define.php does
  * @param array<string, string> $server set by the script itself, as one that stands in for a web request does
+ * @param array<string, string> $env environment variables, as .env sets them
  * @return array{base: string, site: string, manager: string}
  */
-function consoleUrls(string $cwd, string $script, array $constants = [], array $server = []): array
+function consoleUrls(string $cwd, string $script, array $constants = [], array $server = [], array $env = []): array
 {
     $repo = dirname(__DIR__, 3);
     $site = str_replace('\\', '/', realpath(sys_get_temp_dir())) . '/evo-console-url-' . bin2hex(random_bytes(6));
@@ -22,6 +23,9 @@ function consoleUrls(string $cwd, string $script, array $constants = [], array $
     $code = '<?php' . "\n";
     foreach ($server as $key => $value) {
         $code .= '$_SERVER[' . var_export($key, true) . '] = ' . var_export($value, true) . ';' . "\n";
+    }
+    foreach ($env as $key => $value) {
+        $code .= 'putenv(' . var_export($key . '=' . $value, true) . ');' . "\n";
     }
     foreach ($constants + ['IN_INSTALL_MODE' => false, 'IN_MANAGER_MODE' => true, 'EVO_API_MODE' => true] as $name => $value) {
         $code .= 'define(' . var_export($name, true) . ', ' . var_export($value, true) . ');' . "\n";
@@ -102,3 +106,20 @@ test('a script that sets only the file it stands in for has no URL of its own', 
     expect(consoleUrls('', 'core/command.php', [], ['SCRIPT_FILENAME' => '/var/www/shop/index.php'])['site'])
         ->toBe('http://localhost/');
 });
+
+test('the console takes the site URL from EVO_SITE_URL in .env', function (string $cwd, string $script) {
+    expect(consoleUrls($cwd, $script, [], [], ['EVO_SITE_URL' => 'https://site.test/shop']))->toBe([
+        'base' => '/shop/',
+        'site' => 'https://site.test/shop/',
+        'manager' => 'https://site.test/shop/manager/',
+    ]);
+})->with('ways to start a command');
+
+test('custom/define.php still wins over EVO_SITE_URL in .env', function () {
+    expect(consoleUrls('', 'core/command.php', ['EVO_SITE_URL' => 'https://defined.test/'], [], ['EVO_SITE_URL' => 'https://env.test/'])['site'])
+        ->toBe('https://defined.test/');
+});
+
+test('the console ignores an EVO_SITE_URL in .env that is no site URL', function (string $value) {
+    expect(consoleUrls('', 'core/command.php', [], [], ['EVO_SITE_URL' => $value])['site'])->toBe('http://localhost/');
+})->with(['', 'site.test', '/shop/', 'ftp://site.test/', 'https://user@evil.test/', 'https://site.test/?a=1', 'https://']);

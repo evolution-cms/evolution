@@ -46,6 +46,16 @@ if (!defined('MGR_DIR')) {
     define('MGR_DIR', env('MGR_DIR', 'manager'));
 }
 
+if (!defined('EVO_SITE_URL') && is_cli()) {
+    // A console command has no Host header to build the site URL from: EVO_SITE_URL in .env or the
+    // environment names the site, as custom/define.php can. A web request keeps the host it asked for.
+    $site_url = trim((string) env('EVO_SITE_URL', ''));
+    if (preg_match('~^https?://[^/?#\s@]+(/[^?#\s]*)?$~i', $site_url)) {
+        define('EVO_SITE_URL', rtrim($site_url, '/') . '/');
+    }
+    unset($site_url);
+}
+
 if (!defined('EVO_CORE_PATH')) {
     define('EVO_CORE_PATH', env('EVO_CORE_PATH', dirname(__DIR__) . '/'));
 }
