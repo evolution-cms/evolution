@@ -502,7 +502,7 @@
             'attributes' => 'onChange="documentDirty=true;" size="1"',
             'comment' => (isset($disabledSettings['server_offset_time']) ? __('global.setting_from_file') . '<br>' : '') .
                 __('global.serveroffset_deprecated_message') . '<br>' .
-                sprintf(__('global.serveroffset_message'), evolutionCMS()->toDateFormat(time(), 'timeOnly'), evolutionCMS()->toDateFormat(time() + $settings['server_offset_time'], 'timeOnly')),
+                sprintf(__('global.serveroffset_message'), gmdate('H:i:s'), evolutionCMS()->formatTimestamp(evolutionCMS()->timestamp(), 'H:i:s')),
             'disabled' => $disabledSettings['server_offset_time'] ?? null
         ])
 

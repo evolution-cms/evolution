@@ -327,7 +327,7 @@ class ExceptionHandler
         }
         $table[] = [
             'Current time',
-            date("Y-m-d H:i:s", $_SERVER['REQUEST_TIME'] + $this->container->getConfig('server_offset_time'))
+            $this->container->formatTimestamp($_SERVER['REQUEST_TIME'] + $this->container->getConfig('server_offset_time'), 'Y-m-d H:i:s')
         ];
         $str .= $MakeTable->create($table, ['Basic info', '']);
         $str .= "<br />";
