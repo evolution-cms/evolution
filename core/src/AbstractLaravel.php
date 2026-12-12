@@ -430,7 +430,29 @@ abstract class AbstractLaravel extends Container implements ApplicationContract
      */
     public function registerConfiguredProviders()
     {
-        $providers = Collection::make($this['config']->get('app.providers'))
+        $configured = (array) $this['config']->get('app.providers');
+
+        if ($this->runsInstaller()) {
+            // Packages add their providers through custom/config/app/providers and may read their
+            // settings while they boot, which on a new site fails before a single table exists.
+            $core = array_intersect_key($configured, $this->coreProviders());
+            if ($core !== $configured) {
+                $this->loadConfiguredProviders($core);
+                if (!$this->hasCmsTables()) {
+                    return;
+                }
+            }
+        }
+
+        $this->loadConfiguredProviders($configured);
+    }
+
+    /**
+     * @param array<array-key, string> $configured
+     */
+    private function loadConfiguredProviders(array $configured): void
+    {
+        $providers = Collection::make($configured)
             ->filter(function ($provider) {
                 if (!is_string($provider) || class_exists($provider)) {
                     return true;
@@ -444,6 +466,39 @@ abstract class AbstractLaravel extends Container implements ApplicationContract
             });
         (new ProviderRepository($this, new Filesystem, $this->getCachedServicesPath()))
             ->load($providers->collapse()->toArray());
+    }
+
+    /**
+     * @since 3.5.13
+     */
+    protected function runsInstaller(): bool
+    {
+        return defined('IN_INSTALL_MODE') && IN_INSTALL_MODE;
+    }
+
+    /**
+     * The providers the core itself declares in core/config/app.php, by key.
+     *
+     * @return array<array-key, string>
+     * @since 3.5.13
+     */
+    protected function coreProviders(): array
+    {
+        return (array) ((require EVO_CORE_PATH . 'config/app.php')['providers'] ?? []);
+    }
+
+    /**
+     * Whether the installer finds the CMS tables, so that the site exists already (an update).
+     *
+     * @since 3.5.13
+     */
+    protected function hasCmsTables(): bool
+    {
+        try {
+            return $this['db']->connection()->getSchemaBuilder()->hasTable('system_settings');
+        } catch (\Throwable) {
+            return false;
+        }
     }
 
     /**

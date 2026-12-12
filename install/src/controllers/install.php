@@ -233,6 +233,9 @@ try {
             );
         }
 
+        // Package providers wait for the CMS tables; registered now, their migrations run below.
+        evo()->registerConfiguredProviders();
+
         // Apply core-only migrations (core/database/migrations) that are not part
         // of the install/stubs incremental chain, e.g. the system task tables. This
         // runs after seeding so the ACL baseline is already populated and the guarded
