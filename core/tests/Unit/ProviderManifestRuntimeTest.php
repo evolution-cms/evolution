@@ -40,6 +40,14 @@ class ManifestRuntimeCore extends Core
     {
         return $this->manifestFile;
     }
+
+    /**
+     * The installer tests of the same process define IN_INSTALL_MODE.
+     */
+    protected function runsInstaller(): bool
+    {
+        return false;
+    }
 }
 
 /**
@@ -216,3 +224,92 @@ test('event-triggered providers still register and boot after the application ha
         @unlink($path);
     }
 });
+
+/**
+ * The installer's view: the core declares ManifestRuntimeEager, a package adds another provider.
+ */
+class ManifestInstallerCore extends ManifestRuntimeCore
+{
+    public bool $tables = false;
+
+    protected function runsInstaller(): bool
+    {
+        return true;
+    }
+
+    protected function coreProviders(): array
+    {
+        return ['Core_Eager' => ManifestRuntimeEager::class];
+    }
+
+    protected function hasCmsTables(): bool
+    {
+        return $this->tables;
+    }
+}
+
+/**
+ * A package provider that reads a setting while it boots, as sLang does.
+ */
+class ManifestPackageReadingSettings extends ServiceProvider
+{
+    public function register(): void
+    {
+        $this->app->instance('package-registered', true);
+    }
+}
+
+test('the installer of a new site registers the core providers and leaves package ones for later', function () {
+    $path = tempnam(sys_get_temp_dir(), 'evo-manifest-');
+    try {
+        $app = new ManifestInstallerCore($path, []);
+        $app->instance('config', new Repository(['app' => ['providers' => [
+            'Core_Eager' => ManifestRuntimeEager::class,
+            'sPackage' => ManifestPackageReadingSettings::class,
+        ]]]));
+        $app->registerConfiguredProviders();
+
+        expect($app->bound('eager-registered'))->toBeTrue()
+            ->and($app->bound('package-registered'))->toBeFalse();
+    } finally {
+        @unlink($path);
+    }
+});
+
+test('the installer updating a site registers package providers as well', function () {
+    $path = tempnam(sys_get_temp_dir(), 'evo-manifest-');
+    try {
+        $app = new ManifestInstallerCore($path, []);
+        $app->tables = true;
+        $app->instance('config', new Repository(['app' => ['providers' => [
+            'Core_Eager' => ManifestRuntimeEager::class,
+            'sPackage' => ManifestPackageReadingSettings::class,
+        ]]]));
+        $app->registerConfiguredProviders();
+
+        expect($app->bound('eager-registered'))->toBeTrue()
+            ->and($app->bound('package-registered'))->toBeTrue()
+            ->and($app->getProviders(ManifestRuntimeEager::class))->toHaveCount(1);
+    } finally {
+        @unlink($path);
+    }
+});
+
+test('an installer without a database connection finds no CMS tables', function () {
+    $core = (new ReflectionClass(Core::class))->newInstanceWithoutConstructor();
+
+    expect((new ReflectionMethod($core, 'hasCmsTables'))->invoke($core))->toBeFalse();
+});
+
+test('both installers register package providers before the migrate that runs their migrations', function (string $file, string $call) {
+    $source = (string) file_get_contents(dirname(__DIR__, 3) . '/' . $file);
+    $register = strpos($source, $call);
+    $migrate = strrpos($source, "Console::call('migrate', ['--force' => true]);");
+
+    expect($register)->not->toBeFalse()
+        ->and($register)->toBeLessThan($migrate)
+        ->and(strrpos($source, "seed('install');"))->toBeLessThan($register);
+})->with([
+    'console' => ['install/cli-install.php', '$this->evo->registerConfiguredProviders();'],
+    'web' => ['install/src/controllers/install.php', 'evo()->registerConfiguredProviders();'],
+]);
