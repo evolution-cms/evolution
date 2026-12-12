@@ -76,6 +76,7 @@ $_lang = [
   'connection_screen_server_connection_note' => 'Indtast database serverens navn (server navnet eller IP addressen), brugernavn samt kodeord før forbindelsen kontrolleres.',
   'connection_screen_server_test_connection' => 'Kontroller database serverens forbindelse og se collations.',
   'connection_screen_table_prefix' => 'Tabel præfiks:',
+  'console_site_url_note' => 'Konsolkommandoer og planlagte opgaver bygger links ud fra <code>EVO_SITE_URL</code> i <code>core/custom/.env</code>, for eksempel <code>EVO_SITE_URL=https://example.com/</code>; uden den bruger de <code>http://localhost/</code>.',
   'creating_database_connection' => 'Opretter forbindelse til databasen: ',
   'custom_packages' => 'Brugerdefinerede Composer-pakker',
   'custom_packages_not_restored' => 'Pakkerne i core/custom/composer.json kunne ikke gendannes, så sitet indlæser dem ikke endnu:',

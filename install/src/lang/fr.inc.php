@@ -76,6 +76,7 @@ $_lang = [
   'connection_screen_server_connection_note' => 'Veuillez saisir l\'hôte du serveur (nom du serveur ou adresse IP), votre identifiant utilisateur et votre mot de passe avant de tester la connexion.',
   'connection_screen_server_test_connection' => 'Tester la connexion au serveur de base de données et voire les collations disponibles.',
   'connection_screen_table_prefix' => 'Préfixe de table:',
+  'console_site_url_note' => 'Les commandes console et les tâches planifiées construisent les liens à partir de <code>EVO_SITE_URL</code> dans <code>core/custom/.env</code>, par exemple <code>EVO_SITE_URL=https://example.com/</code> ; sans cette variable, elles utilisent <code>http://localhost/</code>.',
   'creating_database_connection' => 'Création de la connexion à la base de données: ',
   'custom_packages' => 'Paquets Composer personnalisés',
   'custom_packages_not_restored' => 'Les paquets de core/custom/composer.json n\'ont pas pu être restaurés, le site ne les charge donc pas encore :',

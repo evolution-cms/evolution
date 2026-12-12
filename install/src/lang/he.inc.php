@@ -76,6 +76,7 @@ $_lang = [
   'connection_screen_server_connection_note' => 'נא להזין את שם השרת, שם המשתמש שלך ואת הסיסמה שלך ולאחר מכן לבדוק את ההתחברות לשרת.',
   'connection_screen_server_test_connection' => 'לחץ כאן כדי לבדוק את השרת ולקבל את אוספי התווים הזמינים',
   'connection_screen_table_prefix' => 'קידומת טבלה:',
+  'console_site_url_note' => 'פקודות מסוף ומשימות מתוזמנות בונות קישורים לפי <code>EVO_SITE_URL</code> בקובץ <code>core/custom/.env</code>, לדוגמה <code>EVO_SITE_URL=https://example.com/</code>; בלעדיו הן משתמשות ב-<code>http://localhost/</code>.',
   'creating_database_connection' => 'יוצר חיבור למסד הנתונים: ',
   'custom_packages' => 'חבילות Composer מותאמות אישית',
   'custom_packages_not_restored' => 'לא ניתן היה לשחזר את החבילות של core/custom/composer.json, ולכן האתר עדיין לא טוען אותן:',

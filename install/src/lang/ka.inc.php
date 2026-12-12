@@ -82,6 +82,7 @@ $_lang = [
   'connection_screen_server_connection_note' => 'კავშირის შემოწმებამდე შეიყვანეთ მონაცემთა ბაზის ჰოსტი (სერვერის სახელი ან IP მისამართი), მომხმარებლის სახელი და პაროლი.',
   'connection_screen_server_test_connection' => 'შეამოწმეთ მონაცემთა ბაზის სერვერთან კავშირი და ნახეთ შედარების წესები.',
   'connection_screen_table_prefix' => 'ცხრილის პრეფიქსი:',
+  'console_site_url_note' => 'კონსოლის ბრძანებები და დაგეგმილი ამოცანები ბმულებს ქმნის <code>core/custom/.env</code>-ში მითითებული <code>EVO_SITE_URL</code>-ის მიხედვით, მაგალითად <code>EVO_SITE_URL=https://example.com/</code>; მის გარეშე გამოიყენება <code>http://localhost/</code>.',
   'creating_database_connection' => 'მონაცემთა ბაზასთან კავშირის შექმნა: ',
   'custom_packages' => 'მომხმარებლის Composer პაკეტები',
   'custom_packages_not_restored' => 'core/custom/composer.json-ის პაკეტები ვერ აღდგა, ამიტომ საიტი მათ ჯერ არ ტვირთავს:',

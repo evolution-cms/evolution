@@ -76,6 +76,7 @@ $_lang = [
   'connection_screen_server_connection_note' => 'Oppgi navnet p&aring; din server, ditt innloggningsnavn samt ditt passord og test s&aring; tilkoblingen.',
   'connection_screen_server_test_connection' => 'Klikk her for &aring; teste tilkoblingen til serveren og for &aring; hente tilgjengelige kollasjoneringer',
   'connection_screen_table_prefix' => 'Tabellprefix:',
+  'console_site_url_note' => 'Konsollkommandoar og planlagde oppgåver lagar lenkjer ut frå <code>EVO_SITE_URL</code> i <code>core/custom/.env</code>, til dømes <code>EVO_SITE_URL=https://example.com/</code>; utan den brukar dei <code>http://localhost/</code>.',
   'creating_database_connection' => 'Oppretter en tilkobling til databasen: ',
   'custom_packages' => 'Eigne Composer-pakkar',
   'custom_packages_not_restored' => 'Pakkane i core/custom/composer.json kunne ikkje gjenopprettast, så nettstaden lastar dei ikkje enno:',

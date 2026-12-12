@@ -82,6 +82,7 @@ $_lang = [
   'connection_screen_server_connection_note' => 'Туташууну текшерүүдөн мурун маалымат базасынын хостун (сервердин аты же IP дареги), колдонуучу атын жана сырсөзүн киргизиңиз.',
   'connection_screen_server_test_connection' => 'Маалымат базасынын серверине туташууну текшерүү жана салыштыруу тартиптерин көрүү.',
   'connection_screen_table_prefix' => 'Таблица префикси:',
+  'console_site_url_note' => 'Консол буйруктары жана пландалган тапшырмалар шилтемелерди <code>core/custom/.env</code> ичиндеги <code>EVO_SITE_URL</code> маанисинин негизинде түзөт, мисалы <code>EVO_SITE_URL=https://example.com/</code>; ал жок болсо, <code>http://localhost/</code> колдонулат.',
   'creating_database_connection' => 'Маалымат базасына туташуу түзүлүүдө: ',
   'custom_packages' => 'Кошумча Composer топтомдору',
   'custom_packages_not_restored' => 'core/custom/composer.json топтомдору калыбына келтирилген жок, ошондуктан сайт аларды азырынча жүктөбөйт:',

@@ -82,6 +82,7 @@ $_lang = [
   'connection_screen_server_connection_note' => 'Կապը ստուգելուց առաջ մուտքագրեք տվյալների բազայի սերվերը (սերվերի անունը կամ IP հասցեն), օգտանունը և գաղտնաբառը։',
   'connection_screen_server_test_connection' => 'Ստուգել տվյալների բազայի սերվերի հետ կապը և դիտել համադրման կարգերը։',
   'connection_screen_table_prefix' => 'Աղյուսակների նախածանց՝',
+  'console_site_url_note' => 'Վահանակի հրամաններն ու պլանավորված առաջադրանքները հղումները կազմում են <code>core/custom/.env</code> ֆայլում նշված <code>EVO_SITE_URL</code>-ի հիման վրա, օրինակ՝ <code>EVO_SITE_URL=https://example.com/</code>։ Առանց դրա օգտագործվում է <code>http://localhost/</code>։',
   'creating_database_connection' => 'Ստեղծվում է կապ տվյալների բազայի հետ՝ ',
   'custom_packages' => 'Composer-ի լրացուցիչ փաթեթներ',
   'custom_packages_not_restored' => 'core/custom/composer.json-ի փաթեթները չհաջողվեց վերականգնել, ուստի կայքը դեռ չի բեռնում դրանք՝',
