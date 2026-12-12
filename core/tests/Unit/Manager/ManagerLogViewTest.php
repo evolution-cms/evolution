@@ -81,3 +81,56 @@ it('looks up the event log context menu element instead of quoting its accessor'
         ->toContain('return document.getElementById(@js($cm->id));')
         ->not->toContain("var contextm = '{{\$cm->getClientScriptObject()}}';");
 });
+
+/**
+ * The $logFilter closure of the manager log, evaluated with $_REQUEST set to $request.
+ */
+function managerLogFilter(array $request): Closure
+{
+    $source = managerLogViewSource('manager/actions/logging.static.php');
+    expect(preg_match('/^\$logFilter = (static function \(string \$key\): \?string \{.*?^\});$/ms', $source, $match))->toBe(1);
+    $_REQUEST = $request;
+
+    return eval('return ' . $match[1] . ';');
+}
+
+it('preselects "Any/All" for the item filters when the request carries none', function () {
+    $filter = managerLogFilter(['a' => '13', 'searchuser' => '1']);
+    $source = managerLogViewSource('manager/actions/logging.static.php');
+
+    // a blank item id or item name in the log used to match the missing request value
+    expect($filter('itemid'))->toBeNull()
+        ->and($filter('itemname'))->toBeNull()
+        ->and($filter('searchuser'))->toBe('1')
+        ->and($source)->not->toMatch('/\$row\[\'\w+\'\] == get_by_key\(\$_REQUEST/');
+
+    foreach (['internalKey' => 'searchuser', 'action' => 'action', 'itemid' => 'itemid', 'itemname' => 'itemname'] as $column => $key) {
+        expect($source)->toContain("\$selectedtext = (string)\$row['$column'] === \$logFilter('$key') ? ' selected=\"selected\"' : '';");
+    }
+});
+
+it('keeps a blank item id or item name selectable once it is picked', function () {
+    $filter = managerLogFilter(['itemid' => '', 'itemname' => '', 'searchuser' => ['x']]);
+
+    expect($filter('itemid'))->toBe('')
+        ->and($filter('itemname'))->toBe('')
+        ->and($filter('searchuser'))->toBeNull();
+});
+
+afterEach(function () {
+    $_REQUEST = [];
+});
+
+it('filters the manager log only on values other than "Any/All"', function () {
+    $source = managerLogViewSource('manager/actions/logging.static.php');
+
+    expect($source)
+        ->toContain("if (!in_array(\$logFilter('searchuser'), [null, '', '0'], true)) {")
+        ->toContain("if (!in_array(\$logFilter('action'), [null, '', '0'], true)) {")
+        ->toContain("if (!in_array(\$logFilter('itemid'), [null, '0'], true)) {")
+        ->toContain("if (!in_array(\$logFilter('itemname'), [null, '0'], true)) {")
+        ->not->toContain("get_by_key(\$_REQUEST, 'itemid') != 0")
+        // page links of a search that had no item filter must not add a blank one
+        ->toContain("'itemid' => \$logFilter('itemid') ?? '0',")
+        ->toContain("'itemname' => \$logFilter('itemname') ?? '0',");
+});
