@@ -8,7 +8,9 @@
 | Helper::phpThumb() writes thumbnails to assets/cache/images and pages link to them, but the
 | Apache and nginx templates refused all of assets/cache, so every thumbnail was a 403/404. And a
 | browser that accepts WebP on a host where no WebP converter works (a GD without WebP) turned the
-| whole page into a 500: WebPConvert's exception was not caught.
+| whole page into a 500: WebPConvert's exception was not caught. Packages such as sGallery write
+| their thumbnails to folders of their own there (assets/cache/asp16/), so the exception covers
+| images in any folder of assets/cache.
 |
 */
 
@@ -36,8 +38,12 @@ dataset('phpthumb cache paths', [
     'ico thumbnail' => ['/assets/cache/images/photo-16x-abc.ico', true],
     'wbmp thumbnail' => ['/assets/cache/images/photo-100x-abc.wbmp', true],
     'webp copy' => ['/assets/cache/images/demo/photo-320x200-fd5.jpg.webp', true],
+    'sGallery thumbnail' => ['/assets/cache/asp16/photo-crop-240x120-fd5.webp', true],
+    'image in another cache folder' => ['/assets/cache/store/a/probe.png', true],
     'image straight in the cache' => ['/assets/cache/probe.png', false],
-    'image in another cache folder' => ['/assets/cache/store/probe.png', false],
+    'image in a hidden cache folder' => ['/assets/cache/.sgallery-index/probe.png', false],
+    'php in another cache folder' => ['/assets/cache/store/probe.php', false],
+    'json in a hidden cache folder' => ['/assets/cache/.sgallery-index/marker.json', false],
     'php in images' => ['/assets/cache/images/probe.php', false],
     'php with an image suffix' => ['/assets/cache/images/probe.png.php', false],
     'svg' => ['/assets/cache/images/probe.svg', false],
@@ -49,30 +55,34 @@ dataset('phpthumb cache paths', [
     'site cache' => ['/assets/cache/siteCache.idx.php', false],
 ]);
 
-it('lets nginx serve phpThumb images in assets/cache/images and nothing else of the cache', function (string $uri, bool $served) {
+it('lets nginx serve images in folders of assets/cache and nothing else of the cache', function (string $uri, bool $served) {
     $nginx = phpThumbRepoFile('ng.inx');
-    expect(preg_match('/location ~\* (\^\/assets\/cache\/images\/\S+) \{/', $nginx, $allow))->toBe(1);
+    expect(preg_match('/location ~\* (\^\/assets\/cache\/\S+) \{/', $nginx, $allow))->toBe(1);
     $deny = 'location ~ ^/assets/(cache|backup|export|import)(/|$)';
 
-    // nginx tries regex locations in order: the exception only counts above the deny
-    expect(strpos($nginx, $allow[0]))->toBeLessThan(strpos($nginx, $deny));
+    // nginx tries regex locations in order: the exception only counts above the deny, and below the
+    // dotfile rule, which keeps hidden folders inside the cache closed
+    expect(strpos($nginx, $allow[0]))->toBeLessThan(strpos($nginx, $deny))
+        ->and(strpos($nginx, 'location ~ (^|/)\\. {'))->toBeLessThan(strpos($nginx, $allow[0]));
     expect(preg_match('~' . $allow[1] . '~i', $uri))->toBe($served ? 1 : 0);
     expect(preg_match('~^/assets/(cache|backup|export|import)(/|$)~', $uri))->toBe(1); // the deny takes the rest
 })->with('phpthumb cache paths');
 
-it('lets apache serve phpThumb images in assets/cache/images and nothing else of the cache', function (string $uri, bool $served) {
+it('lets apache serve images in folders of assets/cache and nothing else of the cache', function (string $uri, bool $served) {
     $htaccess = str_replace("\r\n", "\n", phpThumbRepoFile('ht.access'));
     expect(preg_match('/RewriteCond %\{REQUEST_FILENAME\} \\\\\.\(([a-z?|]+)\)\$ \[NC\]\n'
         . 'RewriteCond %\{REQUEST_FILENAME\} -f\n'
-        . 'RewriteRule \^assets\/cache\/images\/ - \[L\]\n/', $htaccess, $allow))->toBe(1);
+        . 'RewriteRule (\^assets\/cache\/\S+) - \[L\]\n/', $htaccess, $allow))->toBe(1);
     $deny = 'RewriteRule ^assets/(cache|backup|export|import)(/|$) - [F,L]';
 
     // the image exception must sit directly above the deny that ends rewriting for the rest of the cache
-    expect(strpos($htaccess, 'RewriteRule ^assets/cache/images/ - [L]'))->toBeLessThan(strpos($htaccess, $deny));
+    expect(strpos($htaccess, 'RewriteRule ' . $allow[2] . ' - [L]'))->toBeLessThan(strpos($htaccess, $deny));
 
-    // per-directory rules see the path without the leading slash; REQUEST_FILENAME is the file it resolves to
+    // per-directory rules see the path without the leading slash; REQUEST_FILENAME is the file it resolves to.
+    // A dot anywhere in the path is refused further up, before these rules.
     $path = ltrim($uri, '/');
-    $passes = preg_match('~^assets/cache/images/~', $path) === 1 && preg_match('~\.(' . $allow[1] . ')$~i', $path) === 1;
+    $passes = preg_match('~(^|/)\.~', $path) === 0
+        && preg_match('~' . $allow[2] . '~', $path) === 1 && preg_match('~\.(' . $allow[1] . ')$~i', $path) === 1;
     expect($passes)->toBe($served);
 })->with('phpthumb cache paths');
 
