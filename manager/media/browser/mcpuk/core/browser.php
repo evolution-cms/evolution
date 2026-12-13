@@ -1278,10 +1278,13 @@ class browser extends uploader
             chmod($target, $this->config['filePerms']);
         }
 
-        $this->modx->invokeEvent('OnFileBrowserUpload', [
+        $uploadEvent = [
             'filepath' => realpath($dir),
             'filename' => str_replace("/", "", str_replace($dir, "", realpath($target)))
-        ]);
+        ];
+        $this->modx->invokeEvent('OnFileBrowserUpload', $uploadEvent);
+        // the classic file manager's event too, so a plugin needs only one of them
+        $this->modx->invokeEvent('OnFileManagerUpload', $uploadEvent);
 
         $this->makeThumb($target);
         $response['success'] = true;

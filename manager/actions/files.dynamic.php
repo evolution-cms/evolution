@@ -548,6 +548,11 @@ if (get_by_key($_REQUEST, 'mode') == 'deletezip') {
                     } elseif (($denied = fileManagerCodeRemovalDenied($folder, $folderTarget['relative'])) !== null) {
                         // whoever may not write code may not delete it either
                         echo $denied;
+                    } elseif (($refusal = fileManagerAskBefore('OnBeforeFileBrowserDelete', $deleteEvent = [
+                        'element'  => 'dir',
+                        'filepath' => $folder,
+                    ])) !== null) {
+                        echo $refusal;
                     } elseif (!@rrmdir($folder)) {
                         echo '<span class="warning"><b>' . $_lang['file_folder_not_deleted'] . '</b></span><br /><br />';
                     } else {
@@ -556,6 +561,7 @@ if (get_by_key($_REQUEST, 'mode') == 'deletezip') {
                         if (!$wasLink) {
                             \EvolutionCMS\Support\FileManagerAccess::forgetRestrictions(fileManagerAclKey($folderTarget['relative']));
                         }
+                        evo()->invokeEvent('OnFileBrowserDelete', $deleteEvent);
                     }
                 } else {
                     echo $tokenRefusedMessage;
@@ -619,7 +625,11 @@ if (get_by_key($_REQUEST, 'mode') == 'deletezip') {
                         echo fileManagerDenied();
                     } else {
                         $newFilename = str_replace([ '..\\', '../', '\\', '/' ], '', $_REQUEST['newFilename']);
-                        if (!checkExtension($newFilename)) {
+                        // the file browser's events for a copy, with the same parameters
+                        $copyEvent = ['oldpath' => $filename, 'filename' => $newFilename, 'newpath' => dirname($filename)];
+                        if (($refusal = fileManagerAskBefore('OnBeforeFileBrowserCopy', $copyEvent)) !== null) {
+                            echo $refusal;
+                        } elseif (!checkExtension($newFilename)) {
                             echo '<span class="warning"><b>' . $_lang['files_filetype_notok'] . '</b></span><br /><br />';
                         } elseif (preg_match('@(\\\\|\/|\:|\;|\,|\*|\?|\"|\<|\>|\||\?)@', $newFilename) !== 0) {
                             echo $_lang['files.dynamic.php3'];
@@ -638,6 +648,7 @@ if (get_by_key($_REQUEST, 'mode') == 'deletezip') {
                                 echo $_lang['files.dynamic.php5'];
                             } else {
                                 \EvolutionCMS\Support\FileManagerAccess::replaceRestrictions(fileManagerAclKey($newRelative), $carried);
+                                evo()->invokeEvent('OnFileBrowserCopy', $copyEvent);
                             }
                             umask($old_umask);
                         }
@@ -666,6 +677,13 @@ if (get_by_key($_REQUEST, 'mode') == 'deletezip') {
                         echo fileManagerDenied();
                     } elseif (!fileManagerIsNewWriteTarget($filemanager_path, $newdir)) {
                         echo '<span class="warning"><b>' . $_lang['files_folder_exists'] . '</b></span><br /><br />';
+                    } elseif (($refusal = fileManagerAskBefore('OnBeforeFileBrowserCopy', $copyEvent = [
+                        'element'  => 'dir',
+                        'oldpath'  => $dirname,
+                        'filename' => $newDirname,
+                        'newpath'  => dirname($dirname),
+                    ])) !== null) {
+                        echo $refusal;
                     } else {
                         $sourceKey = fileManagerAclKey($dirTarget['relative']);
                         $targetKey = fileManagerAclKey(ltrim(substr($newdir, strlen($filemanager_path)), '/'));
@@ -692,6 +710,7 @@ if (get_by_key($_REQUEST, 'mode') == 'deletezip') {
                                 echo '<span class="warning"><b>' . $_lang['files_folder_not_copied'] . '</b></span><br /><br />';
                             } else {
                                 \EvolutionCMS\Support\FileManagerAccess::copyFolderRestrictions($sourceKey, $targetKey, $carried, $copiedEntries);
+                                evo()->invokeEvent('OnFileBrowserCopy', $copyEvent);
                                 // a link is not refused, it is never created: reported apart, and not as a denial
                                 $skippedLinks = array_keys(array_filter($skippedEntries, static fn ($reason) => $reason === 'link'));
                                 $ruleSkips = array_filter($skippedEntries, static fn ($reason) => !in_array($reason, ['refused', 'unreadable', 'link'], true));
@@ -745,11 +764,18 @@ if (get_by_key($_REQUEST, 'mode') == 'deletezip') {
                     } elseif (($denied = fileManagerCodeRemovalDenied($linkPath, $linkRelative)) !== null) {
                         // a link named .htaccess is read by the web server like the file
                         echo $denied;
+                    } elseif (($refusal = fileManagerAskBefore('OnBeforeFileBrowserDelete', $deleteEvent = [
+                        'element'  => 'link',
+                        'filename' => $linkName,
+                        'filepath' => $startpath,
+                    ])) !== null) {
+                        echo $refusal;
                     } elseif (!fileManagerIsLink($linkPath) || !fileManagerRemoveLink($linkPath)) {
                         echo '<span class="warning"><b>' . $_lang['files_link_not_deleted'] . '</b></span><br /><br />';
                     } else {
                         // the target keeps its groups: they are stored under its own key
                         echo '<span class="success"><b>' . $_lang['files_link_deleted'] . '</b></span><br /><br />';
+                        evo()->invokeEvent('OnFileBrowserDelete', $deleteEvent);
                     }
                 } else {
                     echo $tokenRefusedMessage;
@@ -773,7 +799,16 @@ if (get_by_key($_REQUEST, 'mode') == 'deletezip') {
                         echo $denied;
                     } else {
                         $newDirname = str_replace([ '..\\', '../', '\\', '/' ], '', $_REQUEST['newDirname']);
-                        if (preg_match('@(\\\\|\/|\:|\;|\,|\*|\?|\"|\<|\>|\||\?)@', $newDirname) !== 0) {
+                        // as in the file browser, a listener may refuse or change the name, which is checked after
+                        $refusal = fileManagerAskBefore('OnBeforeFileBrowserRename', [
+                            'element'  => 'dir',
+                            'filepath' => $dirname,
+                            'newname'  => &$newDirname,
+                        ]);
+                        $newDirname = str_replace([ '..\\', '../', '\\', '/' ], '', (string) $newDirname);
+                        if ($refusal !== null) {
+                            echo $refusal;
+                        } elseif ($newDirname === '' || preg_match('@(\\\\|\/|\:|\;|\,|\*|\?|\"|\<|\>|\||\?)@', $newDirname) !== 0) {
                             echo $_lang['files.dynamic.php3'];
                         } elseif (fileManagerRefuseReservedName($newDirname)) {
                             echo fileManagerDenied();
@@ -790,6 +825,11 @@ if (get_by_key($_REQUEST, 'mode') == 'deletezip') {
                                 fileManagerAclKey(ltrim(substr($dirname, strlen($filemanager_path)), '/')),
                                 fileManagerAclKey(ltrim(substr(dirname($dirname) . '/' . $newDirname, strlen($filemanager_path)), '/'))
                             );
+                            evo()->invokeEvent('OnFileBrowserRename', [
+                                'element'  => 'dir',
+                                'filepath' => $dirname,
+                                'newname'  => $newDirname,
+                            ]);
                         }
                         umask($old_umask);
                     }
@@ -812,7 +852,17 @@ if (get_by_key($_REQUEST, 'mode') == 'deletezip') {
                     } else {
                         $path = dirname($filename);
                         $newFilename = str_replace([ '..\\', '../', '\\', '/' ], '', $_REQUEST['newFilename']);
-                        if (!checkExtension($newFilename)) {
+                        // as in the file browser, a listener may refuse or change the name, which is checked after
+                        $refusal = fileManagerAskBefore('OnBeforeFileBrowserRename', [
+                            'element'  => 'file',
+                            'filepath' => $path,
+                            'filename' => basename($filename),
+                            'newname'  => &$newFilename,
+                        ]);
+                        $newFilename = str_replace([ '..\\', '../', '\\', '/' ], '', (string) $newFilename);
+                        if ($refusal !== null) {
+                            echo $refusal;
+                        } elseif (!checkExtension($newFilename)) {
                             echo '<span class="warning"><b>' . $_lang['files_filetype_notok'] . '</b></span><br /><br />';
                         } elseif (preg_match('@(\\\\|\/|\:|\;|\,|\*|\?|\"|\<|\>|\||\?)@', $newFilename) !== 0) {
                             echo $_lang['files.dynamic.php3'];
@@ -827,6 +877,12 @@ if (get_by_key($_REQUEST, 'mode') == 'deletezip') {
                                     fileManagerAclKey($fileTarget['relative']),
                                     fileManagerAclKey(ltrim(substr($path . '/' . $newFilename, strlen($filemanager_path)), '/'))
                                 );
+                                evo()->invokeEvent('OnFileBrowserRename', [
+                                    'element'  => 'file',
+                                    'filepath' => $path,
+                                    'filename' => basename($filename),
+                                    'newname'  => $newFilename,
+                                ]);
                             }
                             umask($old_umask);
                         }
