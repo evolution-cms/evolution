@@ -1,6 +1,10 @@
 <?php
 
 use EvolutionCMS\Console\SiteUpdateCommand;
+use Illuminate\Console\OutputStyle;
+use Symfony\Component\Console\Input\ArrayInput;
+use Symfony\Component\Console\Output\BufferedOutput;
+use Symfony\Component\Console\Output\OutputInterface;
 
 /*
  * After Composer has replaced core/vendor, the process that runs make:site still holds the old
@@ -146,7 +150,7 @@ test('make:site finish announces itself before any step and runs every step afte
     $update = substr($source, strpos($source, 'protected function applyUpdate()'));
     $update = substr($update, 0, strpos($update, "\n    }\n"));
 
-    expect(strpos($case, '$this->line(self::FINISH_MARKER);'))->toBeLessThan(strpos($case, '$this->runFinishSteps();'))
+    expect(strpos($case, '$this->line(self::FINISH_MARKER, null, \'quiet\');'))->toBeLessThan(strpos($case, '$this->runFinishSteps();'))
         ->and($steps)->toContain('$this->runCoreMigrations();')
         ->and($steps)->toContain('$this->runUpdateSeeders();')
         ->and($steps)->toContain('$this->clearCompiledViews();')
@@ -159,4 +163,24 @@ test('make:site finish announces itself before any step and runs every step afte
         ->and($update)->not->toContain('$this->runCoreMigrations();')
         ->and($update)->not->toContain('$this->runUpdateSeeders();')
         ->and(strpos($update, '$applied = $this->withRollback('))->toBeLessThan(strpos($update, '$this->finishWithNewCode()'));
+});
+
+test('make:site finish announces itself also when it runs quietly', function () {
+    // "schedule:run -q" starts the worker with SHELL_VERBOSITY=-1, and make:site update hands it on to this process.
+    $command = new class extends SiteUpdateCommand {
+        public int $steps = 0;
+
+        protected function runFinishSteps(): void
+        {
+            $this->steps++;
+        }
+    };
+    $input = new ArrayInput(['command_site' => 'finish'], $command->getDefinition());
+    $buffer = new BufferedOutput(OutputInterface::VERBOSITY_QUIET);
+    $command->setInput($input);
+    $command->setOutput(new OutputStyle($input, $buffer));
+
+    expect($command->handle())->toBe(0)
+        ->and($buffer->fetch())->toBe('Finish the update with the new code' . PHP_EOL)
+        ->and($command->steps)->toBe(1);
 });

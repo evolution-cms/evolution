@@ -99,7 +99,8 @@ class ConsoleInstallFlowService implements SystemTaskHandlerInterface
     {
         $this->report($report, $step, $progress, $message);
 
-        $process = new Process($this->buildArtisanProcessArguments($command, $arguments), EVO_CORE_PATH, null, null, null);
+        // Not the worker's SHELL_VERBOSITY (-1 under "schedule:run -q"): the command's output is the task's log.
+        $process = new Process($this->buildArtisanProcessArguments($command, $arguments), EVO_CORE_PATH, ['SHELL_VERBOSITY' => false], null, null);
         $process->setTimeout(null);
         $process->run();
 

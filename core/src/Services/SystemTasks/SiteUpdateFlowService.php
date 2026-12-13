@@ -137,7 +137,8 @@ class SiteUpdateFlowService implements SystemTaskHandlerInterface
      */
     protected function createProcess(array $arguments): Process
     {
-        return new Process($arguments, $this->corePath, null, null, null);
+        // A worker started by "schedule:run -q" hands SHELL_VERBOSITY=-1 on: make:site would print nothing for the log.
+        return new Process($arguments, $this->corePath, ['SHELL_VERBOSITY' => false], null, null);
     }
 
     /**

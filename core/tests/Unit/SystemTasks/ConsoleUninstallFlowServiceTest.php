@@ -184,3 +184,23 @@ test('console uninstall purges stale provider and alias artifacts before compose
 
     removeConsoleUninstallTestTree($taskRoot);
 });
+
+test('a console uninstall runs artisan without the quiet verbosity of its worker', function () {
+    if (!defined('EVO_CORE_PATH')) {
+        define('EVO_CORE_PATH', dirname(__DIR__, 3) . '/');
+    }
+    $service = new class extends ConsoleUninstallFlowService {
+        protected function buildArtisanProcessArguments($command, array $arguments)
+        {
+            return [PHP_BINARY, '-r', 'echo getenv("SHELL_VERBOSITY") === false ? "SHELL_VERBOSITY: not inherited." : "SHELL_VERBOSITY: " . getenv("SHELL_VERBOSITY");'];
+        }
+    };
+    $messages = [];
+    $report = function ($step, $progress, $message) use (&$messages) {
+        $messages[] = $message;
+    };
+
+    evoUnderQuietArtisan(fn () => invokeConsoleUninstallMethod($service, 'runArtisanCommand', ['package:test', [], 'install', 50, 'Running', $report]));
+
+    expect($messages)->toContain('SHELL_VERBOSITY: not inherited.');
+});
