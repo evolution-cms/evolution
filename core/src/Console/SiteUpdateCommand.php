@@ -364,6 +364,7 @@ EXAMPLES;
      * starts on the new code. Only a release whose make:site is read and has no "finish"
      * (newCodeCanFinish()) ends its update here, as it always did. A make:site that cannot be read,
      * and any answer without FINISH_MARKER, is a failure, reported, and the old code does not take over.
+     * The report says how far the new code got (finishFailure()).
      *
      * @since 3.5.10
      * @return bool False when the new code could not finish the update.
@@ -384,18 +385,74 @@ EXAMPLES;
         }
 
         $output = [];
-        $exitCode = $this->execCoreShellCommand($this->phpBinaryCommand() . ' artisan make:site finish --no-ansi', $output);
+        $command = $this->phpBinaryCommand() . ' artisan make:site finish --no-ansi';
+        $exitCode = $this->withoutShellVerbosity(function () use ($command, &$output) {
+            return $this->execCoreShellCommand($command, $output);
+        });
         foreach ($output as $line) {
             $this->line((string) $line);
         }
-        if ($exitCode !== 0 || !in_array(self::FINISH_MARKER, array_map('trim', $output), true)) {
-            $this->error('The new code could not finish the update (exit code ' . $exitCode . '). Run "php artisan make:site finish" in '
+        $started = in_array(self::FINISH_MARKER, array_map('trim', $output), true);
+        if ($exitCode !== 0 || !$started) {
+            $this->error(self::finishFailure($exitCode, $started) . ' Run "php artisan make:site finish" in '
                 . EVO_CORE_PATH . ' once the cause is fixed.');
 
             return false;
         }
 
         return true;
+    }
+
+    /**
+     * What a "make:site finish" that failed has left done.
+     *
+     * Every make:site with "finish" prints FINISH_MARKER before its first step, and the child runs without
+     * SHELL_VERBOSITY (withoutShellVerbosity()), so a missing marker means that no step ran. After the marker
+     * the steps run in order, each announced before it runs. Before both, the finish of an update started
+     * under "schedule:run -q" printed nothing: it ran every step and exited 0, or stopped at a failing one
+     * and exited 1, and either way the update was reported as failed without saying which.
+     *
+     * @since 3.5.13
+     * @param int $exitCode Exit code of "make:site finish".
+     * @param bool $started Whether its output holds FINISH_MARKER.
+     * @return string
+     */
+    protected static function finishFailure(int $exitCode, bool $started): string
+    {
+        if (!$started) {
+            return 'The new code did not start to finish the update (exit code ' . $exitCode . '):'
+                . ' none of its migrations, update seeders or cache steps ran.';
+        }
+
+        return 'The new code stopped while it finished the update (exit code ' . $exitCode . '):'
+            . ' it stopped at the last step shown above; the steps before it ran, the steps after it did not.';
+    }
+
+    /**
+     * Run $run without the SHELL_VERBOSITY this process holds.
+     *
+     * "artisan -q" (a scheduler's "schedule:run -q", and every process it starts) sets SHELL_VERBOSITY=-1,
+     * which a child process inherits and takes for its own -q: it would print nothing, not even the lines
+     * that say how far it got.
+     *
+     * @since 3.5.13
+     * @template T
+     * @param callable(): T $run
+     * @return T
+     */
+    protected function withoutShellVerbosity(callable $run)
+    {
+        $inherited = getenv('SHELL_VERBOSITY');
+        if ($inherited === false) {
+            return $run();
+        }
+
+        putenv('SHELL_VERBOSITY');
+        try {
+            return $run();
+        } finally {
+            putenv('SHELL_VERBOSITY=' . $inherited);
+        }
     }
 
     /**

@@ -90,18 +90,31 @@ test('a released make:site hands the rest of the update to the new code and ends
         PHP],
 ]);
 
-test('a new code that cannot finish is a failure, and the old process runs nothing more', function (string $artisan) {
+test('a new code that cannot finish is a failure that says how far it got, and the old process runs nothing more', function (string $artisan, int $finishExitCode, bool $started) {
     $output = releasedUpdate('', $artisan, $exitCode);
+    // The same report as the make:site that hands over by itself.
+    $report = (new ReflectionMethod(EvolutionCMS\Console\SiteUpdateCommand::class, 'finishFailure'))->invoke(null, $finishExitCode, $started);
 
     expect($exitCode)->toBe(1)
-        ->and($output)->toContain('ERROR The new code could not finish the update')
-        ->and($output)->toContain('Run "php artisan make:site finish"')
+        ->and($output)->toContain('ERROR ' . $report . ' Run "php artisan make:site finish"')
         ->and($output)->not->toContain('OLD PROCESS')
         ->and($output)->not->toContain('Now You use');
 })->with([
-    'it fails' => ['echo "Finish the update with the new code\nSQLSTATE[HY000]\n"; exit(1);'],
-    'it has no finish' => ['exit(0);'],
+    'it fails' => ['echo "Finish the update with the new code\nSQLSTATE[HY000]\n"; exit(1);', 1, true],
+    'it has no finish' => ['exit(0);', 0, false],
 ]);
+
+test('the new code finishes without the quiet verbosity of the released make:site', function () {
+    // A released make:site started under "schedule:run -q" holds SHELL_VERBOSITY=-1, which its children inherit.
+    $artisan = 'echo "verbosity: " . var_export(getenv("SHELL_VERBOSITY"), true) . "\n"; ' . HANDOVER_FINISHES;
+    $output = evoUnderQuietArtisan(function () use ($artisan, &$exitCode) {
+        return releasedUpdate('', $artisan, $exitCode);
+    });
+
+    expect($exitCode)->toBe(0)
+        ->and($output)->toContain('verbosity: false')
+        ->and($output)->toContain('Now You use Evolution CMS 3.6.0');
+});
 
 test('a make:site that hands over itself, and its "finish", run the seeders', function () {
     $output = releasedUpdate('protected function finishWithNewCode(): bool { return true; }', HANDOVER_FINISHES, $exitCode);
