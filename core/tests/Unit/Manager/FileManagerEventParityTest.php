@@ -164,3 +164,17 @@ it('fires both upload events in both managers, the before-event ahead of the ext
         ->and($browser)->toContain("invokeEvent('OnFileBrowserUpload', \$uploadEvent)")
         ->and($browser)->toContain("invokeEvent('OnFileManagerUpload', \$uploadEvent)");
 });
+
+it('names a renamed or deleted folder in the file browser\'s after-event, not false', function () {
+    $browser = (string) file_get_contents(dirname(__DIR__, 4) . '/manager/media/browser/mcpuk/core/browser.php');
+
+    foreach (['act_renameDir', 'act_deleteDir'] as $action) {
+        $start = strpos($browser, "function $action(");
+        $body = substr($browser, $start, strpos($browser, 'protected function', $start + 20) - $start);
+
+        // realpath() of a path that is gone is false, so it is taken before the change
+        expect($body)->toContain('$dirPath = realpath($dir);')
+            ->and(substr_count($body, "'filepath' => \$dirPath"))->toBe(2)
+            ->and($body)->not->toContain("'filepath' => realpath(\$dir)");
+    }
+});
