@@ -151,6 +151,15 @@ Update migrations, seeders, and data fixes must be trackable or idempotent so re
 step, `make:site` write it. A manager session from before it ends on its next GET (`ManagerTheme::isAuthManager()`),
 except the one that started a live update (`updaterKeepSessionOfUpdate()` in the updater plugin).
 
+Once the new files and vendor are in place, `make:site update` hands the rest to the new code, `make:site finish`
+(`finishWithNewCode()`). The child prints `FINISH_MARKER` before its first step, at quiet verbosity, and starts without
+the parent's `SHELL_VERBOSITY` (a `schedule:run -q` worker passes -1 to every process it starts). The parent then tells
+from the marker and the exit code how far the finish got (`finishFailure()`): no marker, no step ran; the marker and a
+failing exit code, the steps up to the last one shown. The finish of 3.5.10 - 3.5.12 printed nothing under `-q`:
+it ran every step and exited 0, or stopped at a failing one, and the update was reported as failed either way. An
+`install/` folder still in place and a `core/.install` older than the update show that it stopped; `make:site finish`
+can be run again.
+
 The installer and artisan record migrations in one log, `migrations`
 (`EvolutionCMS\Support\MigrationRepository`). Batch 0 is the installer's baseline: what the
 installer runs, and the rows of `migrations_install`, the installer log up to 3.5.9, which the
