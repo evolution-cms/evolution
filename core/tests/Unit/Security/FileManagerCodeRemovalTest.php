@@ -129,7 +129,7 @@ it('refuses deleting and renaming code in the classic file manager', function ()
     }
 
     $start = strpos($helpers, 'function delete_file()');
-    $delete = substr($helpers, $start, 2000);
+    $delete = substr($helpers, $start, 2600);
     expect(strpos($delete, 'fileManagerCodeRemovalDenied($file, $fileRel)'))->toBeLessThan(strpos($delete, 'unlink('))
         // the message names the path below the root, not the server's absolute path
         ->and($delete)->toContain("sprintf(\$_lang['deleting_file'], htmlspecialchars(\$fileRel");
