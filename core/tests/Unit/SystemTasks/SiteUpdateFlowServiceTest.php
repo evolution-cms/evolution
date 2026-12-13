@@ -208,3 +208,12 @@ test('site update flow keeps every message within the task message column', func
     // the elapsed time survives, the line gives way
     expect(reset($heartbeats)[0])->toMatch('/^é+ \(0:0\d\)$/u');
 });
+
+test('site update flow runs make site without the quiet verbosity of its worker', function () {
+    $service = new SiteUpdateFlowService(sys_get_temp_dir());
+    $process = invokeSiteUpdateFlowMethod($service, 'createProcess', [[PHP_BINARY, '-r', 'echo getenv("SHELL_VERBOSITY") === false ? "SHELL_VERBOSITY: not inherited." : "SHELL_VERBOSITY: " . getenv("SHELL_VERBOSITY");']]);
+
+    evoUnderQuietArtisan(fn () => $process->run());
+
+    expect($process->getOutput())->toBe('SHELL_VERBOSITY: not inherited.');
+});

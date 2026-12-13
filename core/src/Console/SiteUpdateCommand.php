@@ -179,7 +179,9 @@ EXAMPLES;
                     return $this->startUpdate() === false ? self::FAILURE : self::SUCCESS;
 
                 case 'finish':
-                    $this->line(self::FINISH_MARKER);
+                    // Shown at every verbosity: a scheduler's -q reaches this process as SHELL_VERBOSITY=-1,
+                    // and the updating process takes a finish without its marker for a failure.
+                    $this->line(self::FINISH_MARKER, null, 'quiet');
                     $this->runFinishSteps();
 
                     return self::SUCCESS;
