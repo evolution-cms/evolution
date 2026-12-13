@@ -33,7 +33,17 @@ define('EVO_BASE_PATH', $base);
 define('EVO_CORE_PATH', EVO_BASE_PATH . 'core/');
 class SiteUpdateCommand
 {
-    public function line(\$line) { echo \$line, "\\n"; }
+    public function line(\$line, \$style = null, \$verbosity = null) { \$this->write(\$line, \$verbosity); }
+
+    public function error(\$line, \$verbosity = null) { \$this->write('ERROR ' . \$line, \$verbosity); }
+
+    // As Laravel's output under -q: only what is written at quiet verbosity shows.
+    private function write(\$line, \$verbosity)
+    {
+        if (\$verbosity === 'quiet' || !method_exists(\$this, 'getOutput') || !\$this->getOutput()->isQuiet()) {
+            echo \$line, "\\n";
+        }
+    }
 
     public function handle()
     {
@@ -45,7 +55,7 @@ class SiteUpdateCommand
 
             return 0;
         } catch (\\Throwable \$e) {
-            echo 'ERROR ', \$e->getMessage(), "\\n";
+            \$this->error(\$e->getMessage());
 
             return 1;
         }
@@ -90,18 +100,52 @@ test('a released make:site hands the rest of the update to the new code and ends
         PHP],
 ]);
 
-test('a new code that cannot finish is a failure, and the old process runs nothing more', function (string $artisan) {
+test('a new code that cannot finish is a failure that says how far it got, and the old process runs nothing more', function (string $artisan, int $finishExitCode, bool $started) {
     $output = releasedUpdate('', $artisan, $exitCode);
+    // The same report as the make:site that hands over by itself.
+    $report = (new ReflectionMethod(EvolutionCMS\Console\SiteUpdateCommand::class, 'finishFailure'))->invoke(null, $finishExitCode, $started);
 
     expect($exitCode)->toBe(1)
-        ->and($output)->toContain('ERROR The new code could not finish the update')
-        ->and($output)->toContain('Run "php artisan make:site finish"')
+        ->and($output)->toContain('ERROR ' . $report . ' Run "php artisan make:site finish"')
         ->and($output)->not->toContain('OLD PROCESS')
         ->and($output)->not->toContain('Now You use');
 })->with([
-    'it fails' => ['echo "Finish the update with the new code\nSQLSTATE[HY000]\n"; exit(1);'],
-    'it has no finish' => ['exit(0);'],
+    'it fails' => ['echo "Finish the update with the new code\nSQLSTATE[HY000]\n"; exit(1);', 1, true],
+    'it has no finish' => ['exit(0);', 0, false],
 ]);
+
+test('the new code finishes without the quiet verbosity of the released make:site', function () {
+    // A released make:site started under "schedule:run -q" holds SHELL_VERBOSITY=-1, which its children inherit.
+    $artisan = 'echo "verbosity: " . var_export(getenv("SHELL_VERBOSITY"), true) . "\n"; ' . HANDOVER_FINISHES;
+    $output = evoUnderQuietArtisan(function () use ($artisan, &$exitCode) {
+        return releasedUpdate('', $artisan, $exitCode);
+    });
+
+    expect($exitCode)->toBe(0)
+        ->and($output)->toContain('verbosity: false')
+        ->and($output)->toContain('Now You use Evolution CMS 3.6.0');
+});
+
+test('a released make:site started with -q shows why the new code failed', function () {
+    $quiet = 'public function getOutput() { return new class { public function isQuiet() { return true; } }; }';
+    $output = releasedUpdate($quiet, 'echo "Finish the update with the new code\nRun Core Migrations\nSQLSTATE[HY000]\n"; exit(1);', $exitCode);
+    $report = (new ReflectionMethod(EvolutionCMS\Console\SiteUpdateCommand::class, 'finishFailure'))->invoke(null, 1, true);
+
+    expect($exitCode)->toBe(1)
+        ->and($output)->toContain("Run Core Migrations\nSQLSTATE[HY000]\n")
+        // Once: the released make:site's own error() of the exception is dropped under -q.
+        ->and(substr_count($output, 'ERROR ' . $report))->toBe(1)
+        ->and($output)->not->toContain('OLD PROCESS');
+});
+
+test('a released make:site started with -q stays quiet when the new code finishes', function () {
+    $quiet = 'public function getOutput() { return new class { public function isQuiet() { return true; } }; }';
+    $output = releasedUpdate($quiet, HANDOVER_FINISHES, $exitCode);
+
+    expect($exitCode)->toBe(0)
+        ->and($output)->not->toContain('Finish the update with the new code')
+        ->and($output)->not->toContain('Apply update seeders');
+});
 
 test('a make:site that hands over itself, and its "finish", run the seeders', function () {
     $output = releasedUpdate('protected function finishWithNewCode(): bool { return true; }', HANDOVER_FINISHES, $exitCode);

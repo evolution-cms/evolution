@@ -6,6 +6,10 @@ use Symfony\Component\Console\Input\ArrayInput;
 use Symfony\Component\Console\Output\BufferedOutput;
 use Symfony\Component\Console\Output\OutputInterface;
 
+if (!defined('EVO_CORE_PATH')) {
+    define('EVO_CORE_PATH', dirname(__DIR__, 3) . '/');
+}
+
 /*
  * After Composer has replaced core/vendor, the process that runs make:site still holds the old
  * code. From 3.5 to 3.6 the update seeders then loaded a class of the new Laravel that needs one
@@ -21,6 +25,7 @@ function finishCommand(string $newSource, int $exitCode, array $output): SiteUpd
 
     return new class($file, $exitCode, $output) extends SiteUpdateCommand {
         public array $commands = [];
+        public array $verbosityOfCommands = [];
         public array $lines = [];
         public int $stepsHere = 0;
 
@@ -42,6 +47,7 @@ function finishCommand(string $newSource, int $exitCode, array $output): SiteUpd
         protected function execCoreShellCommand(string $command, ?array &$output = null): int
         {
             $this->commands[] = $command;
+            $this->verbosityOfCommands[] = getenv('SHELL_VERBOSITY');
             $output = $this->answer;
 
             return $this->exitCode;
@@ -92,23 +98,45 @@ test('a release whose make:site has no finish ends its update here, as before', 
         ->and($command->stepsHere)->toBe(1);
 });
 
-test('a new code that fails before it announces itself is reported, not replaced by the old one', function () {
-    // A fatal error while artisan boots: no marker, exit code 255.
-    $command = finishCommand(FINISHING_SOURCE, 255, ['PHP Fatal error:  Uncaught Error: Class "Foo" not found in core/src/Bar.php:12']);
+test('a new code that fails before it announces itself is reported as not started, not replaced by the old one', function (int $exitCode, array $answer) {
+    $command = finishCommand(FINISHING_SOURCE, $exitCode, $answer);
 
     expect(finishInvoke($command))->toBeFalse()
         ->and($command->stepsHere)->toBe(0)
-        ->and($command->lines)->toContain('PHP Fatal error:  Uncaught Error: Class "Foo" not found in core/src/Bar.php:12')
-        ->and(implode("\n", $command->lines))->toContain('ERROR The new code could not finish the update (exit code 255). Run "php artisan make:site finish"');
-});
+        ->and($command->lines)->toContain(...$answer)
+        ->and(implode("\n", $command->lines))->toContain('ERROR The new code did not start to finish the update (exit code ' . $exitCode
+            . '): none of its migrations, update seeders or cache steps ran. Run "php artisan make:site finish"');
+})->with([
+    'a fatal error while artisan boots' => [255, ['PHP Fatal error:  Uncaught Error: Class "Foo" not found in core/src/Bar.php:12']],
+    'an answer without the marker' => [0, ['Command "make:site" is not defined.']],
+]);
 
-test('a failure of the new code after it announced itself is reported, not repeated', function () {
+test('a failure of the new code after it announced itself is reported with how far it got, not repeated', function () {
     $command = finishCommand(FINISHING_SOURCE, 1, ['Finish the update with the new code', 'Run Core Migrations', 'SQLSTATE[HY000]: General error']);
 
     expect(finishInvoke($command))->toBeFalse()
         ->and($command->stepsHere)->toBe(0)
         ->and($command->lines)->toContain('SQLSTATE[HY000]: General error')
-        ->and(implode("\n", $command->lines))->toContain('ERROR The new code could not finish the update (exit code 1).');
+        ->and(implode("\n", $command->lines))->toContain('ERROR The new code stopped while it finished the update (exit code 1):'
+            . ' it stopped at the last step shown above; the steps before it ran, the steps after it did not.');
+});
+
+test('the new code finishes without the quiet verbosity of the update that hands over', function () {
+    // "schedule:run -q" gives SHELL_VERBOSITY=-1 to make:site update: its finish would print nothing of how far it got.
+    $command = finishCommand(FINISHING_SOURCE, 0, ['Finish the update with the new code', 'Run Core Migrations']);
+
+    $finished = evoUnderQuietArtisan(fn () => [finishInvoke($command), getenv('SHELL_VERBOSITY')]);
+
+    expect($finished)->toBe([true, '-1'])
+        ->and($command->verbosityOfCommands)->toBe([false]);
+});
+
+test('without an inherited verbosity the new code finishes with none', function () {
+    $command = finishCommand(FINISHING_SOURCE, 0, ['Finish the update with the new code']);
+
+    expect(finishInvoke($command))->toBeTrue()
+        ->and($command->verbosityOfCommands)->toBe([false])
+        ->and(getenv('SHELL_VERBOSITY'))->toBeFalse();
 });
 
 test('a make:site that cannot be read is a failure, and the old code runs nothing', function (string $case) {
@@ -183,4 +211,78 @@ test('make:site finish announces itself also when it runs quietly', function () 
     expect($command->handle())->toBe(0)
         ->and($buffer->fetch())->toBe('Finish the update with the new code' . PHP_EOL)
         ->and($command->steps)->toBe(1);
+});
+
+/** "make:site update" up to the hand-over, writing to a real Symfony output at the given verbosity. */
+function updateUpToFinish(int $exitCode, array $answer, int $verbosity, ?BufferedOutput &$buffer = null): int
+{
+    $file = tempnam(sys_get_temp_dir(), 'evo-finish-');
+    file_put_contents($file, FINISHING_SOURCE);
+    $command = new class($file, $exitCode, $answer) extends SiteUpdateCommand {
+        public function __construct(private string $file, private int $exitCode, private array $answer)
+        {
+            parent::__construct();
+        }
+
+        protected function newSiteUpdateCommandFile(): string
+        {
+            return $this->file;
+        }
+
+        protected function execCoreShellCommand(string $command, ?array &$output = null): int
+        {
+            $output = $this->answer;
+
+            return $this->exitCode;
+        }
+
+        // The download and the new files are in place; what is left is the hand-over.
+        protected function applyUpdate()
+        {
+            return $this->finishWithNewCode();
+        }
+    };
+    $input = new ArrayInput(['command_site' => 'update'], $command->getDefinition());
+    $buffer = new BufferedOutput($verbosity);
+    $command->setInput($input);
+    $command->setOutput(new OutputStyle($input, $buffer));
+
+    try {
+        return $command->handle();
+    } finally {
+        @unlink($file);
+    }
+}
+
+test('a quiet update whose new code fails shows the last step and why', function () {
+    // "make:site update -q", or a scheduler's quiet verbosity inherited by it.
+    $exitCode = updateUpToFinish(1, ['Finish the update with the new code', 'Run Core Migrations', 'SQLSTATE[HY000]: General error'], OutputInterface::VERBOSITY_QUIET, $buffer);
+    $output = $buffer->fetch();
+
+    expect($exitCode)->toBe(1)
+        ->and($output)->toContain("Run Core Migrations\nSQLSTATE[HY000]: General error\n")
+        ->and($output)->toContain('The new code stopped while it finished the update (exit code 1): it stopped at the last step shown above');
+});
+
+test('a quiet update whose new code does not start says so', function () {
+    $exitCode = updateUpToFinish(255, ['PHP Fatal error:  Uncaught Error: Class "Foo" not found'], OutputInterface::VERBOSITY_QUIET, $buffer);
+    $output = $buffer->fetch();
+
+    expect($exitCode)->toBe(1)
+        ->and($output)->toContain('PHP Fatal error:  Uncaught Error: Class "Foo" not found')
+        ->and($output)->toContain('The new code did not start to finish the update (exit code 255)');
+});
+
+test('a quiet update whose new code finishes stays quiet', function () {
+    $exitCode = updateUpToFinish(0, ['Finish the update with the new code', 'Run Core Migrations'], OutputInterface::VERBOSITY_QUIET, $buffer);
+
+    expect($exitCode)->toBe(0)
+        ->and($buffer->fetch())->toBe('');
+});
+
+test('an update at normal verbosity shows the steps of the new code', function () {
+    $exitCode = updateUpToFinish(0, ['Finish the update with the new code', 'Run Core Migrations'], OutputInterface::VERBOSITY_NORMAL, $buffer);
+
+    expect($exitCode)->toBe(0)
+        ->and($buffer->fetch())->toBe("Finish the update with the new code\nRun Core Migrations\n");
 });
