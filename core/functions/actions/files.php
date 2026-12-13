@@ -2438,6 +2438,19 @@ if(!function_exists('fileupload')) {
             $userfile['size'] = (int) ($_FILES['userfile']['size'][$i] ?? 0);
             $userfile['full_path'] = $_FILES['userfile']['full_path'][$i] ?? $_FILES['userfile']['name'][$i];
 
+            $userfilename = $userfile['tmp_name'];
+            // asked before the result below is built, so it names the file as a listener left it
+            $refusal = null;
+            if (is_uploaded_file($userfilename)) {
+                $refusal = fileManagerAskBefore('OnBeforeFileBrowserUpload', [
+                    'file'     => &$userfile,
+                    'filepath' => $startpath,
+                ]);
+                // a listener may rename the file, never point it at another one
+                $userfile['name'] = ltrim((string) preg_replace('/[^\w\.-]/', '', (string) ($userfile['name'] ?? '')), '.');
+                $userfile['tmp_name'] = $userfilename;
+            }
+
             // this seems to be an upload action.
             $rel_path = ltrim(substr($startpath, strlen($filemanager_path)), '/');
             $path = EVO_SITE_URL . ($rel_path ? $rel_path . '/' : '') . $userfile['name'];
@@ -2449,17 +2462,8 @@ if(!function_exists('fileupload')) {
                         'UTF-8') . ", " . niceSize(filesize($userfile['tmp_name'])) . $img . '</p>';
             }
 
-            $userfilename = $userfile['tmp_name'];
-
             if (is_uploaded_file($userfilename)) {
                 // file is uploaded file, process it!
-                $refusal = fileManagerAskBefore('OnBeforeFileBrowserUpload', [
-                    'file'     => &$userfile,
-                    'filepath' => $startpath,
-                ]);
-                // a listener may rename the file, never point it at another one
-                $userfile['name'] = ltrim((string) preg_replace('/[^\w\.-]/', '', (string) ($userfile['name'] ?? '')), '.');
-                $userfile['tmp_name'] = $userfilename;
                 if ($refusal !== null) {
                     $fileMsg .= '<p>' . $refusal . '</p>';
                 } elseif (!checkExtension($userfile['name'])) {
