@@ -90,3 +90,19 @@ function evoRunPhp(string $script, array $args = [], ?int &$exitCode = null, boo
 
     return $output;
 }
+
+/**
+ * Runs $fn as a process started with "artisan -q" does: Symfony sets SHELL_VERBOSITY=-1 for the process
+ * (environment, $_ENV and $_SERVER), and every process it starts inherits it.
+ */
+function evoUnderQuietArtisan(callable $fn)
+{
+    putenv('SHELL_VERBOSITY=-1');
+    $_ENV['SHELL_VERBOSITY'] = $_SERVER['SHELL_VERBOSITY'] = '-1';
+    try {
+        return $fn();
+    } finally {
+        putenv('SHELL_VERBOSITY');
+        unset($_ENV['SHELL_VERBOSITY'], $_SERVER['SHELL_VERBOSITY']);
+    }
+}
