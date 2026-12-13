@@ -68,8 +68,7 @@ it('does not give a replaced upload the groups of its folder', function () {
     $body = substr($functions, strpos($functions, 'function fileupload'));
 
     expect($body)->toContain('$replacing = file_exists($targetFile);')
-        ->and($body)->toContain("if (!\$replacing) {\n                            \$createdFiles[] = \$targetFile;")
-        ->and($body)->toContain('fileManagerInheritFolderGroups($filemanager_path, $dirGroupIds, $createdFiles);');
+        ->and($body)->toContain("if (!\$replacing) {\n                            fileManagerInheritFolderGroups(\$filemanager_path, \$dirGroupIds, [\$targetFile]);");
 });
 
 it('keeps the groups of the folder a moved file leaves in the media browser', function () {

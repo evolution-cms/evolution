@@ -129,7 +129,7 @@ it('fires no unzip event when the archive changes nothing', function () {
         ->and(is_file("$this->team/shell.php"))->toBeFalse();
 });
 
-it('fires the upload events once the uploaded file carries the folder\'s groups', function () {
+it('fires each upload\'s events once that file carries the folder\'s groups, file by file', function () {
     $socket = stream_socket_server('tcp://127.0.0.1:0');
     $address = stream_socket_get_name($socket, false);
     fclose($socket);
@@ -151,6 +151,7 @@ it('fires the upload events once the uploaded file carries the folder\'s groups'
     $boundary = 'evo' . bin2hex(random_bytes(8));
     $body = "--$boundary\r\nContent-Disposition: form-data; name=\"path\"\r\n\r\nassets/files/team\r\n"
         . "--$boundary\r\nContent-Disposition: form-data; name=\"userfile[]\"; filename=\"notes.txt\"\r\nContent-Type: text/plain\r\n\r\nnotes\r\n"
+        . "--$boundary\r\nContent-Disposition: form-data; name=\"userfile[]\"; filename=\"more.txt\"\r\nContent-Type: text/plain\r\n\r\nmore\r\n"
         . "--$boundary--\r\n";
     try {
         $output = (string) @file_get_contents("http://$address/", false, stream_context_create(['http' => [
@@ -164,11 +165,15 @@ it('fires the upload events once the uploaded file carries the folder\'s groups'
     }
     $run = json_decode($output, true);
     expect($run)->toBeArray($output);
-    $rows = ['assets/files/team/notes.txt:1', 'assets/files/team:1'];
+    $first = ['assets/files/team/notes.txt:1', 'assets/files/team:1'];
+    $both = ['assets/files/team/more.txt:1', 'assets/files/team/notes.txt:1', 'assets/files/team:1'];
+    $upload = ['OnBeforeFileBrowserUpload', 'OnFileManagerUpload', 'OnFileBrowserUpload'];
 
-    expect(array_column($run['events'], 'name'))->toBe(['OnBeforeFileBrowserUpload', 'OnFileManagerUpload', 'OnFileBrowserUpload'])
-        ->and($run['events'][1]['rows'])->toBe($rows)
-        ->and($run['events'][2]['rows'])->toBe($rows)
+    // each file is told about before the next one is stored, as before
+    expect(array_column($run['events'], 'name'))->toBe([...$upload, ...$upload])
+        ->and(array_column(array_slice($run['events'], 1, 2), 'rows'))->toBe([$first, $first])
+        ->and(array_column(array_slice($run['events'], 4, 2), 'rows'))->toBe([$both, $both])
         ->and($run['events'][2]['params'])->toBe(['filepath' => 'SITE/assets/files/team', 'filename' => 'notes.txt'])
+        ->and($run['events'][5]['params'])->toBe(['filepath' => 'SITE/assets/files/team', 'filename' => 'more.txt'])
         ->and(file_get_contents("$this->team/notes.txt"))->toBe('notes');
 });

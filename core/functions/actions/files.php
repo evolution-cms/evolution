@@ -2564,8 +2564,6 @@ if(!function_exists('fileupload')) {
         if (evolutionCMS()->getConfig('use_udperms')) {
             $dirGroupIds = fileManagerEffectiveGroupIds($dirRel);
         }
-        $createdFiles = [];
-        $uploadedFiles = [];
         $received = 0;
         $uploaded = 0;
         foreach ($_FILES['userfile']['name'] as $i => $name) {
@@ -2650,14 +2648,23 @@ if(!function_exists('fileupload')) {
                         $fileMsg .= '<p><span class="success">' . $_lang['files_upload_ok'] . '</span></p><hr/>';
                         $uploaded++;
                         $fileUploaded = true;
-                        $uploadedFiles[] = [$userfile['name'], basename($targetFile)];
                         // Log the change
                         logFileChange('upload', $targetFile);
                         // Inherit groups from parent directory. A replaced file keeps the restrictions it
                         // had: giving it the folder's groups would let that wider group read it
                         if (!$replacing) {
-                            $createdFiles[] = $targetFile;
+                            fileManagerInheritFolderGroups($filemanager_path, $dirGroupIds, [$targetFile]);
                         }
+                        // only now, with the file's groups stored
+                        $modx->invokeEvent('OnFileManagerUpload', [
+                            'filepath' => $startpath,
+                            'filename' => $userfile['name']
+                        ]);
+                        // the file browser's event too, so a plugin needs only one of them
+                        $modx->invokeEvent('OnFileBrowserUpload', [
+                            'filepath' => $startpath,
+                            'filename' => basename($targetFile)
+                        ]);
                     } else {
                         $fileMsg .= '<p><span class="warning">' . $_lang['files_upload_copyfailed'] . '</span> '
                             . $_lang["files_upload_permissions_error"] . '</p>';
@@ -2691,13 +2698,6 @@ if(!function_exists('fileupload')) {
             $msg .= '<div class="upload-file ' . ($fileUploaded ? 'upload-ok' : 'upload-failed') . '">' . $fileMsg . '</div>';
         }
 
-        fileManagerInheritFolderGroups($filemanager_path, $dirGroupIds, $createdFiles);
-        // only now, with the files' groups stored
-        foreach ($uploadedFiles as [$name, $stored]) {
-            $modx->invokeEvent('OnFileManagerUpload', ['filepath' => $startpath, 'filename' => $name]);
-            // the file browser's event too, so a plugin needs only one of them
-            $modx->invokeEvent('OnFileBrowserUpload', ['filepath' => $startpath, 'filename' => $stored]);
-        }
 
         // the number of files the browser sent in this request, to tell the ones PHP dropped
         $selected = max(0, (int) ($_POST['upload_selected'] ?? 0));
@@ -2745,15 +2745,18 @@ if(!function_exists('textsave')) {
         }
 
         // Write $content to our opened file.
-        if (file_put_contents($filename, $content) === false) {
+        $saved = file_put_contents($filename, $content) !== false;
+        if (!$saved) {
             $msg = '<span class="warning"><b>' . $_lang['file_not_saved'] . '</b></span><br /><br />';
         } else {
             $msg = '<span class="success"><b>' . $_lang['file_saved'] . '</b></span><br /><br />';
             $_REQUEST['mode'] = 'edit';
-            evolutionCMS()->invokeEvent('OnFileBrowserSave', $event);
         }
         // Log the change
         logFileChange('modify', $filename);
+        if ($saved) {
+            evolutionCMS()->invokeEvent('OnFileBrowserSave', $event);
+        }
 
         return $msg;
     }
