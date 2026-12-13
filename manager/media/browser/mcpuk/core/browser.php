@@ -336,10 +336,12 @@ class browser extends uploader
         }
 
         $dir = $this->postDir();
+        // taken now: once renamed, realpath() of the old path is false
+        $dirPath = realpath($dir);
         $newName = $this->normalizeDirname(trim($this->post['newName']));
         $evtOut = $this->modx->invokeEvent('OnBeforeFileBrowserRename', [
             'element' => 'dir',
-            'filepath' => realpath($dir),
+            'filepath' => $dirPath,
             'newname' => &$newName
         ]);
         if (!strlen($newName)) {
@@ -384,7 +386,7 @@ class browser extends uploader
 
         $this->modx->invokeEvent('OnFileBrowserRename', [
             'element' => 'dir',
-            'filepath' => realpath($dir),
+            'filepath' => $dirPath,
             'newname' => $newName
         ]);
         return json_encode(['name' => $newName]);
@@ -574,9 +576,11 @@ class browser extends uploader
             $this->errorMsg("You don't have permissions to write to this folder.");
         }
 
+        // taken now: once deleted, realpath() of it is false
+        $dirPath = realpath($dir);
         $evtOut = $this->modx->invokeEvent('OnBeforeFileBrowserDelete', [
             'element'  => 'dir',
-            'filepath' => realpath($dir)
+            'filepath' => $dirPath
         ]);
         if (is_array($evtOut) && !empty($evtOut)) {
             die(json_encode(['error' => $evtOut]));
@@ -598,7 +602,7 @@ class browser extends uploader
         }
         $this->modx->invokeEvent('OnFileBrowserDelete', [
             'element'  => 'dir',
-            'filepath' => realpath($dir)
+            'filepath' => $dirPath
         ]);
 
         return true;
@@ -1278,10 +1282,13 @@ class browser extends uploader
             chmod($target, $this->config['filePerms']);
         }
 
-        $this->modx->invokeEvent('OnFileBrowserUpload', [
+        $uploadEvent = [
             'filepath' => realpath($dir),
             'filename' => str_replace("/", "", str_replace($dir, "", realpath($target)))
-        ]);
+        ];
+        $this->modx->invokeEvent('OnFileBrowserUpload', $uploadEvent);
+        // the classic file manager's event too, so a plugin needs only one of them
+        $this->modx->invokeEvent('OnFileManagerUpload', $uploadEvent);
 
         $this->makeThumb($target);
         $response['success'] = true;

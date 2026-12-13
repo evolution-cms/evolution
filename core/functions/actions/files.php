@@ -104,6 +104,28 @@ if(!function_exists('fileManagerDenied')) {
     }
 }
 
+if (!function_exists('fileManagerAskBefore')) {
+    /**
+     * Fires the file browser's before-event for the same change made in this file manager, so a
+     * plugin sees both managers alike. As in the browser, any answer refuses the change; params
+     * passed by reference (a new name, the uploaded file) may be changed and are checked after.
+     *
+     * @param string $event
+     * @param array $params
+     * @return string|null the refusal to show, or null to go on
+     */
+    function fileManagerAskBefore($event, array $params)
+    {
+        $answers = evolutionCMS()->invokeEvent($event, $params);
+        if (!is_array($answers) || $answers === []) {
+            return null;
+        }
+        $text = implode("\n", array_map(static fn ($answer) => is_scalar($answer) ? (string) $answer : '', $answers));
+
+        return '<span class="warning"><b>' . htmlspecialchars($text, ENT_QUOTES, 'UTF-8') . '</b></span><br /><br />';
+    }
+}
+
 if(!function_exists('fileManagerRoot')) {
     /**
      * The folder the current manager's file manager works in. A manager's own filemanager_path
@@ -2412,6 +2434,22 @@ if(!function_exists('fileupload')) {
             $name = ltrim($name, '.');
             $userfile['name'] = $name;
             $userfile['type'] = $_FILES['userfile']['type'][$i];
+            // the keys of the file browser's upload entry, for OnBeforeFileBrowserUpload
+            $userfile['size'] = (int) ($_FILES['userfile']['size'][$i] ?? 0);
+            $userfile['full_path'] = $_FILES['userfile']['full_path'][$i] ?? $_FILES['userfile']['name'][$i];
+
+            $userfilename = $userfile['tmp_name'];
+            // asked before the result below is built, so it names the file as a listener left it
+            $refusal = null;
+            if (is_uploaded_file($userfilename)) {
+                $refusal = fileManagerAskBefore('OnBeforeFileBrowserUpload', [
+                    'file'     => &$userfile,
+                    'filepath' => $startpath,
+                ]);
+                // a listener may rename the file, never point it at another one
+                $userfile['name'] = ltrim((string) preg_replace('/[^\w\.-]/', '', (string) ($userfile['name'] ?? '')), '.');
+                $userfile['tmp_name'] = $userfilename;
+            }
 
             // this seems to be an upload action.
             $rel_path = ltrim(substr($startpath, strlen($filemanager_path)), '/');
@@ -2424,11 +2462,11 @@ if(!function_exists('fileupload')) {
                         'UTF-8') . ", " . niceSize(filesize($userfile['tmp_name'])) . $img . '</p>';
             }
 
-            $userfilename = $userfile['tmp_name'];
-
             if (is_uploaded_file($userfilename)) {
                 // file is uploaded file, process it!
-                if (!checkExtension($userfile['name'])) {
+                if ($refusal !== null) {
+                    $fileMsg .= '<p>' . $refusal . '</p>';
+                } elseif (!checkExtension($userfile['name'])) {
                     $fileMsg .= '<p><span class="warning">' . $_lang['files_filetype_notok'] . '</span></p>';
                 } else {
                     $targetFile = $startpath . '/' . $userfile['name'];
@@ -2457,6 +2495,11 @@ if(!function_exists('fileupload')) {
                         $modx->invokeEvent('OnFileManagerUpload', [
                             'filepath' => $startpath,
                             'filename' => $userfile['name']
+                        ]);
+                        // the file browser's event too, so a plugin needs only one of them
+                        $modx->invokeEvent('OnFileBrowserUpload', [
+                            'filepath' => $startpath,
+                            'filename' => basename($targetFile)
                         ]);
                         // Log the change
                         logFileChange('upload', $targetFile);
@@ -2601,11 +2644,16 @@ if(!function_exists('fileManagerDeleteFile')) {
         if (($denied = fileManagerCodeRemovalDenied($file, $fileRel)) !== null) {
             return $denied;
         }
+        // a linked file goes as a link (unlink() never follows one): its groups stay for its return
+        $wasLink = fileManagerIsLink($file);
+        // 'file' for a linked file too, as the file browser sends it; 'link' is for a link it does not pass
+        $event = ['element' => 'file', 'filename' => basename($file), 'filepath' => dirname($file)];
+        if (($refusal = fileManagerAskBefore('OnBeforeFileBrowserDelete', $event)) !== null) {
+            return $refusal;
+        }
         // the path below the root, never the server's absolute one
         $msg = sprintf($_lang['deleting_file'], htmlspecialchars($fileRel, ENT_QUOTES, 'UTF-8'));
 
-        // a linked file goes as a link (unlink() never follows one): its groups stay for its return
-        $wasLink = fileManagerIsLink($file);
         if (!evolutionCMS()->hasPermission('file_manager') || !@unlink($file)) {
             $msg .= '<span class="warning"><b>' . $_lang['file_not_deleted'] . '</b></span><br /><br />';
         } else {
@@ -2613,6 +2661,7 @@ if(!function_exists('fileManagerDeleteFile')) {
             if (!$wasLink) {
                 \EvolutionCMS\Support\FileManagerAccess::forgetRestrictions(fileManagerAclKey($fileRel));
             }
+            evolutionCMS()->invokeEvent('OnFileBrowserDelete', $event);
         }
 
         // Log the change
@@ -2653,6 +2702,10 @@ if(!function_exists('fileManagerDeleteFolder')) {
             // whoever may not write code may not delete it either
             return $denied;
         }
+        $event = ['element' => 'dir', 'filepath' => $folder];
+        if (($refusal = fileManagerAskBefore('OnBeforeFileBrowserDelete', $event)) !== null) {
+            return $refusal;
+        }
         if (!@rrmdir($folder)) {
             return '<span class="warning"><b>' . $_lang['file_folder_not_deleted'] . '</b></span><br /><br />';
         }
@@ -2660,6 +2713,7 @@ if(!function_exists('fileManagerDeleteFolder')) {
         if (!$wasLink) {
             \EvolutionCMS\Support\FileManagerAccess::forgetRestrictions(fileManagerAclKey($folderTarget['relative']));
         }
+        evolutionCMS()->invokeEvent('OnFileBrowserDelete', $event);
 
         return '<span class="success"><b>' . $_lang['file_folder_deleted'] . '</b></span><br /><br />';
     }
@@ -2699,9 +2753,14 @@ if(!function_exists('fileManagerDeleteLink')) {
             // a link named .htaccess is read by the web server like the file
             return $denied;
         }
+        $event = ['element' => 'link', 'filename' => $linkName, 'filepath' => $startpath];
+        if (($refusal = fileManagerAskBefore('OnBeforeFileBrowserDelete', $event)) !== null) {
+            return $refusal;
+        }
         if (!fileManagerIsLink($linkPath) || !fileManagerRemoveLink($linkPath)) {
             return '<span class="warning"><b>' . $_lang['files_link_not_deleted'] . '</b></span><br /><br />';
         }
+        evolutionCMS()->invokeEvent('OnFileBrowserDelete', $event);
 
         // the target keeps its groups: they are stored under its own key
         return '<span class="success"><b>' . $_lang['files_link_deleted'] . '</b></span><br /><br />';
