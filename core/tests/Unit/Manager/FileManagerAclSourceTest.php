@@ -48,7 +48,7 @@ final class FileManagerAclSourceTest extends TestCase
         self::assertStringContainsString("\$groupsTargetPath = \$groupsTarget['relative'];", $source);
 
         self::assertStringContainsString("fileManagerHasInaccessibleDescendants(\$folderTarget['relative'])", $helpers);
-        self::assertStringContainsString("fileManagerIsAccessible(\$zipTarget['relative'], \$userGroups)", $source);
+        self::assertStringContainsString("fileManagerIsAccessible(\$zipTarget['relative'], \$userGroups)", $helpers);
         self::assertStringContainsString('$subtreeGroupsMap = fileManagerSubtreeRestrictionMap($relative_path);', $source);
         self::assertStringContainsString("'allDocGroups', 'userGroups')), EXTR_OVERWRITE);", $source);
     }

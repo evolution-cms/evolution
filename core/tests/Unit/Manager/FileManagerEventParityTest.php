@@ -276,24 +276,29 @@ it('lists every file an archive wrote, a replaced one too, apart from the ones i
         ->and(file_get_contents("$dir/a.txt"))->toBe('replaced');
 });
 
-it('asks before a new file, a new folder or an unzip, after the manager\'s checks, and fires after it', function () {
+it('asks before a new file, a new folder or an unzip, after the manager\'s checks', function () {
     $source = (string) file_get_contents(dirname(__DIR__, 4) . '/manager/actions/files.dynamic.php');
+    $helpers = (string) file_get_contents(dirname(__DIR__, 3) . '/functions/actions/files.php');
+    $start = strpos($source, "get_by_key(\$_REQUEST, 'mode') == 'newfile'");
     $cases = [
-        'newfolder' => ['OnBeforeFileBrowserNewFolder', 'fileManagerIsNewWriteTarget(', 'mkdir(', 'OnFileBrowserNewFolder'],
-        'newfile' => ['OnBeforeFileBrowserNewFile', 'checkExtension($filename)', 'fileManagerCreateFile(', 'OnFileBrowserNewFile'],
-        'unzip' => ['OnBeforeFileBrowserUnzip', 'fileManagerPathIsProtected(', 'fileManagerExtractZip(', 'OnFileBrowserUnzip'],
+        // the folder and the unzip fire their after-events in FileChangeEventTimingTest
+        'newfile' => [substr($source, $start, strpos($source, "get_by_key(\$_REQUEST, 'mode') ==", $start + 10) - $start),
+            'OnBeforeFileBrowserNewFile', 'checkExtension($filename)', 'fileManagerCreateFile('],
+        'newfolder' => [substr($helpers, strpos($helpers, 'function fileManagerNewFolder(')),
+            'OnBeforeFileBrowserNewFolder', 'fileManagerIsNewWriteTarget(', 'mkdir('],
+        'unzip' => [substr($helpers, strpos($helpers, 'function fileManagerUnzip(')),
+            'OnBeforeFileBrowserUnzip', 'fileManagerPathIsProtected(', 'fileManagerExtractZip('],
     ];
-    foreach ($cases as $mode => [$ask, $check, $write, $done]) {
-        $start = strpos($source, "get_by_key(\$_REQUEST, 'mode') == '$mode'");
-        $block = substr($source, $start, strpos($source, "get_by_key(\$_REQUEST, 'mode') ==", $start + 10) - $start);
+    foreach ($cases as $mode => [$block, $ask, $check, $write]) {
         $askAt = strpos($block, "fileManagerAskBefore('$ask'");
 
-        expect($start)->not->toBeFalse($mode)
-            ->and($askAt)->toBeGreaterThan(strpos($block, $check))
-            ->and($askAt)->toBeLessThan(strpos($block, $write))
-            ->and(strpos($block, "invokeEvent('$done'"))->toBeGreaterThan(strpos($block, $write));
+        expect($askAt)->toBeGreaterThan(strpos($block, $check), $mode)
+            ->and($askAt)->toBeLessThan(strpos($block, $write));
     }
-    expect($source)->toContain("\$unzipEvent + ['files' => \$writtenFiles]");
+    // the new file's event once the manager's umask is back
+    $newFile = $cases['newfile'][0];
+    expect(strpos($newFile, "invokeEvent('OnFileBrowserNewFile'"))->toBeGreaterThan(strpos($newFile, 'umask($old_umask);'))
+        ->and(strpos($newFile, 'umask($old_umask);'))->toBeGreaterThan(strpos($newFile, 'fileManagerCreateFile('));
 });
 
 it('asks before the file browser creates a folder and fires after it, as the Files module does', function () {

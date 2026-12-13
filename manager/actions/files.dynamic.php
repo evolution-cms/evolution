@@ -482,68 +482,16 @@ if (get_by_key($_REQUEST, 'mode') == 'deletezip') {
         // Unzip .zip files - by Raymond
         if ($enablefileunzip && get_by_key($_REQUEST, 'mode') == 'unzip' && $currentPathWritable) {
             if ($token_check) {
-                $zipTarget = fileManagerResolvePath($filemanager_path, $relative_path . '/' . ($_REQUEST['file'] ?? ''));
-                if ($zipTarget === null || !is_file($zipTarget['path'])) {
-                    echo '<span class="warning"><b>Invalid path.</b></span><br /><br />';
-                } elseif (!fileManagerIsAccessible($zipTarget['relative'], $userGroups)
-                    || fileManagerPathIsProtected($zipTarget['path'], $protected_path)
-                    || !is_readable($zipTarget['path'])) {
-                    // Unpacking a restricted archive into this folder would publish its contents here
-                    echo fileManagerDenied();
-                } elseif (($refusal = fileManagerAskBefore('OnBeforeFileBrowserUnzip', $unzipEvent = [
-                    'filepath' => $startpath,
-                    'filename' => basename($zipTarget['path']),
-                ])) !== null) {
-                    echo $refusal;
-                } else {
-                    $createdFiles = [];
-                    $archiveLinks = [];
-                    $writtenFiles = [];
-                    $success = fileManagerExtractZip(
-                        $zipTarget['path'],
-                        $startpath,
-                        $protected_path,
-                        0777,
-                        fileManagerZipWriteGuard($filemanager_path, $startpath),
-                        $createdFiles,
-                        $archiveLinks,
-                        $writtenFiles
-                    );
-                    if ($writtenFiles !== []) {
-                        // every file it wrote, new or replaced, even when a later entry failed
-                        evo()->invokeEvent('OnFileBrowserUnzip', $unzipEvent + ['files' => $writtenFiles]);
-                    }
-                    if (!$success) {
-                        echo '<span class="warning"><b>' . $_lang['file_unzip_fail'] . '</b></span><br /><br />';
-                    } else {
-                        echo '<span class="success"><b>' . $_lang['file_unzip'] . '</b></span><br /><br />';
-                        if (!empty($archiveLinks)) {
-                            echo '<span class="warning"><b>' . e($_lang['file_unzip_links_skipped']) . '</b><br />'
-                                . fileManagerLinkList($filemanager_path, $startpath, $archiveLinks) . '</span><br />';
-                        }
-                        if ($showFileGroups) {
-                            $dirRelPath = $relative_path;
-                            $dirGroupIds = fileManagerEffectiveGroupIds($dirRelPath, $fileGroupsMap);
-                            if (!empty($dirGroupIds)) {
-                                // only what this archive created: a file it did not touch, or was refused
-                                // permission to replace, must not gain the folder's groups
-                                $insertRows = [];
-                                foreach ($createdFiles as $fp) {
-                                    $relP = fileManagerAclKey(ltrim(substr(str_replace('\\', '/', $fp), strlen($filemanager_path)), '/'));
-                                    if ($relP === null) {
-                                        continue;
-                                    }
-                                    foreach ($dirGroupIds as $gid) {
-                                        $insertRows[] = ['document_group' => $gid, 'file' => $relP];
-                                    }
-                                }
-                                if (!empty($insertRows)) {
-                                    \EvolutionCMS\Models\FileGroup::query()->insertOrIgnore($insertRows);
-                                }
-                            }
-                        }
-                    }
-                }
+                echo fileManagerUnzip(
+                    $filemanager_path,
+                    $startpath,
+                    $relative_path,
+                    (string) ($_REQUEST['file'] ?? ''),
+                    $protected_path,
+                    $showFileGroups,
+                    $userGroups,
+                    $fileGroupsMap
+                );
             } else {
                 echo $tokenRefusedMessage;
             }
@@ -562,28 +510,9 @@ if (get_by_key($_REQUEST, 'mode') == 'deletezip') {
             // Create folder here
             if (get_by_key($_REQUEST, 'mode') == 'newfolder') {
                 if ($token_check) {
-                    $old_umask = umask(0);
-                    $foldername = str_replace([ '..\\', '../', '\\', '/' ], '', $_REQUEST['name']);
-                    $newdir = $startpath . '/' . $foldername;
-                    $folderEvent = ['element' => 'dir', 'filepath' => $startpath, 'filename' => $foldername];
-                    if (!$currentPathWritable) {
-                        echo fileManagerDenied();
-                    } elseif (!fileManagerIsNewWriteTarget($filemanager_path, $newdir)) {
-                        // an existing name is refused: chmod below would follow a symlinked folder
-                        echo '<span class="warning"><b>', $_lang['file_folder_not_created'], '</b></span><br /><br />';
-                    } elseif (($refusal = fileManagerAskBefore('OnBeforeFileBrowserNewFolder', $folderEvent)) !== null) {
-                        echo $refusal;
-                    } elseif (!@mkdir($newdir, 0777)) {
-                        echo '<span class="warning"><b>', $_lang['file_folder_not_created'], '</b></span><br /><br />';
-                    } else {
-                        evo()->invokeEvent('OnFileBrowserNewFolder', $folderEvent);
-                        if (!@chmod($newdir, $newfolderaccessmode)) {
-                            echo '<span class="warning"><b>' . $_lang['file_folder_chmod_error'] . '</b></span><br /><br />';
-                        } else {
-                            echo '<span class="success"><b>' . $_lang['file_folder_created'] . '</b></span><br /><br />';
-                        }
-                    }
-                    umask($old_umask);
+                    echo $currentPathWritable
+                        ? fileManagerNewFolder($filemanager_path, $startpath, (string) ($_REQUEST['name'] ?? ''), $newfolderaccessmode)
+                        : fileManagerDenied();
                 } else {
                     echo $tokenRefusedMessage;
                 }
@@ -605,14 +534,15 @@ if (get_by_key($_REQUEST, 'mode') == 'deletezip') {
                         'filename' => $filename,
                     ])) !== null) {
                         echo $refusal;
+                    } elseif (!fileManagerCreateFile($filemanager_path, $startpath . '/' . $filename)) {
+                        echo '<span class="warning"><b>', $_lang['file_folder_not_created'], '</b></span><br /><br />';
                     } else {
-                        if (!fileManagerCreateFile($filemanager_path, $startpath . '/' . $filename)) {
-                            echo '<span class="warning"><b>', $_lang['file_folder_not_created'], '</b></span><br /><br />';
-                        } else {
-                            echo $_lang['files.dynamic.php4'];
-                            evo()->invokeEvent('OnFileBrowserNewFile', $fileEvent);
-                        }
-                        umask($old_umask);
+                        echo $_lang['files.dynamic.php4'];
+                        $fileCreated = true;
+                    }
+                    umask($old_umask);
+                    if (!empty($fileCreated)) {
+                        evo()->invokeEvent('OnFileBrowserNewFile', $fileEvent);
                     }
                 } else {
                     echo $tokenRefusedMessage;
