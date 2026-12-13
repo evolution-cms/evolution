@@ -490,9 +490,15 @@ if (get_by_key($_REQUEST, 'mode') == 'deletezip') {
                     || !is_readable($zipTarget['path'])) {
                     // Unpacking a restricted archive into this folder would publish its contents here
                     echo fileManagerDenied();
+                } elseif (($refusal = fileManagerAskBefore('OnBeforeFileBrowserUnzip', $unzipEvent = [
+                    'filepath' => $startpath,
+                    'filename' => basename($zipTarget['path']),
+                ])) !== null) {
+                    echo $refusal;
                 } else {
                     $createdFiles = [];
                     $archiveLinks = [];
+                    $writtenFiles = [];
                     $success = fileManagerExtractZip(
                         $zipTarget['path'],
                         $startpath,
@@ -500,8 +506,13 @@ if (get_by_key($_REQUEST, 'mode') == 'deletezip') {
                         0777,
                         fileManagerZipWriteGuard($filemanager_path, $startpath),
                         $createdFiles,
-                        $archiveLinks
+                        $archiveLinks,
+                        $writtenFiles
                     );
+                    if ($writtenFiles !== []) {
+                        // every file it wrote, new or replaced, even when a later entry failed
+                        evo()->invokeEvent('OnFileBrowserUnzip', $unzipEvent + ['files' => $writtenFiles]);
+                    }
                     if (!$success) {
                         echo '<span class="warning"><b>' . $_lang['file_unzip_fail'] . '</b></span><br /><br />';
                     } else {
@@ -554,12 +565,18 @@ if (get_by_key($_REQUEST, 'mode') == 'deletezip') {
                     $old_umask = umask(0);
                     $foldername = str_replace([ '..\\', '../', '\\', '/' ], '', $_REQUEST['name']);
                     $newdir = $startpath . '/' . $foldername;
+                    $folderEvent = ['element' => 'dir', 'filepath' => $startpath, 'filename' => $foldername];
                     if (!$currentPathWritable) {
                         echo fileManagerDenied();
-                    } elseif (!fileManagerIsNewWriteTarget($filemanager_path, $newdir) || !@mkdir($newdir, 0777)) {
+                    } elseif (!fileManagerIsNewWriteTarget($filemanager_path, $newdir)) {
                         // an existing name is refused: chmod below would follow a symlinked folder
                         echo '<span class="warning"><b>', $_lang['file_folder_not_created'], '</b></span><br /><br />';
+                    } elseif (($refusal = fileManagerAskBefore('OnBeforeFileBrowserNewFolder', $folderEvent)) !== null) {
+                        echo $refusal;
+                    } elseif (!@mkdir($newdir, 0777)) {
+                        echo '<span class="warning"><b>', $_lang['file_folder_not_created'], '</b></span><br /><br />';
                     } else {
+                        evo()->invokeEvent('OnFileBrowserNewFolder', $folderEvent);
                         if (!@chmod($newdir, $newfolderaccessmode)) {
                             echo '<span class="warning"><b>' . $_lang['file_folder_chmod_error'] . '</b></span><br /><br />';
                         } else {
@@ -582,11 +599,18 @@ if (get_by_key($_REQUEST, 'mode') == 'deletezip') {
                         echo '<span class="warning"><b>' . $_lang['files_filetype_notok'] . '</b></span><br /><br />';
                     } elseif (preg_match('@(\\\\|\/|\:|\;|\,|\*|\?|\"|\<|\>|\||\?)@', $filename) !== 0) {
                         echo $_lang['files.dynamic.php3'];
+                    } elseif (($refusal = fileManagerAskBefore('OnBeforeFileBrowserNewFile', $fileEvent = [
+                        'element'  => 'file',
+                        'filepath' => $startpath,
+                        'filename' => $filename,
+                    ])) !== null) {
+                        echo $refusal;
                     } else {
                         if (!fileManagerCreateFile($filemanager_path, $startpath . '/' . $filename)) {
                             echo '<span class="warning"><b>', $_lang['file_folder_not_created'], '</b></span><br /><br />';
                         } else {
                             echo $_lang['files.dynamic.php4'];
+                            evo()->invokeEvent('OnFileBrowserNewFile', $fileEvent);
                         }
                         umask($old_umask);
                     }

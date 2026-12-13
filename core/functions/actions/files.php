@@ -1677,9 +1677,10 @@ if(!function_exists('fileManagerExtractZip')) {
      *                                          in the archive: never created, nor written as files
      * @return bool false when the archive cannot be opened
      */
-    function fileManagerExtractZip($file, $path, array $protectedPaths = [], $dirMode = 0777, ?callable $mayWrite = null, ?array &$created = null, ?array &$links = null)
+    function fileManagerExtractZip($file, $path, array $protectedPaths = [], $dirMode = 0777, ?callable $mayWrite = null, ?array &$created = null, ?array &$links = null, ?array &$written = null)
     {
         $links = [];
+        $written = [];
         $root = fileManagerCanonicalPath($path);
         if ($root === false) {
             return false;
@@ -1741,8 +1742,12 @@ if(!function_exists('fileManagerExtractZip')) {
                 mkdir($dirname, $dirMode, true);
             }
             $existed = file_exists($target);
-            if (file_put_contents($target, $zip->getFromIndex($i)) !== false && !$existed && $created !== null) {
-                $created[] = $target;
+            if (file_put_contents($target, $zip->getFromIndex($i)) !== false) {
+                // a replaced file too: whatever serves it (a CDN, a cache) must take the new content
+                $written[] = $target;
+                if (!$existed && $created !== null) {
+                    $created[] = $target;
+                }
             }
         }
         $zip->close();
@@ -2588,6 +2593,10 @@ if(!function_exists('textsave')) {
             return fileManagerDenied();
         }
         $content = $_POST['content'];
+        $event = ['filepath' => dirname($filename), 'filename' => basename($filename)];
+        if (($refusal = fileManagerAskBefore('OnBeforeFileBrowserSave', $event + ['content' => $content])) !== null) {
+            return $refusal;
+        }
 
         // Write $content to our opened file.
         if (file_put_contents($filename, $content) === false) {
@@ -2595,6 +2604,7 @@ if(!function_exists('textsave')) {
         } else {
             $msg = '<span class="success"><b>' . $_lang['file_saved'] . '</b></span><br /><br />';
             $_REQUEST['mode'] = 'edit';
+            evolutionCMS()->invokeEvent('OnFileBrowserSave', $event);
         }
         // Log the change
         logFileChange('modify', $filename);

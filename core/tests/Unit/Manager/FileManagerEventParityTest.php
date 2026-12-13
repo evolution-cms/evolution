@@ -238,3 +238,71 @@ it('names an upload in its result as a listener renamed it, where it was stored'
         ->and($result)->not->toContain('photo.png')
         ->and($output)->toContain('EVT[OnFileBrowserUpload|{"filepath":"SITE/assets/files","filename":"renamed.png"}]');
 });
+
+it('fires the save events around a save, the content only before it', function () {
+    $output = runFileManagerEvents($this->site, 'textsave()', ['path' => 'assets/files/a.txt', 'content' => 'changed']);
+
+    expect(fileManagerEventsOf($output))->toBe([
+        ['OnBeforeFileBrowserSave', ['filepath' => 'SITE/assets/files', 'filename' => 'a.txt', 'content' => 'changed']],
+        ['OnFileBrowserSave', ['filepath' => 'SITE/assets/files', 'filename' => 'a.txt']],
+    ])->and(file_get_contents($this->site . '/assets/files/a.txt'))->toBe('changed');
+});
+
+it('keeps the old content when a plugin refuses a save, and asks no plugin about a save the manager refuses', function () {
+    $refused = runFileManagerEvents($this->site, 'textsave()', ['path' => 'assets/files/a.txt', 'content' => 'changed'], ['OnBeforeFileBrowserSave']);
+    $denied = runFileManagerEvents($this->site, 'textsave()', ['path' => 'assets/plugins/demo/plugin.php', 'content' => 'changed']);
+
+    expect(array_column(fileManagerEventsOf($refused), 0))->toBe(['OnBeforeFileBrowserSave'])
+        ->and($refused)->toContain('NO')
+        ->and(file_get_contents($this->site . '/assets/files/a.txt'))->toBe('a')
+        ->and(fileManagerEventsOf($denied))->toBe([])
+        ->and(file_get_contents($this->site . '/assets/plugins/demo/plugin.php'))->toBe('p');
+});
+
+it('lists every file an archive wrote, a replaced one too, apart from the ones it created', function () {
+    require_once dirname(__DIR__, 3) . '/functions/actions/files.php';
+    $zipPath = $this->base . '/a.zip';
+    $zip = new ZipArchive();
+    $zip->open($zipPath, ZipArchive::CREATE);
+    $zip->addFromString('a.txt', 'replaced');
+    $zip->addFromString('new/b.txt', 'new');
+    $zip->close();
+    $dir = $this->site . '/assets/files';
+    $created = [];
+
+    expect(fileManagerExtractZip($zipPath, $dir, [], 0777, null, $created, $links, $written))->toBeTrue()
+        ->and(array_map('basename', $written))->toBe(['a.txt', 'b.txt'])
+        ->and(array_map('basename', $created))->toBe(['b.txt'])
+        ->and(file_get_contents("$dir/a.txt"))->toBe('replaced');
+});
+
+it('asks before a new file, a new folder or an unzip, after the manager\'s checks, and fires after it', function () {
+    $source = (string) file_get_contents(dirname(__DIR__, 4) . '/manager/actions/files.dynamic.php');
+    $cases = [
+        'newfolder' => ['OnBeforeFileBrowserNewFolder', 'fileManagerIsNewWriteTarget(', 'mkdir(', 'OnFileBrowserNewFolder'],
+        'newfile' => ['OnBeforeFileBrowserNewFile', 'checkExtension($filename)', 'fileManagerCreateFile(', 'OnFileBrowserNewFile'],
+        'unzip' => ['OnBeforeFileBrowserUnzip', 'fileManagerPathIsProtected(', 'fileManagerExtractZip(', 'OnFileBrowserUnzip'],
+    ];
+    foreach ($cases as $mode => [$ask, $check, $write, $done]) {
+        $start = strpos($source, "get_by_key(\$_REQUEST, 'mode') == '$mode'");
+        $block = substr($source, $start, strpos($source, "get_by_key(\$_REQUEST, 'mode') ==", $start + 10) - $start);
+        $askAt = strpos($block, "fileManagerAskBefore('$ask'");
+
+        expect($start)->not->toBeFalse($mode)
+            ->and($askAt)->toBeGreaterThan(strpos($block, $check))
+            ->and($askAt)->toBeLessThan(strpos($block, $write))
+            ->and(strpos($block, "invokeEvent('$done'"))->toBeGreaterThan(strpos($block, $write));
+    }
+    expect($source)->toContain("\$unzipEvent + ['files' => \$writtenFiles]");
+});
+
+it('asks before the file browser creates a folder and fires after it, as the Files module does', function () {
+    $browser = (string) file_get_contents(dirname(__DIR__, 4) . '/manager/media/browser/mcpuk/core/browser.php');
+    $start = strpos($browser, 'function act_newDir(');
+    $body = substr($browser, $start, strpos($browser, 'protected function', $start + 20) - $start);
+
+    expect(strpos($body, "invokeEvent('OnBeforeFileBrowserNewFolder'"))->toBeGreaterThan(strpos($body, 'file_exists('))
+        ->and(strpos($body, "invokeEvent('OnBeforeFileBrowserNewFolder'"))->toBeLessThan(strpos($body, 'mkdir('))
+        ->and(strpos($body, "invokeEvent('OnFileBrowserNewFolder'"))->toBeGreaterThan(strpos($body, 'mkdir('))
+        ->and($body)->toContain("['element' => 'dir', 'filepath' => realpath(\$dir), 'filename' => \$newDir]");
+});
