@@ -364,7 +364,7 @@ EXAMPLES;
      * starts on the new code. Only a release whose make:site is read and has no "finish"
      * (newCodeCanFinish()) ends its update here, as it always did. A make:site that cannot be read,
      * and any answer without FINISH_MARKER, is a failure, reported, and the old code does not take over.
-     * The report says how far the new code got (finishFailure()).
+     * The report says how far the new code got (finishFailure()), and a failure shows under -q too.
      *
      * @since 3.5.10
      * @return bool False when the new code could not finish the update.
@@ -374,7 +374,7 @@ EXAMPLES;
         $canFinish = $this->newCodeCanFinish();
         if ($canFinish === null) {
             $this->error('Could not read ' . $this->newSiteUpdateCommandFile() . ', so it is not known whether the new code can finish the update.'
-                . ' Nothing more was run. Make it readable and run "php artisan make:site finish" in ' . EVO_CORE_PATH . '.');
+                . ' Nothing more was run. Make it readable and run "php artisan make:site finish" in ' . EVO_CORE_PATH . '.', 'quiet');
 
             return false;
         }
@@ -389,13 +389,15 @@ EXAMPLES;
         $exitCode = $this->withoutShellVerbosity(function () use ($command, &$output) {
             return $this->execCoreShellCommand($command, $output);
         });
-        foreach ($output as $line) {
-            $this->line((string) $line);
-        }
         $started = in_array(self::FINISH_MARKER, array_map('trim', $output), true);
-        if ($exitCode !== 0 || !$started) {
+        $failed = $exitCode !== 0 || !$started;
+        // A failure shows at every verbosity: "make:site update -q" would end without its last step and the reason.
+        foreach ($output as $line) {
+            $this->line((string) $line, null, $failed ? 'quiet' : null);
+        }
+        if ($failed) {
             $this->error(self::finishFailure($exitCode, $started) . ' Run "php artisan make:site finish" in '
-                . EVO_CORE_PATH . ' once the cause is fixed.');
+                . EVO_CORE_PATH . ' once the cause is fixed.', 'quiet');
 
             return false;
         }

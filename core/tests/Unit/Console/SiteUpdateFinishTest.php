@@ -212,3 +212,77 @@ test('make:site finish announces itself also when it runs quietly', function () 
         ->and($buffer->fetch())->toBe('Finish the update with the new code' . PHP_EOL)
         ->and($command->steps)->toBe(1);
 });
+
+/** "make:site update" up to the hand-over, writing to a real Symfony output at the given verbosity. */
+function updateUpToFinish(int $exitCode, array $answer, int $verbosity, ?BufferedOutput &$buffer = null): int
+{
+    $file = tempnam(sys_get_temp_dir(), 'evo-finish-');
+    file_put_contents($file, FINISHING_SOURCE);
+    $command = new class($file, $exitCode, $answer) extends SiteUpdateCommand {
+        public function __construct(private string $file, private int $exitCode, private array $answer)
+        {
+            parent::__construct();
+        }
+
+        protected function newSiteUpdateCommandFile(): string
+        {
+            return $this->file;
+        }
+
+        protected function execCoreShellCommand(string $command, ?array &$output = null): int
+        {
+            $output = $this->answer;
+
+            return $this->exitCode;
+        }
+
+        // The download and the new files are in place; what is left is the hand-over.
+        protected function applyUpdate()
+        {
+            return $this->finishWithNewCode();
+        }
+    };
+    $input = new ArrayInput(['command_site' => 'update'], $command->getDefinition());
+    $buffer = new BufferedOutput($verbosity);
+    $command->setInput($input);
+    $command->setOutput(new OutputStyle($input, $buffer));
+
+    try {
+        return $command->handle();
+    } finally {
+        @unlink($file);
+    }
+}
+
+test('a quiet update whose new code fails shows the last step and why', function () {
+    // "make:site update -q", or a scheduler's quiet verbosity inherited by it.
+    $exitCode = updateUpToFinish(1, ['Finish the update with the new code', 'Run Core Migrations', 'SQLSTATE[HY000]: General error'], OutputInterface::VERBOSITY_QUIET, $buffer);
+    $output = $buffer->fetch();
+
+    expect($exitCode)->toBe(1)
+        ->and($output)->toContain("Run Core Migrations\nSQLSTATE[HY000]: General error\n")
+        ->and($output)->toContain('The new code stopped while it finished the update (exit code 1): it stopped at the last step shown above');
+});
+
+test('a quiet update whose new code does not start says so', function () {
+    $exitCode = updateUpToFinish(255, ['PHP Fatal error:  Uncaught Error: Class "Foo" not found'], OutputInterface::VERBOSITY_QUIET, $buffer);
+    $output = $buffer->fetch();
+
+    expect($exitCode)->toBe(1)
+        ->and($output)->toContain('PHP Fatal error:  Uncaught Error: Class "Foo" not found')
+        ->and($output)->toContain('The new code did not start to finish the update (exit code 255)');
+});
+
+test('a quiet update whose new code finishes stays quiet', function () {
+    $exitCode = updateUpToFinish(0, ['Finish the update with the new code', 'Run Core Migrations'], OutputInterface::VERBOSITY_QUIET, $buffer);
+
+    expect($exitCode)->toBe(0)
+        ->and($buffer->fetch())->toBe('');
+});
+
+test('an update at normal verbosity shows the steps of the new code', function () {
+    $exitCode = updateUpToFinish(0, ['Finish the update with the new code', 'Run Core Migrations'], OutputInterface::VERBOSITY_NORMAL, $buffer);
+
+    expect($exitCode)->toBe(0)
+        ->and($buffer->fetch())->toBe("Finish the update with the new code\nRun Core Migrations\n");
+});

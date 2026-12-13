@@ -34,19 +34,27 @@ if (
         }
     }
 
-    foreach ($output as $line) {
-        $this->line((string) $line);
-    }
-
     // SiteUpdateCommand::FINISH_MARKER and finishFailure() of the new code, which is not the class loaded here.
     $started = in_array('Finish the update with the new code', array_map('trim', $output), true);
-    if ((int) $exitCode !== 0 || !$started) {
-        throw new \RuntimeException(($started
+    $failed = (int) $exitCode !== 0 || !$started;
+    // A failure shows at every verbosity, as in SiteUpdateCommand::finishWithNewCode().
+    foreach ($output as $line) {
+        $this->line((string) $line, null, $failed ? 'quiet' : null);
+    }
+    if ($failed) {
+        $message = ($started
                 ? 'The new code stopped while it finished the update (exit code ' . (int) $exitCode . '):'
                     . ' it stopped at the last step shown above; the steps before it ran, the steps after it did not.'
                 : 'The new code did not start to finish the update (exit code ' . (int) $exitCode . '):'
                     . ' none of its migrations, update seeders or cache steps ran.')
-            . ' Run "php artisan make:site finish" in ' . EVO_CORE_PATH . ' once the cause is fixed.');
+            . ' Run "php artisan make:site finish" in ' . EVO_CORE_PATH . ' once the cause is fixed.';
+        // The released make:site prints the exception at normal verbosity, which -q drops.
+        $parentOutput = method_exists($this, 'getOutput') ? $this->getOutput() : null;
+        if ($parentOutput !== null && method_exists($parentOutput, 'isQuiet') && $parentOutput->isQuiet()) {
+            $this->error($message, 'quiet');
+        }
+
+        throw new \RuntimeException($message);
     }
 
     if (method_exists($this, 'describeInstalledVersion')) {

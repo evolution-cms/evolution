@@ -33,7 +33,17 @@ define('EVO_BASE_PATH', $base);
 define('EVO_CORE_PATH', EVO_BASE_PATH . 'core/');
 class SiteUpdateCommand
 {
-    public function line(\$line) { echo \$line, "\\n"; }
+    public function line(\$line, \$style = null, \$verbosity = null) { \$this->write(\$line, \$verbosity); }
+
+    public function error(\$line, \$verbosity = null) { \$this->write('ERROR ' . \$line, \$verbosity); }
+
+    // As Laravel's output under -q: only what is written at quiet verbosity shows.
+    private function write(\$line, \$verbosity)
+    {
+        if (\$verbosity === 'quiet' || !method_exists(\$this, 'getOutput') || !\$this->getOutput()->isQuiet()) {
+            echo \$line, "\\n";
+        }
+    }
 
     public function handle()
     {
@@ -45,7 +55,7 @@ class SiteUpdateCommand
 
             return 0;
         } catch (\\Throwable \$e) {
-            echo 'ERROR ', \$e->getMessage(), "\\n";
+            \$this->error(\$e->getMessage());
 
             return 1;
         }
@@ -114,6 +124,27 @@ test('the new code finishes without the quiet verbosity of the released make:sit
     expect($exitCode)->toBe(0)
         ->and($output)->toContain('verbosity: false')
         ->and($output)->toContain('Now You use Evolution CMS 3.6.0');
+});
+
+test('a released make:site started with -q shows why the new code failed', function () {
+    $quiet = 'public function getOutput() { return new class { public function isQuiet() { return true; } }; }';
+    $output = releasedUpdate($quiet, 'echo "Finish the update with the new code\nRun Core Migrations\nSQLSTATE[HY000]\n"; exit(1);', $exitCode);
+    $report = (new ReflectionMethod(EvolutionCMS\Console\SiteUpdateCommand::class, 'finishFailure'))->invoke(null, 1, true);
+
+    expect($exitCode)->toBe(1)
+        ->and($output)->toContain("Run Core Migrations\nSQLSTATE[HY000]\n")
+        // Once: the released make:site's own error() of the exception is dropped under -q.
+        ->and(substr_count($output, 'ERROR ' . $report))->toBe(1)
+        ->and($output)->not->toContain('OLD PROCESS');
+});
+
+test('a released make:site started with -q stays quiet when the new code finishes', function () {
+    $quiet = 'public function getOutput() { return new class { public function isQuiet() { return true; } }; }';
+    $output = releasedUpdate($quiet, HANDOVER_FINISHES, $exitCode);
+
+    expect($exitCode)->toBe(0)
+        ->and($output)->not->toContain('Finish the update with the new code')
+        ->and($output)->not->toContain('Apply update seeders');
 });
 
 test('a make:site that hands over itself, and its "finish", run the seeders', function () {
