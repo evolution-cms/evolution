@@ -2434,6 +2434,9 @@ if(!function_exists('fileupload')) {
             $name = ltrim($name, '.');
             $userfile['name'] = $name;
             $userfile['type'] = $_FILES['userfile']['type'][$i];
+            // the keys of the file browser's upload entry, for OnBeforeFileBrowserUpload
+            $userfile['size'] = (int) ($_FILES['userfile']['size'][$i] ?? 0);
+            $userfile['full_path'] = $_FILES['userfile']['full_path'][$i] ?? $_FILES['userfile']['name'][$i];
 
             // this seems to be an upload action.
             $rel_path = ltrim(substr($startpath, strlen($filemanager_path)), '/');
@@ -2639,7 +2642,8 @@ if(!function_exists('fileManagerDeleteFile')) {
         }
         // a linked file goes as a link (unlink() never follows one): its groups stay for its return
         $wasLink = fileManagerIsLink($file);
-        $event = ['element' => $wasLink ? 'link' : 'file', 'filename' => basename($file), 'filepath' => dirname($file)];
+        // 'file' for a linked file too, as the file browser sends it; 'link' is for a link it does not pass
+        $event = ['element' => 'file', 'filename' => basename($file), 'filepath' => dirname($file)];
         if (($refusal = fileManagerAskBefore('OnBeforeFileBrowserDelete', $event)) !== null) {
             return $refusal;
         }
