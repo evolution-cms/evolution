@@ -71,6 +71,31 @@ final class CsrfMessage
     }
 
     /**
+     * The page of a refused page request: the message and a link to the start page of the manager at $url.
+     * A page of its own goes there after the message and replaces the refused address, so going back does
+     * not send its spent token again; in a frame of the manager the link stays.
+     */
+    public static function page(string $url, ?string $language = null): string
+    {
+        $text = self::text(self::TOKEN, $language);
+        $html = static fn (string $value): string => htmlspecialchars($value, ENT_QUOTES | ENT_SUBSTITUTE, 'UTF-8');
+        $js = static fn (string $value): string => (string)json_encode(
+            $value,
+            JSON_UNESCAPED_UNICODE | JSON_UNESCAPED_SLASHES | JSON_HEX_TAG | JSON_HEX_AMP | JSON_HEX_APOS | JSON_HEX_QUOT
+        );
+
+        return '<!DOCTYPE html><html><head><meta charset="UTF-8"><meta name="robots" content="noindex">'
+            . '<title>Evolution CMS</title></head><body>'
+            . '<p><a href="' . $html($url) . '" target="_top">' . $html($text) . '</a></p>'
+            // Only a page of its own moves on. In a manager tab the link stays: reloading the whole manager would
+            // drop what the other tabs hold, and a restored tab refused again would reload it once more.
+            . '<script>(function (text, url) {'
+            . ' if (window.top === window) { alert(text); window.location.replace(url); }'
+            . ' })(' . $js($text) . ', ' . $js($url) . ');</script>'
+            . '</body></html>';
+    }
+
+    /**
      * Whether the caller is a script that shows the response body itself: an XHR, a JSON client,
      * or a legacy form that posts `ajax=1` (the login form) and alerts whatever comes back.
      *
