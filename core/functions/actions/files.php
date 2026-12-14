@@ -2337,6 +2337,29 @@ if (!function_exists('fileManagerUploadSummary')) {
     }
 }
 
+if(!function_exists('fileManagerInheritFolderGroups')) {
+    /**
+     * Gives new files the groups of their folder.
+     *
+     * @param string $root canonical absolute path of the manager's root
+     * @param int[] $groupIds the folder's effective groups
+     * @param string[] $files absolute paths of files the operation created
+     */
+    function fileManagerInheritFolderGroups($root, array $groupIds, array $files)
+    {
+        $rows = [];
+        foreach ($groupIds === [] ? [] : $files as $file) {
+            $key = fileManagerAclKey(ltrim(substr(str_replace('\\', '/', $file), strlen($root)), '/'));
+            foreach ($key === null ? [] : $groupIds as $groupId) {
+                $rows[] = ['document_group' => $groupId, 'file' => $key];
+            }
+        }
+        if ($rows !== []) {
+            \EvolutionCMS\Models\FileGroup::query()->insertOrIgnore($rows);
+        }
+    }
+}
+
 if(!function_exists('fileupload')) {
     /**
      * @return string
@@ -2373,7 +2396,6 @@ if(!function_exists('fileupload')) {
         if (evolutionCMS()->getConfig('use_udperms')) {
             $dirGroupIds = fileManagerEffectiveGroupIds($dirRel);
         }
-        $inheritInserts = [];
         $received = 0;
         $uploaded = 0;
         foreach ($_FILES['userfile']['name'] as $i => $name) {
@@ -2458,8 +2480,14 @@ if(!function_exists('fileupload')) {
                         $fileMsg .= '<p><span class="success">' . $_lang['files_upload_ok'] . '</span></p><hr/>';
                         $uploaded++;
                         $fileUploaded = true;
-
-                        // invoke OnFileManagerUpload event
+                        // Log the change
+                        logFileChange('upload', $targetFile);
+                        // Inherit groups from parent directory. A replaced file keeps the restrictions it
+                        // had: giving it the folder's groups would let that wider group read it
+                        if (!$replacing) {
+                            fileManagerInheritFolderGroups($filemanager_path, $dirGroupIds, [$targetFile]);
+                        }
+                        // only now, with the file's groups stored
                         $modx->invokeEvent('OnFileManagerUpload', [
                             'filepath' => $startpath,
                             'filename' => $userfile['name']
@@ -2469,16 +2497,6 @@ if(!function_exists('fileupload')) {
                             'filepath' => $startpath,
                             'filename' => basename($targetFile)
                         ]);
-                        // Log the change
-                        logFileChange('upload', $targetFile);
-                        // Inherit groups from parent directory. A replaced file keeps the restrictions it
-                        // had: giving it the folder's groups would let that wider group read it
-                        if (!$replacing && !empty($dirGroupIds)) {
-                            $fileRel = fileManagerAclKey(ltrim(substr($targetFile, strlen($filemanager_path)), '/'));
-                            foreach ($fileRel === null ? [] : $dirGroupIds as $gid) {
-                                $inheritInserts[] = ['document_group' => $gid, 'file' => $fileRel];
-                            }
-                        }
                     } else {
                         $fileMsg .= '<p><span class="warning">' . $_lang['files_upload_copyfailed'] . '</span> '
                             . $_lang["files_upload_permissions_error"] . '</p>';
@@ -2510,10 +2528,6 @@ if(!function_exists('fileupload')) {
             }
             // one block per file, so a page can show the failed ones first
             $msg .= '<div class="upload-file ' . ($fileUploaded ? 'upload-ok' : 'upload-failed') . '">' . $fileMsg . '</div>';
-        }
-
-        if (!empty($inheritInserts)) {
-            \EvolutionCMS\Models\FileGroup::query()->insertOrIgnore($inheritInserts);
         }
 
         // the number of files the browser sent in this request, to tell the ones PHP dropped
