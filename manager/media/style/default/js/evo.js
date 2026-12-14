@@ -21,11 +21,25 @@
         tabsUrlForRestore: function (url) {
             return w.evoManagerTabState ? w.evoManagerTabState.restore(url, evo.tabsRestoreOptions()) : '';
         },
+        // The address bar can hold a link from another site: it opens as a plain GET, without the token.
+        tabsUrlFromAddress: function (url) {
+            return w.evoManagerTabState ? w.evoManagerTabState.restore(url, Object.assign(evo.tabsRestoreOptions(), { plain: true })) : '';
+        },
         tabsTitleForRestore: function (url, title) {
             return w.evoManagerTabState ? w.evoManagerTabState.restoreTitle(url, title, evo.tabsRestoreOptions(), d) : 'blank';
         },
         tabsRestoreOptions: function () {
             return { base: evo.EVO_MANAGER_URL, origin: w.location.origin, token: evo.tabsCsrfToken() };
+        },
+        // The address bar keeps no token, so the history entry remembers that the manager opened the page with one.
+        // Only a script of this origin sets history.state: a link from another site arrives without it.
+        tabsHistoryState: function (url) {
+            return w.evoManagerTabState && w.evoManagerTabState.signed(url, evo.tabsRestoreOptions())
+                ? { evoTabSigned: evo.tabsUrlForStorage(url) } : null;
+        },
+        tabsAddressSigned: function () {
+            var state = w.history.state;
+            return !!(state && state.evoTabSigned && state.evoTabSigned === evo.tabsUrlForStorage(w.location.href));
         },
         tabsHistoryUrl: function (url) {
             var safe = evo.tabsUrlForStorage(url);
@@ -165,10 +179,11 @@
                 if (evo.getActionFromUrl(href, 2)) {
                     w.history.replaceState(null, d.title, evo.EVO_MANAGER_URL);
                 } else if (evo.getActionFromUrl(href) || evo.main.getQueryVariable('filemanager', href) || evo.isModuleUrl(href)) {
-                    startupUrl = evo.tabsUrlForRestore(w.location.href);
-                    startupPlan = w.evoManagerTabState.resume(w.location.href, evo.tabsRestoreOptions(), d);
+                    var ownAddress = evo.tabsAddressSigned(), ownState = w.history.state;
+                    startupUrl = ownAddress ? evo.tabsUrlForRestore(w.location.href) : evo.tabsUrlFromAddress(w.location.href);
+                    startupPlan = w.evoManagerTabState.resume(ownAddress ? { url: w.location.href, signed: true } : w.location.href, evo.tabsRestoreOptions(), d);
                     openOnLoad = !!startupPlan;
-                    w.history.replaceState(null, d.title, evo.tabsHistoryUrl(w.location.href));
+                    w.history.replaceState(ownAddress ? ownState : null, d.title, evo.tabsHistoryUrl(w.location.href));
                 }
             }
             this.resizer.init();
@@ -538,7 +553,7 @@
                     w.main.document.addEventListener('click', evo.tabs, false);
                 }
                 var url = evo.normalizeUrl(w.main.location.href);
-                w.history.replaceState(null, d.title, evo.tabsHistoryUrl(url));
+                w.history.replaceState(evo.tabsHistoryState(url), d.title, evo.tabsHistoryUrl(url));
                 if (evo.moduleViewport) {
                     evo.moduleViewport.syncFrame(e.target);
                 }
@@ -1981,7 +1996,7 @@
             unlockElement: function (a, b, c) {
                 var m = evo.lockedElementsTranslation.msg.replace('[+id+]', b).replace('[+element_type+]', evo.lockedElementsTranslation['type' + a]);
                 if (confirm(m) === true) {
-                    evo.get(evo.EVO_MANAGER_URL + '?a=67&type=' + a + '&id=' + b, function (r) {
+                    evo.get(evo.EVO_MANAGER_URL + '?a=67&type=' + encodeURIComponent(a) + '&id=' + encodeURIComponent(b), function (r) {
                         if (parseInt(r) === 1) {
                             c.parentNode.removeChild(c);
                         } else {
@@ -2100,17 +2115,19 @@
                         }
                         if (~this.closeactions.indexOf(this.action)) {
                             this.setDocPublished();
+                            // a close action changes data: it runs on the token of its URL, which the manager's own
+                            // links carry and an address from another site does not
                             evo.get(this.url, function (r) {
                                 /__alertQuit\(\)/.test(r) && evo.alert(r.match(/\<body\>(.*?)\<\/body\>/s)[0]);
                                 evo.tree.restoreTree();
-                            });
+                            }, undefined, true);
                         }
                     }
                 } else if (~this.closeactions.indexOf(this.action)) {
                     evo.get(this.url, function (r) {
                         /__alertQuit\(\)/.test(r) && evo.alert(r.match(/\<body\>(.*?)\<\/body\>/s)[0]);
                         evo.tree.restoreTree();
-                    });
+                    }, undefined, true);
                 } else {
                     this.create();
                 }
@@ -2194,7 +2211,7 @@
                         w.main.alert = function (a) { };
                         var message = w.main.document.body.innerHTML;
                         w.main.document.body.style.display = 'none';
-                        history.pushState(null, d.title, evo.tabsHistoryUrl(this.url));
+                        history.pushState(evo.tabsHistoryState(this.url), d.title, evo.tabsHistoryUrl(this.url));
                         w.onpopstate = function () {
                             history.go(1);
                         };
@@ -2212,7 +2229,7 @@
                                     evo.tree.restoreTree();
                                 } else {
                                     w.main.location.href = evo.EVO_MANAGER_URL + s.url;
-                                    w.history.replaceState(null, d.title, evo.tabsHistoryUrl(s.url));
+                                    w.history.replaceState(evo.tabsHistoryState(s.url), d.title, evo.tabsHistoryUrl(s.url));
                                 }
                             });
                         }
@@ -2327,7 +2344,7 @@
                     if (this.getTab && this.action === 76 && !~w.main.frameElement.contentDocument.location.href.indexOf(this.url)) {
                         w.main.frameElement.src = this.url;
                     } else {
-                        w.history.replaceState(null, w.main.document.title, evo.tabsHistoryUrl(this.url));
+                        w.history.replaceState(evo.tabsHistoryState(this.url), w.main.document.title, evo.tabsHistoryUrl(this.url));
                         evo.tree.setItemToChange();
                         evo.main.tabRow.scroll(this.row, this.tab, 350);
                     }
@@ -2870,11 +2887,12 @@
         XHR: function () {
             return 'XMLHttpRequest' in w ? new XMLHttpRequest() : new ActiveXObject('Microsoft.XMLHTTP');
         },
-        get: function (a, b, c) {
+        // ownToken: send only the token the URL itself carries
+        get: function (a, b, c, ownToken) {
             var x = this.XHR();
             x.open('GET', a, true);
             x.setRequestHeader('Content-Type', 'application/x-www-form-urlencoded; charset=UTF-8');
-            if (new URL(a, d.baseURI).origin === w.location.origin && evo.tabsCsrfToken()) {
+            if (!ownToken && new URL(a, d.baseURI).origin === w.location.origin && evo.tabsCsrfToken()) {
                 x.setRequestHeader('X-CSRF-TOKEN', evo.tabsCsrfToken());
             }
             if (c) x.responseType = c;
@@ -2976,7 +2994,7 @@
             if (evo.typesactions[a] && b) {
                 evo.post(evo.EVO_MANAGER_URL + 'media/style/' + evo.config.theme + '/ajax.php', {
                     a: 'getLockedElements',
-                    id: evo.main.getQueryVariable('id', evo.normalizeUrl(w.main.location.href)),
+                    id: encodeURIComponent(evo.main.getQueryVariable('id', evo.normalizeUrl(w.main.location.href))),
                     type: evo.typesactions[evo.getActionFromUrl(evo.normalizeUrl(w.main.location.href))]
                 }, c);
             }
@@ -3316,7 +3334,8 @@
         var a = w.main.frameElement.contentWindow,
             url = evo.normalizeUrl(a.location.href);
         if (evo.getActionFromUrl(url, 27)) {
-            evo.get(evo.EVO_MANAGER_URL + '?a=67&type=7&id=' + evo.main.getQueryVariable('id', url));
+            // the id comes decoded from the frame address: encoded, it cannot add parameters such as a second `a`
+            evo.get(evo.EVO_MANAGER_URL + '?a=67&type=7&id=' + encodeURIComponent(evo.main.getQueryVariable('id', url)));
         }
     };
     d.addEventListener('DOMContentLoaded', function () {
