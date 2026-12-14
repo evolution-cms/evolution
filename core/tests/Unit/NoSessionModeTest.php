@@ -46,3 +46,25 @@ test('front-end entry points and bootstrap honour the NO_SESSION gate', function
         ->and(file_get_contents("$root/core/src/Core.php"))->toContain('EvoSessionProxy::filterMiddleware(')
         ->and(file_get_contents("$root/core/src/Providers/TracyServiceProvider.php"))->toContain('EvoSessionProxy::disabled()');
 });
+
+// How often each way into a manager session wrote it: login() and loginByIdWithoutPipeline().
+function noSessionLogin(string $noSession, string $manager, string $package): array
+{
+    $out = evoRunPhp(dirname(__DIR__) . '/Mocks/no_session_login_worker.php', [$noSession, $manager, $package]);
+    $result = json_decode($out, true);
+    expect($result)->toBeArray("worker output: $out");
+
+    return $result;
+}
+
+test('a manager login under NO_SESSION writes its session once, whichever user-manager is installed', function (string $package) {
+    // user-manager 1.0.15 wrote none once NO_SESSION was defined: every sign-in ended on the login page again
+    expect(noSessionLogin('1', '1', $package))->toBe(['login' => 1, 'byId' => 1])
+        ->and(noSessionLogin('0', '1', $package))->toBe(['login' => 1, 'byId' => 1])
+        ->and(noSessionLogin('-', '1', $package))->toBe(['login' => 1, 'byId' => 1]);
+})->with(['old', 'fixed']);
+
+test('a front-end login under NO_SESSION still writes no session', function (string $package) {
+    expect(noSessionLogin('1', '0', $package))->toBe(['login' => 0, 'byId' => 0])
+        ->and(noSessionLogin('-', '0', $package))->toBe(['login' => 1, 'byId' => 1]);
+})->with(['old', 'fixed']);
