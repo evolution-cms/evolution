@@ -17,8 +17,11 @@ test('navigation addresses and parameters round-trip without registration or all
         '/new-package/nested/42?filter[]=one&filter[]=two', '/module/?q=hello#section'
     ]){
         const expected = new URL(input, options.origin+options.base);
-        const saved=state.remember(input, options);
+        const opened=new URL(input,options.origin+options.base);
+        opened.searchParams.set('_token','old'); // as the manager opens its own pages
+        const saved=state.remember(opened.href, options);
         assert.ok(saved,input);
+        assert.equal(saved.signed,true,input);
         const plan=state.resume({...saved,title:'Page'},options,noMenu);
         const restored=new URL(plan.url,options.origin+options.base);
         assert.equal(restored.pathname,expected.pathname,input);
@@ -39,6 +42,26 @@ test('old tokens and method overrides are not persisted; restoration is a fresh 
     assert.equal(state.restore(saved,{...options,token:'rotated'}),'?a=27&r=1&id=30&_token=rotated');
 });
 
+test('an address from outside the manager opens without the token, and stays so when stored',()=>{
+    // a link from another site can put any action in the manager hash: /manager/#?a=62&id=1
+    for(const input of ['https://example.test/manager/#?a=62&id=1','https://example.test/manager/#?a=62&id=1&_token=guessed',
+        '?a=112&id=3&action=delete']){
+        const plan=state.resume(input,options,noMenu);
+        assert.equal(new URL(plan.url,options.origin+options.base).searchParams.get('_token'),null,input);
+        const again=state.resume(state.remember(plan.url,options),options,noMenu);
+        assert.equal(new URL(again.url,options.origin+options.base).searchParams.get('_token'),null,input);
+    }
+    // entries stored before the flag existed carry no proof either
+    assert.equal(state.resume({url:'?a=61&id=1',title:'x'},options,noMenu).url,'?a=61&id=1');
+    assert.equal(state.restore('#?a=61&id=1',{...options,plain:true}),'?a=61&id=1');
+});
+
+test('only an address with a token counts as opened by the manager',()=>{
+    assert.equal(state.signed('?a=112&id=3&_token=x',options),true);
+    assert.equal(state.signed('?a=112&id=3',options),false);
+    assert.equal(state.signed('https://evil.test/manager/?a=112&_token=x',options),false);
+});
+
 test('the manager hash and index.php links resolve to the same document',()=>{
     for(const input of ['#?a=27&r=1&id=30','index.php?a=27&r=1&id=30','https://example.test/manager/#?a=27&r=1&id=30']){
         assert.equal(state.storage(input,options),'?a=27&r=1&id=30');
@@ -56,6 +79,7 @@ test('stored title HTML is sanitized, and ID-only state migrates from the curren
     assert.equal(state.title('<script>alert(1)</script><img onerror=evil()>Document'),'Document');
     assert.equal(state.title('<i class="fa fa-file"></i> Document'),'<i class="fa fa-file"></i> Document');
     const menu={querySelectorAll:()=>[{getAttribute:()=>'/ssettings?a=2500',innerHTML:'Налаштування'}]};
+    // the current menu is the manager's own: its link gets the token
     assert.equal(state.resume({module:'old-menu-id',title:'Налаштування'},options,menu).url,'/ssettings?a=2500&_token=current-token');
     assert.equal(state.resume({module:'missing'},options,noMenu),null);
 });
@@ -91,8 +115,9 @@ for(const [theme,name] of [['default','evo']]){
             tabs.push(tab);selected=tab;
         };
         manager.tabs=navigate;
-        navigate({url:'?a=112&id=commerce&get=orders',title:'Комерція'});
-        navigate({url:'?a=112&id=docs&get=docs',title:'Документація'});
+        // module links of the menu carry the token; the tree opens a document without one
+        navigate({url:'?a=112&_token=old&id=commerce&get=orders',title:'Комерція'});
+        navigate({url:'?a=112&_token=old&id=docs&get=docs',title:'Документація'});
         manager.tree.treeAction({ctrlKey:false,shiftKey:false,preventDefault(){}},30,'Угода користувача');
         assert.match(selected.dataset.url,/\?a=27&r=1&id=30&opened=2\|25\|$/);
         const original=selected.dataset.url;
@@ -106,8 +131,9 @@ for(const [theme,name] of [['default','evo']]){
         assert.equal(opened.length,4);
         assert.ok(opened[0].url.includes('id=commerce'));
         assert.ok(opened[1].url.includes('id=docs'));
+        assert.ok(opened[0].url.includes('_token=current-token'));
         assert.equal(opened.at(-1).activate,true);
-        assert.equal(opened.at(-1).url,state.restore(original,options));
+        assert.equal(opened.at(-1).url,state.restore(original,{...options,plain:true}));
         assert.equal(new URL(opened.at(-1).url,options.origin+options.base).searchParams.get('opened'),'2|25|');
         // The same loaded core method also opens document details, not just the editor.
         manager.tabs=navigate;
@@ -125,5 +151,10 @@ for(const [theme,name] of [['default','evo']]){
             manager[method]('https://other.test/');
             assert.equal(headers['X-CSRF-TOKEN'],undefined);
         }
+        // a close action (publish, delete...) runs on the token of its own URL only
+        const headers={};
+        manager.XHR=()=>({open(){},setRequestHeader:(k,v)=>headers[k]=v,send(){}});
+        manager.get('?a=62&id=1',()=>{},undefined,true);
+        assert.equal(headers['X-CSRF-TOKEN'],undefined);
     });
 }
