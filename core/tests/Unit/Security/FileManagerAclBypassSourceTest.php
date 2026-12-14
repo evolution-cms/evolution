@@ -6,17 +6,20 @@ function fmAclSource(string $relative): string
 }
 
 it('gives the folder groups only to files an extraction created', function () {
-    $dynamic = fmAclSource('manager/actions/files.dynamic.php');
+    $functions = fmAclSource('core/functions/actions/files.php');
+    $start = strpos($functions, 'function fileManagerUnzip(');
+    $body = substr($functions, $start, strpos($functions, "if(!function_exists('fileManagerNewFolder'))", $start) - $start);
 
-    expect($dynamic)->toContain('foreach ($createdFiles as $fp)')
-        ->and($dynamic)->not->toContain('new RecursiveIteratorIterator(new RecursiveDirectoryIterator($startpath');
+    expect($body)->toContain('fileManagerInheritFolderGroups($root, fileManagerEffectiveGroupIds($relativePath, $restrictionMap), $created);')
+        ->and($functions)->not->toContain('new RecursiveIteratorIterator(new RecursiveDirectoryIterator($startpath');
 });
 
 it('applies the folder permissions to the archive being extracted', function () {
-    $dynamic = fmAclSource('manager/actions/files.dynamic.php');
-    $start = strpos($dynamic, '$zipTarget = fileManagerResolvePath');
+    $functions = fmAclSource('core/functions/actions/files.php');
+    $start = strpos($functions, '$zipTarget = fileManagerResolvePath');
 
-    expect(substr($dynamic, $start, 900))->toContain('fileManagerPathIsProtected($zipTarget[\'path\'], $protected_path)');
+    expect(substr($functions, $start, 900))->toContain('fileManagerPathIsProtected($zipTarget[\'path\'], $protectedPaths)')
+        ->and(fmAclSource('manager/actions/files.dynamic.php'))->toContain("echo fileManagerUnzip(\n                    \$filemanager_path,\n                    \$startpath,\n                    \$relative_path,\n                    (string) (\$_REQUEST['file'] ?? ''),\n                    \$protected_path,");
 });
 
 it('needs manage_groups when saving groups would leave the file with none', function () {
@@ -65,7 +68,7 @@ it('does not give a replaced upload the groups of its folder', function () {
     $body = substr($functions, strpos($functions, 'function fileupload'));
 
     expect($body)->toContain('$replacing = file_exists($targetFile);')
-        ->and($body)->toContain('if (!$replacing && !empty($dirGroupIds)) {');
+        ->and($body)->toContain("if (!\$replacing) {\n                            fileManagerInheritFolderGroups(\$filemanager_path, \$dirGroupIds, [\$targetFile]);");
 });
 
 it('keeps the groups of the folder a moved file leaves in the media browser', function () {

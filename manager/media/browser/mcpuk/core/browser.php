@@ -311,9 +311,16 @@ class browser extends uploader
         if (file_exists("$dir/$newDir")) {
             $this->errorMsg("A file or folder with that name already exists.");
         }
+        // as the Files module asks: after every check, before the folder exists
+        $event = ['element' => 'dir', 'filepath' => realpath($dir), 'filename' => $newDir];
+        $evtOut = $this->modx->invokeEvent('OnBeforeFileBrowserNewFolder', $event);
+        if (is_array($evtOut) && !empty($evtOut)) {
+            $this->errorMsg(implode("\n", $evtOut));
+        }
         if (!@mkdir("$dir/$newDir", $this->config['dirPerms'])) {
             $this->errorMsg("Cannot create {dir} folder.", ['dir' => $newDir]);
         }
+        $this->modx->invokeEvent('OnFileBrowserNewFolder', $event);
 
         return true;
     }

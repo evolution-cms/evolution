@@ -1660,6 +1660,27 @@ if(!function_exists('fileManagerZipWriteGuard')) {
     }
 }
 
+if(!function_exists('fileManagerMakeFolders')) {
+    /**
+     * Creates $dir with its missing parents.
+     *
+     * @return string[] the folders created, outermost first
+     */
+    function fileManagerMakeFolders($dir, $mode)
+    {
+        $missing = [];
+        for ($folder = $dir; !is_dir($folder) && dirname($folder) !== $folder; $folder = dirname($folder)) {
+            $missing[] = $folder;
+        }
+        if ($missing === []) {
+            return [];
+        }
+        mkdir($dir, $mode, true);
+
+        return array_values(array_filter(array_reverse($missing), 'is_dir'));
+    }
+}
+
 if(!function_exists('fileManagerExtractZip')) {
     /**
      * Extracts $file into $path, skipping any entry that would land outside it, go through a
@@ -1675,11 +1696,15 @@ if(!function_exists('fileManagerExtractZip')) {
      *                               not listed, so they keep the restrictions they already have
      * @param array<string, string>|null $links filled with entry name => target of the symbolic links
      *                                          in the archive: never created, nor written as files
+     * @param string[]|null $written filled with every file this call wrote, created or replaced
+     * @param string[]|null $folders filled with the folders this call created, parents included
      * @return bool false when the archive cannot be opened
      */
-    function fileManagerExtractZip($file, $path, array $protectedPaths = [], $dirMode = 0777, ?callable $mayWrite = null, ?array &$created = null, ?array &$links = null)
+    function fileManagerExtractZip($file, $path, array $protectedPaths = [], $dirMode = 0777, ?callable $mayWrite = null, ?array &$created = null, ?array &$links = null, ?array &$written = null, ?array &$folders = null)
     {
         $links = [];
+        $written = [];
+        $folders = [];
         $root = fileManagerCanonicalPath($path);
         if ($root === false) {
             return false;
@@ -1731,18 +1756,17 @@ if(!function_exists('fileManagerExtractZip')) {
                 continue;
             }
             if ($isDir) {
-                if (!is_dir($target)) {
-                    mkdir($target, $dirMode, true);
-                }
+                array_push($folders, ...fileManagerMakeFolders($target, $dirMode));
                 continue;
             }
-            $dirname = dirname($target);
-            if (!is_dir($dirname)) {
-                mkdir($dirname, $dirMode, true);
-            }
+            array_push($folders, ...fileManagerMakeFolders(dirname($target), $dirMode));
             $existed = file_exists($target);
-            if (file_put_contents($target, $zip->getFromIndex($i)) !== false && !$existed && $created !== null) {
-                $created[] = $target;
+            if (file_put_contents($target, $zip->getFromIndex($i)) !== false) {
+                // a replaced file too: whatever serves it (a CDN, a cache) must take the new content
+                $written[] = $target;
+                if (!$existed && $created !== null) {
+                    $created[] = $target;
+                }
             }
         }
         $zip->close();
@@ -1756,6 +1780,141 @@ if(!function_exists('fileManagerExtractZip')) {
         }
 
         return true;
+    }
+}
+
+if(!function_exists('fileManagerInheritFolderGroups')) {
+    /**
+     * Gives new files the groups of the folder they were created in.
+     *
+     * @param string $root canonical absolute path of the manager's root
+     * @param int[] $groupIds
+     * @param string[] $files absolute paths below $root
+     */
+    function fileManagerInheritFolderGroups($root, array $groupIds, array $files)
+    {
+        $rows = [];
+        foreach ($groupIds === [] ? [] : $files as $file) {
+            $key = fileManagerAclKey(ltrim(substr(str_replace('\\', '/', $file), strlen($root)), '/'));
+            foreach ($key === null ? [] : $groupIds as $groupId) {
+                $rows[] = ['document_group' => $groupId, 'file' => $key];
+            }
+        }
+        if ($rows !== []) {
+            \EvolutionCMS\Models\FileGroup::query()->insertOrIgnore($rows);
+        }
+    }
+}
+
+if(!function_exists('fileManagerUnzip')) {
+    /**
+     * The Files module's unzip of $file, an archive in $startpath, into that folder.
+     * OnFileBrowserUnzip fires once the archive's files carry their groups.
+     *
+     * @param string $root canonical absolute path of the manager's root
+     * @param string $startpath canonical absolute path of the folder
+     * @param string $relativePath $startpath relative to $root
+     * @param string $file the archive's name, as the request sends it
+     * @param string[] $protectedPaths
+     * @param bool $inheritGroups whether new files take the folder's groups
+     * @param int[]|null $userGroups
+     * @param array<string, int[]>|null $restrictionMap from fileManagerRestrictionMap()
+     * @return string the message to show
+     */
+    function fileManagerUnzip($root, $startpath, $relativePath, $file, array $protectedPaths, $inheritGroups, ?array $userGroups = null, ?array $restrictionMap = null)
+    {
+        global $_lang;
+
+        $zipTarget = fileManagerResolvePath($root, $relativePath . '/' . $file);
+        if ($zipTarget === null || !is_file($zipTarget['path'])) {
+            return '<span class="warning"><b>Invalid path.</b></span><br /><br />';
+        }
+        if (!fileManagerIsAccessible($zipTarget['relative'], $userGroups)
+            || fileManagerPathIsProtected($zipTarget['path'], $protectedPaths)
+            || !is_readable($zipTarget['path'])) {
+            // Unpacking a restricted archive into this folder would publish its contents here
+            return fileManagerDenied();
+        }
+        $event = ['filepath' => $startpath, 'filename' => basename($zipTarget['path'])];
+        if (($refusal = fileManagerAskBefore('OnBeforeFileBrowserUnzip', $event)) !== null) {
+            return $refusal;
+        }
+        $created = [];
+        $links = [];
+        $written = [];
+        $folders = [];
+        $success = fileManagerExtractZip(
+            $zipTarget['path'],
+            $startpath,
+            $protectedPaths,
+            0777,
+            fileManagerZipWriteGuard($root, $startpath),
+            $created,
+            $links,
+            $written,
+            $folders
+        );
+        if ($success && $inheritGroups) {
+            // only what this archive created: a file it did not touch, or was refused
+            // permission to replace, must not gain the folder's groups
+            fileManagerInheritFolderGroups($root, fileManagerEffectiveGroupIds($relativePath, $restrictionMap), $created);
+        }
+        if ($written !== [] || $folders !== []) {
+            // every file it wrote, new or replaced, even when a later entry failed
+            evolutionCMS()->invokeEvent('OnFileBrowserUnzip', $event + ['files' => $written, 'folders' => $folders]);
+        }
+        if (!$success) {
+            return '<span class="warning"><b>' . $_lang['file_unzip_fail'] . '</b></span><br /><br />';
+        }
+        $msg = '<span class="success"><b>' . $_lang['file_unzip'] . '</b></span><br /><br />';
+        if (!empty($links)) {
+            $msg .= '<span class="warning"><b>' . e($_lang['file_unzip_links_skipped']) . '</b><br />'
+                . fileManagerLinkList($root, $startpath, $links) . '</span><br />';
+        }
+
+        return $msg;
+    }
+}
+
+if(!function_exists('fileManagerNewFolder')) {
+    /**
+     * The Files module's new folder $name in $startpath. OnFileBrowserNewFolder fires once
+     * the folder has its permissions.
+     *
+     * @param string $root canonical absolute path of the manager's root
+     * @param string $startpath canonical absolute path of the folder
+     * @param string $name
+     * @param int $mode new_folder_permissions
+     * @return string the message to show
+     */
+    function fileManagerNewFolder($root, $startpath, $name, $mode)
+    {
+        global $_lang;
+
+        $name = str_replace(['..\\', '../', '\\', '/'], '', (string) $name);
+        $dir = $startpath . '/' . $name;
+        $notCreated = '<span class="warning"><b>' . $_lang['file_folder_not_created'] . '</b></span><br /><br />';
+        if (!fileManagerIsNewWriteTarget($root, $dir)) {
+            // an existing name is refused: chmod below would follow a symlinked folder
+            return $notCreated;
+        }
+        $event = ['element' => 'dir', 'filepath' => $startpath, 'filename' => $name];
+        if (($refusal = fileManagerAskBefore('OnBeforeFileBrowserNewFolder', $event)) !== null) {
+            return $refusal;
+        }
+        $oldUmask = umask(0);
+        $made = @mkdir($dir, 0777);
+        $modeSet = $made && @chmod($dir, $mode);
+        umask($oldUmask);
+        if (!$made) {
+            return $notCreated;
+        }
+        // the folder exists even when its permissions could not be set
+        evolutionCMS()->invokeEvent('OnFileBrowserNewFolder', $event);
+
+        return $modeSet
+            ? '<span class="success"><b>' . $_lang['file_folder_created'] . '</b></span><br /><br />'
+            : '<span class="warning"><b>' . $_lang['file_folder_chmod_error'] . '</b></span><br /><br />';
     }
 }
 
@@ -2405,7 +2564,6 @@ if(!function_exists('fileupload')) {
         if (evolutionCMS()->getConfig('use_udperms')) {
             $dirGroupIds = fileManagerEffectiveGroupIds($dirRel);
         }
-        $inheritInserts = [];
         $received = 0;
         $uploaded = 0;
         foreach ($_FILES['userfile']['name'] as $i => $name) {
@@ -2490,8 +2648,14 @@ if(!function_exists('fileupload')) {
                         $fileMsg .= '<p><span class="success">' . $_lang['files_upload_ok'] . '</span></p><hr/>';
                         $uploaded++;
                         $fileUploaded = true;
-
-                        // invoke OnFileManagerUpload event
+                        // Log the change
+                        logFileChange('upload', $targetFile);
+                        // Inherit groups from parent directory. A replaced file keeps the restrictions it
+                        // had: giving it the folder's groups would let that wider group read it
+                        if (!$replacing) {
+                            fileManagerInheritFolderGroups($filemanager_path, $dirGroupIds, [$targetFile]);
+                        }
+                        // only now, with the file's groups stored
                         $modx->invokeEvent('OnFileManagerUpload', [
                             'filepath' => $startpath,
                             'filename' => $userfile['name']
@@ -2501,16 +2665,6 @@ if(!function_exists('fileupload')) {
                             'filepath' => $startpath,
                             'filename' => basename($targetFile)
                         ]);
-                        // Log the change
-                        logFileChange('upload', $targetFile);
-                        // Inherit groups from parent directory. A replaced file keeps the restrictions it
-                        // had: giving it the folder's groups would let that wider group read it
-                        if (!$replacing && !empty($dirGroupIds)) {
-                            $fileRel = fileManagerAclKey(ltrim(substr($targetFile, strlen($filemanager_path)), '/'));
-                            foreach ($fileRel === null ? [] : $dirGroupIds as $gid) {
-                                $inheritInserts[] = ['document_group' => $gid, 'file' => $fileRel];
-                            }
-                        }
                     } else {
                         $fileMsg .= '<p><span class="warning">' . $_lang['files_upload_copyfailed'] . '</span> '
                             . $_lang["files_upload_permissions_error"] . '</p>';
@@ -2544,9 +2698,6 @@ if(!function_exists('fileupload')) {
             $msg .= '<div class="upload-file ' . ($fileUploaded ? 'upload-ok' : 'upload-failed') . '">' . $fileMsg . '</div>';
         }
 
-        if (!empty($inheritInserts)) {
-            \EvolutionCMS\Models\FileGroup::query()->insertOrIgnore($inheritInserts);
-        }
 
         // the number of files the browser sent in this request, to tell the ones PHP dropped
         $selected = max(0, (int) ($_POST['upload_selected'] ?? 0));
@@ -2588,9 +2739,14 @@ if(!function_exists('textsave')) {
             return fileManagerDenied();
         }
         $content = $_POST['content'];
+        $event = ['filepath' => dirname($filename), 'filename' => basename($filename)];
+        if (($refusal = fileManagerAskBefore('OnBeforeFileBrowserSave', $event + ['content' => $content])) !== null) {
+            return $refusal;
+        }
 
         // Write $content to our opened file.
-        if (file_put_contents($filename, $content) === false) {
+        $saved = file_put_contents($filename, $content) !== false;
+        if (!$saved) {
             $msg = '<span class="warning"><b>' . $_lang['file_not_saved'] . '</b></span><br /><br />';
         } else {
             $msg = '<span class="success"><b>' . $_lang['file_saved'] . '</b></span><br /><br />';
@@ -2598,6 +2754,9 @@ if(!function_exists('textsave')) {
         }
         // Log the change
         logFileChange('modify', $filename);
+        if ($saved) {
+            evolutionCMS()->invokeEvent('OnFileBrowserSave', $event);
+        }
 
         return $msg;
     }

@@ -884,6 +884,54 @@ class SystemEventnamesTableSeeder extends Seeder
                     'service'   => 2,
                     'groupname' => '',
                 ],
+            151 =>
+                [
+                    'name'      => 'OnBeforeFileBrowserSave',
+                    'service'   => 1,
+                    'groupname' => 'File Browser Events',
+                ],
+            152 =>
+                [
+                    'name'      => 'OnFileBrowserSave',
+                    'service'   => 1,
+                    'groupname' => 'File Browser Events',
+                ],
+            153 =>
+                [
+                    'name'      => 'OnBeforeFileBrowserNewFile',
+                    'service'   => 1,
+                    'groupname' => 'File Browser Events',
+                ],
+            154 =>
+                [
+                    'name'      => 'OnFileBrowserNewFile',
+                    'service'   => 1,
+                    'groupname' => 'File Browser Events',
+                ],
+            155 =>
+                [
+                    'name'      => 'OnBeforeFileBrowserNewFolder',
+                    'service'   => 1,
+                    'groupname' => 'File Browser Events',
+                ],
+            156 =>
+                [
+                    'name'      => 'OnFileBrowserNewFolder',
+                    'service'   => 1,
+                    'groupname' => 'File Browser Events',
+                ],
+            157 =>
+                [
+                    'name'      => 'OnBeforeFileBrowserUnzip',
+                    'service'   => 1,
+                    'groupname' => 'File Browser Events',
+                ],
+            158 =>
+                [
+                    'name'      => 'OnFileBrowserUnzip',
+                    'service'   => 1,
+                    'groupname' => 'File Browser Events',
+                ],
         ]);
     }
 }

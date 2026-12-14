@@ -250,7 +250,7 @@ it('checks protected folders in every file manager write before anything runs', 
         ->and($functions)->toContain('fileManagerPathTouchesProtected($folder, $protected_path)')
         ->and($dynamic)->toContain('fileManagerPathTouchesProtected($dirname, $protected_path)')
         ->and($dynamic)->toContain('$protected_path,')
-        ->and($dynamic)->toContain('fileManagerZipWriteGuard($filemanager_path, $startpath)')
+        ->and($functions)->toContain('fileManagerZipWriteGuard($root, $startpath)')
         ->and($dynamic)->not->toContain('function safe_unzip');
 });
 
