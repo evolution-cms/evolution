@@ -257,7 +257,7 @@ it('accepts the token from the X-CSRF-TOKEN header', function () {
     expect(csrfPassed($request))->toBeTrue();
 });
 
-it('answers XHR callers with JSON and page requests with plain text', function (string $accept) {
+it('answers XHR callers with JSON and page requests with a page', function (string $accept) {
     $xhr = csrfRequest('POST', ['a' => 109], [
         'HTTP_X_REQUESTED_WITH' => 'XMLHttpRequest',
         'HTTP_ACCEPT' => $accept,
@@ -273,18 +273,87 @@ it('answers XHR callers with JSON and page requests with plain text', function (
         ->toMatchArray(['kind' => 'text', 'status' => 403]);
 })->with(['text/html', '*/*', 'application/json']);
 
-it('explains the rejection with the localized lexicon text, not markup', function () {
+it('explains the rejection with the localized lexicon text', function () {
     $middleware = new VerifyCsrfToken();
     $noop = fn () => 'next';
 
     $json = $middleware->handle(csrfRequest('POST', ['a' => 109], ['HTTP_X_REQUESTED_WITH' => 'XMLHttpRequest']), $noop);
-    $text = $middleware->handle(csrfRequest('GET', ['a' => 6, 'id' => 3]), $noop);
+    // a form that posts in the background (ajax=1) shows the answer itself
+    $text = $middleware->handle(csrfRequest('POST', ['a' => 109, 'ajax' => '1']), $noop);
 
     expect($json['data'])->toBe(\EvolutionCMS\Support\CsrfMessage::payload())
         ->and($json['data']['code'])->toBe('csrf_token_mismatch')
         ->and($text['data'])->toBe(\EvolutionCMS\Support\CsrfMessage::text())
         ->and($text['data'])->not->toContain('<')
         ->and($text['headers']['Content-Type'])->toBe('text/plain; charset=UTF-8');
+});
+
+it('sends a refused page on to the start page instead of a page a reload cannot leave', function (string $method, array $params) {
+    // a reload sends the spent token in the address or the form again: the old answer was final
+    $page = (new VerifyCsrfToken())->handle(csrfRequest($method, $params), fn () => 'next');
+
+    expect($page)->toMatchArray(['kind' => 'text', 'status' => 403])
+        ->and($page['headers']['Content-Type'])->toBe('text/html; charset=UTF-8')
+        ->and($page['headers']['Cache-Control'])->toBe('no-store')
+        ->and($page['data'])->toBe(\EvolutionCMS\Support\CsrfMessage::page(VerifyCsrfToken::managerPath(defined('EVO_MANAGER_URL') ? EVO_MANAGER_URL : null)));
+})->with([
+    'the logout link of a page left open' => ['GET', ['a' => 8, '_token' => str_repeat('b', 40)]],
+    'a stale link' => ['GET', ['a' => 2, '_token' => str_repeat('b', 40)]],
+    'a form of a page left open' => ['POST', ['a' => 5, '_token' => str_repeat('b', 40)]],
+]);
+
+it('answers the login form of a browser that signed in meanwhile with the manager, without reading it', function () {
+    $url = VerifyCsrfToken::managerPath(defined('EVO_MANAGER_URL') ? EVO_MANAGER_URL : null);
+    $form = ['username' => 'someone', 'password' => 'secret'];
+    $middleware = new VerifyCsrfToken();
+    $reached = fn () => throw new RuntimeException('the login ran');
+
+    $background = Request::create('/manager/index.php?a=0', 'POST', $form + ['ajax' => '1']);
+    $plain = Request::create('/manager/index.php?a=0', 'POST', $form);
+
+    expect($middleware->handle($background, $reached))->toBe([
+        'kind' => 'text', 'data' => 'Location: ' . $url, 'status' => 200,
+        'headers' => ['Cache-Control' => 'no-store', 'Content-Type' => 'text/plain; charset=UTF-8'],
+    ])->and($middleware->handle($plain, $reached))->toBe([
+        'kind' => 'text', 'data' => '', 'status' => 303,
+        'headers' => ['Cache-Control' => 'no-store', 'Location' => $url],
+    ]);
+});
+
+it('treats only a POST to the login action as the login form', function (string $method, string $uri) {
+    $request = Request::create($uri, $method, ['ajax' => '1']);
+
+    expect((new VerifyCsrfToken())->handle($request, fn () => 'next'))
+        ->toMatchArray(['data' => \EvolutionCMS\Support\CsrfMessage::text(), 'status' => 403]);
+})->with([
+    'another action' => ['POST', '/manager/index.php?a=5'],
+    'the action in the body only' => ['POST', '/manager/index.php?b=0'],
+]);
+
+it('keeps the login exception to the action dispatcher', function () {
+    // a route of the group that ignores `a` must not answer a refused POST as a sign-in
+    $request = Request::create('/manager/modules/3?a=0', 'POST', ['ajax' => '1']);
+    $request->setRouteResolver(fn () => new \Illuminate\Routing\Route('POST', 'modules/{id}', fn () => null));
+
+    expect((new VerifyCsrfToken())->handle($request, fn () => 'next'))
+        ->toMatchArray(['data' => \EvolutionCMS\Support\CsrfMessage::text(), 'status' => 403]);
+});
+
+it('sends recovery to the manager path on this origin, never to a scheme the server guessed', function (?string $url, string $path) {
+    expect(VerifyCsrfToken::managerPath($url))->toBe($path);
+})->with([
+    'behind a TLS proxy' => ['http://example.com/sub/manager/', '/sub/manager/'],
+    'a renamed manager' => ['https://example.com/admin7/', '/admin7/'],
+    'no manager url' => [null, 'index.php'],
+    'no path' => ['https://example.com', 'index.php'],
+    'a doubled slash' => ['https://example.com//evil.test/manager/', '/evil.test/manager/'],
+]);
+
+it('keeps checking the login form of a session that is not signed in', function () {
+    $_SESSION = ['_token' => str_repeat('a', 40)];
+
+    expect(csrfPassed(Request::create('/manager/index.php?a=0', 'POST', ['username' => 'x', 'password' => 'y', 'ajax' => '1'])))
+        ->toBeTrue();
 });
 
 it('answers non-XHR JSON clients with a JSON rejection', function () {

@@ -95,10 +95,65 @@ class VerifyCsrfToken
     public function handle($request, Closure $next)
     {
         if ($this->requiresVerification($request) && !$this->tokensMatch($request)) {
+            if ($this->isLoginForm($request)) {
+                return $this->toSignedInManager($request);
+            }
+
             return $this->reject($request);
         }
 
         return $next($request);
+    }
+
+    /**
+     * The login form posts no token: it is drawn before there is a session to sign. When it posts into one that
+     * is signed in already (the form stayed open while the browser signed in in another tab), refusing it would
+     * leave the user before a form that cannot work.
+     */
+    protected function isLoginForm($request): bool
+    {
+        $action = $request->query('a');
+
+        // `a` selects the login only on the dispatcher; other routes of the group ignore it
+        return $request->getRealMethod() === 'POST' && is_scalar($action) && (string)$action === '0'
+            && Manager::isActionDispatcher($request);
+    }
+
+    /**
+     * Answers that login with the manager of the user who is signed in, as a login would. Its fields are never
+     * read, so a cross-site post can neither sign in nor switch the user.
+     */
+    protected function toSignedInManager($request)
+    {
+        $url = $this->managerUrl();
+        $headers = ['Cache-Control' => 'no-store'];
+        if (CsrfMessage::wantsScriptResponse($request->server->all(), $request->request->all())) {
+            return Response::make('Location: ' . $url, 200, $headers + ['Content-Type' => 'text/plain; charset=UTF-8']);
+        }
+
+        return Response::make('', 303, $headers + ['Location' => $url]);
+    }
+
+    protected function managerUrl(): string
+    {
+        return self::managerPath(defined('EVO_MANAGER_URL') ? (string)EVO_MANAGER_URL : null);
+    }
+
+    /**
+     * The manager's path on this origin: behind a proxy that hides the scheme, EVO_MANAGER_URL can say http://.
+     *
+     * @internal
+     */
+    public static function managerPath(?string $managerUrl): string
+    {
+        $path = $managerUrl !== null ? parse_url($managerUrl, PHP_URL_PATH) : null;
+
+        if (!is_string($path) || $path === '') {
+            return 'index.php';
+        }
+
+        // `//host/` would be another site to the browser
+        return str_starts_with($path, '/') ? '/' . ltrim($path, '/') : $path;
     }
 
     /**
@@ -181,7 +236,8 @@ class VerifyCsrfToken
 
     /**
      * Builds the rejection response. Legacy XHR callers require JSON even when
-     * their Accept header prefers HTML; ordinary page loads receive plain text.
+     * their Accept header prefers HTML; a form that posts in the background gets the plain text it
+     * shows, and a page goes on to the start page of the manager.
      */
     protected function reject($request)
     {
@@ -189,11 +245,21 @@ class VerifyCsrfToken
             return Response::json(CsrfMessage::payload(), 403, ['Cache-Control' => 'no-store']);
         }
 
-        // Rejected operations, including mutating GET actions, must never be replayed.
+        if (CsrfMessage::wantsScriptResponse($request->server->all(), $request->request->all())) {
+            return Response::make(
+                CsrfMessage::text(),
+                403,
+                ['Content-Type' => 'text/plain; charset=UTF-8', 'Cache-Control' => 'no-store']
+            );
+        }
+
+        // Rejected operations, including mutating GET actions, must never be replayed. The token of
+        // a page is spent and a reload sends it again, so the page says why and opens the start page,
+        // which hands out the current token.
         return Response::make(
-            CsrfMessage::text(),
+            CsrfMessage::page($this->managerUrl()),
             403,
-            ['Content-Type' => 'text/plain; charset=UTF-8', 'Cache-Control' => 'no-store']
+            ['Content-Type' => 'text/html; charset=UTF-8', 'Cache-Control' => 'no-store']
         );
     }
 }

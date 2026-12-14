@@ -156,3 +156,14 @@ rejectManagerReferer(new class {
     expect($status)->toBe(0, $output)
         ->and($output)->toEndWith('URL:http://example.test/shop/manager/index.php');
 });
+
+it('builds the refusal page with the message and the manager URL escaped', function () {
+    $url = 'https://example.test/manager/?x="></a><script>alert(1)</script>';
+    $page = CsrfMessage::page($url, 'en');
+
+    expect($page)->not->toContain('<script>alert(1)')
+        ->and($page)->not->toContain('"></a>')
+        ->and($page)->toContain(htmlspecialchars(CsrfMessage::text(CsrfMessage::TOKEN, 'en'), ENT_QUOTES, 'UTF-8'))
+        ->and($page)->toContain('if (window.top === window) { alert(text); window.location.replace(url); }')
+        ->and($page)->toContain('target="_top"');
+});
