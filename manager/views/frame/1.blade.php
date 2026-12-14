@@ -316,7 +316,7 @@ $managerTitle = evo()->getConfig('site_name') . ' - (Evolution CMS Manager)';
         @endphp
         <form name="sortFrm" id="sortFrm">
             <div class="form-group">
-                <input type="hidden" name="dt" value="{{isset($_REQUEST['dt']) ? htmlspecialchars($_REQUEST['dt']) : ''}}" />
+                <input type="hidden" name="dt" value="{{ get_by_key($_REQUEST, 'dt', '', 'is_scalar') }}" />
                 <label>{{ManagerTheme::getLexicon('sort_tree')}}</label>
                 <select name="sortby" class="form-control">
                     <option value="isfolder" {{$_SESSION['tree_sortby'] == 'isfolder' ? 'selected' : ''}}>{{ManagerTheme::getLexicon('folder')}}</option>
