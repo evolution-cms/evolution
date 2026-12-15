@@ -565,6 +565,12 @@ $_lang["manager_lockout_message"] = 'Du är för närvarande inloggad i innehål
 $_lang["manager_permissions"] = 'Rättigheter för hanteraren';
 $_lang["manager_theme"] = 'Tema för hanteraren';
 $_lang["manager_theme_message"] = 'Välj tema för innehållshanteraren.';
+$_lang["menu_order_error"] = 'Menyordningen sparades inte. Läs in hanteraren igen och försök på nytt.';
+$_lang["menu_order_publish"] = 'Använd min menyordning för alla';
+$_lang["menu_order_publish_confirm"] = 'Vill du göra din menyordning till standard för alla användare av hanteraren? Användare som själva har ordnat menyn behåller sin egen ordning.';
+$_lang["menu_order_reset"] = 'Återställ min menyordning';
+$_lang["menu_order_reset_site"] = 'Återställ webbplatsens menyordning';
+$_lang["menu_order_reset_site_confirm"] = 'Vill du ta bort menyordningen som har angetts för alla användare av hanteraren?';
 $_lang["meta_keywords"] = 'META-nyckelord';
 $_lang["metatag_intro"] = 'På den här sidan kan du skapa, redigera eller ta bort META-taggar. För att länka META-taggar till resurser klickar du på fliken för META-nyckelord när du redigerar resursen och väljer de önskade META-taggarna och nyckelorden. Om du vill lägga in en ny tagg skriver du in namnet och värdet och klickar på "Lägg till tagg". Klicka på taggens namn i tabellen för att redigera den.';
 $_lang["metatag_notice"] = 'Använd <a href="http://www.html-reference.com/META.asp" target="_blank">HTML-referensguiden</a> för att få mer information. Det här är inte en komplett lista med möjliga META-taggar.';

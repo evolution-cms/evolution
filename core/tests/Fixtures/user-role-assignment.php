@@ -129,6 +129,11 @@ $tables = [
         $t->unsignedInteger('createdon')->default(0);
         $t->unsignedInteger('editedon')->default(0);
     },
+    'user_settings' => function (Blueprint $t) {
+        $t->unsignedInteger('user')->default(0);
+        $t->string('setting_name')->default('');
+        $t->text('setting_value')->nullable();
+    },
     'user_roles' => function (Blueprint $t) {
         $t->increments('id');
         $t->string('name')->default('');

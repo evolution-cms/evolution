@@ -565,6 +565,12 @@ $_lang["manager_lockout_message"] = 'You are currently logged into the Content M
 $_lang["manager_permissions"] = '管理者许可';
 $_lang["manager_theme"] = '管理者的风格文件:';
 $_lang["manager_theme_message"] = '为管理者选择一个风格文件.';
+$_lang["menu_order_error"] = '菜单顺序未保存。请重新加载管理后台后重试。';
+$_lang["menu_order_publish"] = '将我的菜单顺序用于所有人';
+$_lang["menu_order_publish_confirm"] = '要将您的菜单顺序设为所有管理者的默认顺序吗？自行排列过菜单的管理者将保留自己的顺序。';
+$_lang["menu_order_reset"] = '重设我的菜单顺序';
+$_lang["menu_order_reset_site"] = '重设站点的菜单顺序';
+$_lang["menu_order_reset_site_confirm"] = '要移除为所有管理者设置的菜单顺序吗？';
 $_lang["meta_keywords"] = 'META关键词';
 $_lang["metatag_intro"] = 'On this page you can delete, create or edit META tags. To link META tags to Resources, click on the <u>META Keywords</u> tab when editing the Resource, and select the desired META tags and keywords. To add a new tag enter the name and value and click the \'Add tag\' button. To edit the tag click on the name of the tag from within the data grid.';
 $_lang["metatag_notice"] = 'You may wish to reference the <a href="http://www.html-reference.com/META.asp" target="_blank">HTML Reference Guide</a> site for more information. This is not a complete list of possible Meta Tags.';

@@ -564,6 +564,12 @@ $_lang["manager_lockout_message"] = 'Está actualmente ligado no Gestor de Conte
 $_lang["manager_permissions"] = 'Permissões (no Interface de Gestão)';
 $_lang["manager_theme"] = 'Tema (template) do Interface de Gestão:';
 $_lang["manager_theme_message"] = 'Seleccione o Tema para o Interface de Gestão de Conteúdos.';
+$_lang["menu_order_error"] = 'A ordem do menu não foi guardada. Recarregue o painel de gestão e tente novamente.';
+$_lang["menu_order_publish"] = 'Usar a minha ordem do menu para todos';
+$_lang["menu_order_publish_confirm"] = 'Definir a sua ordem do menu como predefinição para todos os utilizadores internos? Os utilizadores que organizaram eles próprios o menu mantêm a sua própria ordem.';
+$_lang["menu_order_reset"] = 'Repor a minha ordem do menu';
+$_lang["menu_order_reset_site"] = 'Repor a ordem do menu do site';
+$_lang["menu_order_reset_site_confirm"] = 'Remover a ordem do menu definida para todos os utilizadores internos?';
 $_lang["meta_keywords"] = 'Palavras-Chave / META';
 $_lang["metatag_intro"] = 'Nesta página pode apagar, criar ou editar etiquetas (tags) META. Para ligar etiquetas META aos documentos, clique na aba <b>Palavras-Chave / META</b> quando estiver a editar um documento e seleccione as etiquetas META e Palavras-chave relevantes. Para adicionar uma nova etiqueta, digite o nome e valor e clique no botão \'Adicionar Etiqueta\'. Para editar uma etiqueta, clique no seu nome na tabela abaixo.';
 $_lang["metatag_notice"] = 'Poderá querer consultar o site <a href=\'http://www.html-reference.com/META.asp\' target=\'_blank\'>HTML Reference Guide</a> (em inglês) para mais informações. Esta não é uma lista completa de etiquetas (tags) META.';

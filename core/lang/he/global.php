@@ -565,6 +565,12 @@ $_lang["manager_lockout_message"] = 'You are currently logged into the Content M
 $_lang["manager_permissions"] = 'הרשאות מנהל';
 $_lang["manager_theme"] = 'תבנית נושא למנהל:';
 $_lang["manager_theme_message"] = 'בחר תבנית נושא למערכת הניהול.';
+$_lang["menu_order_error"] = 'סדר התפריט לא נשמר. יש לטעון מחדש את ממשק הניהול ולנסות שוב.';
+$_lang["menu_order_publish"] = 'השתמש בסדר התפריט שלי עבור כולם';
+$_lang["menu_order_publish_confirm"] = 'להגדיר את סדר התפריט שלך כברירת מחדל לכל המנהלים? מנהלים שסידרו את התפריט בעצמם ישמרו על הסדר שלהם.';
+$_lang["menu_order_reset"] = 'אתחל את סדר התפריט שלי';
+$_lang["menu_order_reset_site"] = 'אתחל את סדר התפריט של האתר';
+$_lang["menu_order_reset_site_confirm"] = 'להסיר את סדר התפריט שהוגדר לכל המנהלים?';
 $_lang["meta_keywords"] = 'מילות מפתח';
 $_lang["metatag_intro"] = 'On this page you can delete, create or edit META tags. To link META tags to documents, click on the <u>META Keywords</u> tab when editing the document, and select the desired META tags and keywords. To add a new tag enter the name and value and click the \'Add tag\' button. To edit the tag click on the name of the tag from within the data grid.';
 $_lang["metatag_notice"] = 'You may wish to reference the <a href="http://www.html-reference.com/META.htm" target="_blank">HTML Reference Guide</a> site for more information. This is not a complete list of possible Meta Tags.';

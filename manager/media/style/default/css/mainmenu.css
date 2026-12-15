@@ -1212,3 +1212,7 @@ body.sidebar-closed #bars .icon-collapse { display: none !important; }
 #mainMenu #nav > li > a .icon, #mainMenu #nav #bars .icon-expand, #mainMenu #nav #bars .icon-collapse { align-items: center; justify-content: center; width: 20px; height: 20px; line-height: 1; flex: 0 0 20px; }
 #mainMenu #nav #bars svg, #mainMenu #searchform .label_searchid > svg { display: block; top: 0; width: 20px; height: 20px; }
 #mainMenu #searchform .label_searchid { display: flex; align-items: center; justify-content: center; top: 0; }
+
+/* drag and drop order, media/script/menu-order.js */
+#mainMenu .menu-dragged { opacity: .45; }
+#mainMenu [data-menu-order][hidden] { display: none; }

@@ -128,6 +128,8 @@ class ManagerTheme implements ManagerThemeInterface
         201 => Controllers\MailTest::class,
         /** two-factor authentication of one's own account */
         202 => Controllers\Users\TwoFactor::class,
+        /** order of the manager menu */
+        203 => Controllers\MenuOrder::class,
         /** @deprecated errorpage */
         29 => Controllers\EventLog::class,
         /** file manager */

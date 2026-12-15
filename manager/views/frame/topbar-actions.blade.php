@@ -73,6 +73,23 @@
                                         {{ icon_html($_style['icon_lock']) }} {{ManagerTheme::getLexicon('two_factor_title')}}
                                     </a>
                                 </li>
+                                <li data-menu-order="personal" @if (empty($menuOrder['personal'])) hidden @endif>
+                                    <a href="javascript:;" data-menu-order-operation="reset">
+                                        {{ icon_html($_style['icon_undo']) }} {{ManagerTheme::getLexicon('menu_order_reset')}}
+                                    </a>
+                                </li>
+                                @if (evo()->hasPermission('settings'))
+                                    <li data-menu-order="personal" @if (empty($menuOrder['personal'])) hidden @endif>
+                                        <a href="javascript:;" data-menu-order-operation="publish" data-confirm="{{ManagerTheme::getLexicon('menu_order_publish_confirm')}}">
+                                            {{ icon_html($_style['icon_users']) }} {{ManagerTheme::getLexicon('menu_order_publish')}}
+                                        </a>
+                                    </li>
+                                    <li data-menu-order="site" @if (empty($menuOrder['site'])) hidden @endif>
+                                        <a href="javascript:;" data-menu-order-operation="reset-site" data-confirm="{{ManagerTheme::getLexicon('menu_order_reset_site_confirm')}}">
+                                            {{ icon_html($_style['icon_undo']) }} {{ManagerTheme::getLexicon('menu_order_reset_site')}}
+                                        </a>
+                                    </li>
+                                @endif
                                 <li>
                                     <a href="index.php?a=8&_token={{ csrf_token() }}">
                                         {{ icon_html($_style['icon_logout']) }} {{ManagerTheme::getLexicon('logout')}}

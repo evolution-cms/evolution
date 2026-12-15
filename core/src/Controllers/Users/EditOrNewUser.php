@@ -173,8 +173,11 @@ class EditOrNewUser extends AbstractController implements ManagerTheme\PageContr
         }
 
         // Save User Settings
+        // the form does not carry the menu order, and clearSettings() deletes whatever it does not carry
+        $menuOrder = \EvolutionCMS\Support\ManagerMenuOrder::personal((int) $user->getKey());
         \UserManager::clearSettings($userData);
         \UserManager::saveSettings($userData);
+        \EvolutionCMS\Support\ManagerMenuOrder::storePersonal((int) $user->getKey(), $menuOrder);
 
         if ($newRole !== null
             && $newRole !== (int) $user->attributes->role

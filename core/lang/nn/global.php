@@ -564,6 +564,12 @@ $_lang["manager_lockout_message"] = 'You are currently logged into the Content M
 $_lang["manager_permissions"] = 'Rettigheter for håndtereren';
 $_lang["manager_theme"] = 'Tema for håndtereren';
 $_lang["manager_theme_message"] = 'Velg tema for innholdshåntereren.';
+$_lang["menu_order_error"] = 'Menyrekkjefølgja vart ikkje lagra. Last innhaldshandteraren på nytt og prøv igjen.';
+$_lang["menu_order_publish"] = 'Bruk menyrekkjefølgja mi for alle';
+$_lang["menu_order_publish_confirm"] = 'Vil du gjere menyrekkjefølgja di til standard for alle brukarar av innhaldshandteraren? Brukarar som har ordna menyen sjølve, beheld si eiga rekkjefølgje.';
+$_lang["menu_order_reset"] = 'Tilbakestill menyrekkjefølgja mi';
+$_lang["menu_order_reset_site"] = 'Tilbakestill menyrekkjefølgja for nettstaden';
+$_lang["menu_order_reset_site_confirm"] = 'Vil du fjerne menyrekkjefølgja som er sett for alle brukarar av innhaldshandteraren?';
 $_lang["meta_keywords"] = 'META-nøkkelord';
 $_lang["metatag_intro"] = 'På denne siden kan du opprette, redigere eller fjerne META-tagger. For å lenke META-tagger til dokumentet klikker du på fliken for META-nøkkelord når du redigerer dokumentet og velger de ønskede META-taggene og nøkklordene. Hvis du vil legge inn en ny tag skriver du inn  navnet og verdien og klikker på \'Legg til tag\'. Klikk på taggens navn i tabellen for å redigere den.';
 $_lang["metatag_notice"] = 'You may wish to reference the <a href="http://www.html-reference.com/META.asp" target="_blank">HTML Reference Guide</a> site for more information. This is not a complete list of possible Meta Tags.';

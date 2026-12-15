@@ -565,6 +565,12 @@ $_lang["manager_lockout_message"] = 'Du er i øjeblikket logget ind i CMS\'et. H
 $_lang["manager_permissions"] = 'Adgangstilladelser for CMS\'ets brugere';
 $_lang["manager_theme"] = 'Administrer tema:';
 $_lang["manager_theme_message"] = 'Vælg temaet for CMS\'et.';
+$_lang["menu_order_error"] = 'Menuens rækkefølge blev ikke gemt. Genindlæs administrationen, og prøv igen.';
+$_lang["menu_order_publish"] = 'Brug min menurækkefølge for alle';
+$_lang["menu_order_publish_confirm"] = 'Skal din menurækkefølge være standard for alle CMS-brugere? Brugere, der selv har arrangeret menuen, beholder deres egen rækkefølge.';
+$_lang["menu_order_reset"] = 'Nulstil min menurækkefølge';
+$_lang["menu_order_reset_site"] = 'Nulstil webstedets menurækkefølge';
+$_lang["menu_order_reset_site_confirm"] = 'Fjern den menurækkefølge, der er angivet for alle CMS-brugere?';
 $_lang["meta_keywords"] = 'META Keywords';
 $_lang["metatag_intro"] = 'Her kan man oprette, redigere eller slette META tags. For at sammenkæde META tags til ressourcer, kan man under redigering af en ressource tilføje disse på <u>META Keywords</u> fanen. For at tilføje et nyt tag, skal navnet og værdien indtastes. Derefter klikkes på  \'Tilføj tag\' knappen. For at redigere et tag skal man klikke på det pågældende tags navn i oversigten.';
 $_lang["metatag_notice"] = 'Som reference kan <a href="http://www.html-reference.com/META.asp" target="_blank">HTML Reference Guide</a> bruges til yderligere information. Dette er dog ikke en komplet liste over META tags og deres brug.';
