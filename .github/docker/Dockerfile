@@ -3,7 +3,8 @@
 # The base image is built from evolution-cms/salo2 runtimes/<php version> (Salo
 # is the Evolution CMS flavour of Laravel Sail): php:<version>-apache with gd,
 # zip, pdo and mod_rewrite. sqlite3/pdo_sqlite come enabled in the official php
-# images. The workflow builds every runtime .github/scripts/php-versions.sh lists
+# images. The FrankenPHP base is built from ./frankenphp instead.
+# The workflow builds every runtime .github/scripts/php-versions.sh lists
 # for the tree (8.3 too below CMS 3.6) and overrides BASE_IMAGE per leg.
 ARG BASE_IMAGE=evo-salo-runtime:8.4
 FROM ${BASE_IMAGE}
@@ -13,8 +14,8 @@ COPY .github/docker/entrypoint.sh /usr/local/bin/evo-entrypoint
 COPY .github/docker/worker.Caddyfile /etc/evo/worker.Caddyfile
 
 # Friendly URLs: the repository ships the Apache rules as ht.access. The nginx
-# and FrankenPHP runtimes carry their own rules inside the base image, and
-# a2enmod exists only on the apache ones — hence the probe rather than an ARG.
+# and FrankenPHP bases carry their own rules, and a2enmod exists only on the
+# apache ones — hence the probe rather than an ARG.
 RUN if [ -f /var/www/html/ht.access ] && [ ! -f /var/www/html/.htaccess ]; then \
         cp /var/www/html/ht.access /var/www/html/.htaccess; \
     fi \

@@ -5,6 +5,7 @@
     }
 }
 
+# The access rules are those of frankenphp/Caddyfile: change both.
 :80 {
     root * /var/www/html
     encode zstd gzip
@@ -16,6 +17,16 @@
         not path /.well-known/*
     }
     respond @dotfiles 404
+    # /.well-known/ is public, but not PHP or dotfiles below it.
+    @wellKnownPrivate path_regexp wellKnownPrivate (?i)^/\.well-known/(.*/)?(\.|[^/]*\.(php\d?|phtml|phar|inc)(/|$))
+    respond @wellKnownPrivate 404
+    # OAuth discovery documents: a file is served as JSON. Without one the CMS answers, as for any path.
+    @oauthDocument {
+        path /.well-known/oauth-*
+        not path_regexp (?i)\.(php\d?|phtml|phar|inc)(\.|/|$)
+        file
+    }
+    header @oauthDocument Content-Type application/json
     @fragments path_regexp fragments (?i)\.(sql|sqlite|db|log|bak|old|orig|save|swp|swo|tpl|inc|ini|env|dist|example|yml|yaml|lock|tar)(\.(gz|bz2|xz|zip|tgz))?$
     respond @fragments 404
     @assetScripts path_regexp assetScripts (?i)^/assets/.*\.php(?:/|$)
