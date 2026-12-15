@@ -152,6 +152,24 @@ class EvoSessionProxy
 
         // Laravel → $_SESSION (Laravel wins on conflicts).
         $laravelData = $store->all();
+        // The web installer keeps its own data (database credentials) in the native session, and boots the core in it.
+        if (defined('EVO_SESSION') && EVO_SESSION && !(defined('IN_INSTALL_MODE') && IN_INSTALL_MODE)) {
+            // With EVO_SESSION the store is the session. The native session only mirrors it: each request writes
+            // it back, every web node its own copy, and its garbage collection runs apart from session.lifetime.
+            // A copy can outlive the store or keep what another node's store dropped; brought back, it would sign
+            // a manager in again with a new CSRF token. So it adds no key, but the creation time: kept for a
+            // session the store holds, now for one it has no more (new, expired or destroyed). (Without
+            // EVO_SESSION the native session is the session, and the store takes it over.)
+            $_SESSION = [];
+            $createdKey = 'evo.session.created.time';
+            if (!isset($earlyData[$createdKey])) {
+                $earlyData = [];
+            } elseif (self::holdsNoSession($laravelData)) {
+                $earlyData = [$createdKey => (int) ($_SERVER['REQUEST_TIME'] ?? time())];
+            } else {
+                $earlyData = [$createdKey => $earlyData[$createdKey]];
+            }
+        }
         foreach ($laravelData as $key => $value) {
             $_SESSION[$key] = $value;
         }
@@ -631,6 +649,15 @@ class EvoSessionProxy
     private static function isInternalKey(string $key): bool
     {
         return in_array($key, self::LARAVEL_KEYS, true);
+    }
+
+    /**
+     * Whether the store has no session: new, expired or destroyed. Store::start() gives even such a store a
+     * CSRF token; nothing else of it is left.
+     */
+    private static function holdsNoSession(array $laravelData): bool
+    {
+        return array_diff(array_keys($laravelData), self::LARAVEL_KEYS) === [];
     }
 
     private static function noteShared(): void
