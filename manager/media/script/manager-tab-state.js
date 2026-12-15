@@ -6,7 +6,7 @@
     'use strict';
 
     // Store navigation URLs, not a second registry of pages or parameter names.
-    function read(url, options) {
+    function read(url, options, signed) {
         try {
             var base = new URL(options.base, options.origin), input = String(url || '');
             if (!input) return null;
@@ -19,6 +19,7 @@
             if (!/^https?:$/.test(target.protocol) || target.origin !== base.origin
                 || target.username || target.password) return null;
             // A restored iframe makes a fresh GET, never resubmits a form.
+            if (signed) signed.value = target.searchParams.has('_token');
             target.searchParams.delete('_token');
             target.searchParams.delete('_method');
             return target;
@@ -32,14 +33,23 @@
         return path + (query ? '?' + query : '') + target.hash;
     }
 
+    // whether the address carries a token, as the manager's own links do
+    function signed(url, options) {
+        var flag = { value: false };
+        return !!read(url, options, flag) && flag.value;
+    }
+
     function storage(url, options) {
         var target = read(url, options);
         return target ? relativeUrl(target, options) : '';
     }
 
+    // options.plain: a fresh GET without the session token, for an address from outside the manager
     function restore(url, options) {
         var target = read(url, options);
-        if (!target || !options.token) return '';
+        if (!target) return '';
+        if (options.plain) return relativeUrl(target, options);
+        if (!options.token) return '';
         target.searchParams.set('_token', options.token);
         return relativeUrl(target, options);
     }
@@ -81,15 +91,21 @@
         return title(storedTitle) || 'blank';
     }
 
+    // signed: the manager itself opened the page with the token (menu, tree actions), so a restored copy
+    // gets the current one. An address that came from outside (the address bar, a link from another site,
+    // an entry stored before this flag) never does: it could name any action.
     function remember(url, options) {
-        var saved = storage(url, options);
-        return saved ? { url: saved } : null;
+        var signed = { value: false }, target = read(url, options, signed);
+        if (!target) return null;
+        var saved = { url: relativeUrl(target, options) };
+        if (signed.value) saved.signed = true;
+        return saved;
     }
 
     function resume(saved, options, document, storedTitle) {
         if (typeof saved === 'string') saved = { url: saved };
         if (!saved || typeof saved !== 'object') return null;
-        var source = saved.url;
+        var source = saved.url, signed = saved.signed === true;
         // Migrate ID-only entries from the previous fix using the current menu.
         if (!source && saved.module) {
             var links = document.querySelectorAll('#mainMenu a[href]');
@@ -98,15 +114,16 @@
                 if (candidate && (candidate.searchParams.get('id') === saved.module
                     || (saved.title && title(links[i].innerHTML) === title(saved.title)))) {
                     source = links[i].getAttribute('href');
+                    signed = true;
                     break;
                 }
             }
         }
         if (typeof source !== 'string') return null;
-        var url = restore(source, options);
+        var url = restore(source, signed ? options : Object.assign({}, options, { plain: true }));
         return url ? { url: url, title: restoreTitle(url, saved.title || storedTitle, options, document) } : null;
     }
 
-    return { storage: storage, restore: restore, title: title, restoreTitle: restoreTitle,
+    return { signed: signed, storage: storage, restore: restore, title: title, restoreTitle: restoreTitle,
         remember: remember, resume: resume };
 }));
