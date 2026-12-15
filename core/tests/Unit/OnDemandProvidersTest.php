@@ -44,6 +44,14 @@ class OnDemandRuntimeCore extends Core
         return $this->frontend;
     }
 
+    /**
+     * The installer tests of the same process define IN_INSTALL_MODE.
+     */
+    protected function runsInstaller(): bool
+    {
+        return false;
+    }
+
     protected function onDemandRequestPath(): string
     {
         return $this->path;

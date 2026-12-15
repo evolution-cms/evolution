@@ -446,6 +446,7 @@ abstract class AbstractLaravel extends Container implements ApplicationContract
      * Provider availability is checked when rebuilding the service manifest or
      * registering an eager provider, leaving deferred classes unloaded on warm requests.
      * On a frontend request the providers of `app.on_demand_providers` wait until used.
+     * The installer of a new site registers only the core's own until the CMS tables exist.
      */
     public function registerConfiguredProviders()
     {
@@ -456,12 +457,19 @@ abstract class AbstractLaravel extends Container implements ApplicationContract
                 unset($configured[$key]);
             }
         }
-        $providers = Collection::make($configured)
-            ->partition(function ($provider) {
-                // The core cache adapter keeps the framework provider's original slot.
-                return Str::startsWith($provider, 'Illuminate\\')
-                    || $provider === Providers\CacheServiceProvider::class;
-            });
+
+        if ($this->runsInstaller()) {
+            // Packages add their providers through custom/config/app/providers and may read their
+            // settings while they boot, which on a new site fails before a single table exists.
+            $core = array_intersect_key($configured, $this->coreProviders());
+            if ($core !== $configured) {
+                $this->loadConfiguredProviders($core, null);
+                if (!$this->hasCmsTables()) {
+                    return;
+                }
+            }
+        }
+
         $onDemand = null;
         if ($this->registersProvidersOnDemand()) {
             $onDemand = new Support\OnDemandProviders(
@@ -470,10 +478,57 @@ abstract class AbstractLaravel extends Container implements ApplicationContract
                 $this->onDemandRequestPath()
             );
         }
+        $this->loadConfiguredProviders($configured, $onDemand);
+    }
+
+    /**
+     * @param array<array-key, string> $configured
+     */
+    private function loadConfiguredProviders(array $configured, ?Support\OnDemandProviders $onDemand): void
+    {
+        $providers = Collection::make($configured)
+            ->partition(function ($provider) {
+                // The core cache adapter keeps the framework provider's original slot.
+                return Str::startsWith($provider, 'Illuminate\\')
+                    || $provider === Providers\CacheServiceProvider::class;
+            });
         $this->onDemandProviders = $onDemand === null || $onDemand->isEmpty() ? null : $onDemand;
         // The manifest keeps the full list: frontend and manager requests share it.
         (new ProviderRepository($this, new Filesystem, $this->getCachedServicesPath()))
             ->load($providers->collapse()->toArray(), $this->onDemandProviders?->pending() ?? []);
+    }
+
+    /**
+     * @since 3.5.13
+     */
+    protected function runsInstaller(): bool
+    {
+        return defined('IN_INSTALL_MODE') && IN_INSTALL_MODE;
+    }
+
+    /**
+     * The providers the core itself declares in core/config/app.php, by key.
+     *
+     * @return array<array-key, string>
+     * @since 3.5.13
+     */
+    protected function coreProviders(): array
+    {
+        return (array) ((require EVO_CORE_PATH . 'config/app.php')['providers'] ?? []);
+    }
+
+    /**
+     * Whether the installer finds the CMS tables, so that the site exists already (an update).
+     *
+     * @since 3.5.13
+     */
+    protected function hasCmsTables(): bool
+    {
+        try {
+            return $this['db']->connection()->getSchemaBuilder()->hasTable('system_settings');
+        } catch (\Throwable) {
+            return false;
+        }
     }
 
     /**
