@@ -296,6 +296,7 @@ $_lang["editor_css_path_message"] = 'RTE(リッチテキストエディター)�
 $_lang["editor_css_path_title"] = 'CSSファイルへのパス';
 $_lang["element"] = '外部ファイル';
 $_lang["element_categories"] = 'エレメント一覧';
+$_lang["elements_from_extensions"] = '拡張機能が提供';
 $_lang["element_filter_msg"] = '絞り込む場合はここに文字を入力';
 $_lang["element_management"] = 'エレメント管理';
 $_lang["element_name"] = 'エレメント名';

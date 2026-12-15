@@ -299,6 +299,7 @@ $_lang["editor_css_path_message"] = 'Введіть шлях до CSS-файлу
 $_lang["editor_css_path_title"] = 'Шлях до CSS файлу:';
 $_lang["element"] = 'Елемент';
 $_lang["element_categories"] = 'Загальний Перегляд';
+$_lang["elements_from_extensions"] = 'З розширень';
 $_lang["element_filter_msg"] = 'Введіть тут, щоб відфільтрувати список';
 $_lang["element_management"] = 'Керування елементами';
 $_lang["element_name"] = 'Назва елемента';

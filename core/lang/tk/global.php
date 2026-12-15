@@ -292,6 +292,7 @@ $_lang["editor_css_path_message"] = 'Redaktorda ulanmak isleýän CSS faýlyňyz
 $_lang["editor_css_path_title"] = 'CSS faýlynyň ýoly';
 $_lang["element"] = 'Element';
 $_lang["element_categories"] = 'Birleşdirilen görnüş';
+$_lang["elements_from_extensions"] = 'Giňeltmeler tarapyndan berlen';
 $_lang["element_filter_msg"] = 'Sanawy süzmek üçin şu ýere ýazyň';
 $_lang["element_management"] = 'Elementleri dolandyrmak';
 $_lang["element_name"] = 'Elementiň ady';

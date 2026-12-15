@@ -287,6 +287,7 @@ $_lang["editor_css_path_message"] = 'Inserite il percorso del file CSS che volet
 $_lang["editor_css_path_title"] = 'Percorso del file CSS:';
 $_lang["element"] = 'Elemento';
 $_lang["element_categories"] = 'Vista Combinata';
+$_lang["elements_from_extensions"] = 'Forniti da estensioni';
 $_lang["element_filter_msg"] = 'Scrivi qui per filtrare la lista';
 $_lang["element_management"] = 'Gestione Elementi';
 $_lang["element_name"] = 'Nome Elemento';

@@ -167,6 +167,12 @@ class Core extends AbstractLaravel implements Interfaces\CoreInterface
     public $chunkCache = [];
     public $snippetCache = [];
     public $modulesFromFile = [];
+    /**
+     * Snippets and chunks registered from code, for the Elements page: type => name => registering file.
+     * Filled in the manager only.
+     * @var array<string, array<string, string>>
+     */
+    public $elementsFromCode = ['snippet' => [], 'chunk' => []];
     public $contentTypes;
     public $dumpSQL = false;
     public $queryCode;
@@ -6517,6 +6523,7 @@ class Core extends AbstractLaravel implements Interfaces\CoreInterface
     {
         $this->snippetCache[$namespace . $name] = $phpCode;
         $this->snippetCache[$namespace . $name . 'Props'] = $defaultParams;
+        $this->noteElementFromCode('snippet', $namespace . $name);
     }
 
     /**
@@ -6525,6 +6532,29 @@ class Core extends AbstractLaravel implements Interfaces\CoreInterface
     public function addChunk($name, $text, $namespace = '#')
     {
         $this->chunkCache[$namespace . $name] = $text;
+        $this->noteElementFromCode('chunk', $namespace . $name);
+    }
+
+    /**
+     * The caches above also hold the elements of the database, so they cannot tell which came from code.
+     */
+    private function noteElementFromCode(string $type, string $name): void
+    {
+        if (!$this->isBackend()) {
+            return;
+        }
+
+        $this->elementsFromCode[$type][$name] = '';
+        foreach (debug_backtrace(DEBUG_BACKTRACE_IGNORE_ARGS, 8) as $frame) {
+            $file = $frame['file'] ?? '';
+            if ($file === '' || $file === __FILE__ || $file === __DIR__ . DIRECTORY_SEPARATOR . 'ServiceProvider.php'
+                || str_contains(strtr($file, '\\', '/'), '/vendor/illuminate/')
+            ) {
+                continue;
+            }
+            $this->elementsFromCode[$type][$name] = $file;
+            break;
+        }
     }
 
     /**

@@ -292,6 +292,7 @@ $_lang["editor_css_path_message"] = 'Редактордо колдонулууч
 $_lang["editor_css_path_title"] = 'CSS файлынын жолу';
 $_lang["element"] = 'Элемент';
 $_lang["element_categories"] = 'Бириктирилген көрүнүш';
+$_lang["elements_from_extensions"] = 'Кеңейтүүлөр сунуштаган';
 $_lang["element_filter_msg"] = 'Тизмени чыпкалоо үчүн жазыңыз';
 $_lang["element_management"] = 'Элементтерди башкаруу';
 $_lang["element_name"] = 'Элементтин аты';

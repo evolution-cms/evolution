@@ -274,6 +274,7 @@ $_lang["editor_css_path_message"] = '输入编辑器的CSS文件的路径。 最
 $_lang["editor_css_path_title"] = 'CSS文件路径:';
 $_lang["element"] = '资源';
 $_lang["element_categories"] = 'Combined View';
+$_lang["elements_from_extensions"] = '由扩展提供';
 $_lang["element_management"] = '资源管理';
 $_lang["element_name"] = '资源名';
 $_lang["element_selector_msg"] = '选择下面的资源然后按\'插入Insert\'键.';

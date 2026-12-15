@@ -292,6 +292,7 @@ $_lang["editor_css_path_message"] = 'Introduceți calea către fișierul CSS pe 
 $_lang["editor_css_path_title"] = 'Calea către fișierul CSS';
 $_lang["element"] = 'Element';
 $_lang["element_categories"] = 'Vizualizare combinată';
+$_lang["elements_from_extensions"] = 'Furnizate de extensii';
 $_lang["element_filter_msg"] = 'Scrieți aici pentru a filtra lista';
 $_lang["element_management"] = 'Gestionează elementele';
 $_lang["element_name"] = 'Numele elementului';

@@ -294,6 +294,7 @@ $_lang["editor_css_path_message"] = 'Zadajte cestu k CSS súboru, ktorý chcete 
 $_lang["editor_css_path_title"] = 'Cesta k CSS súboru:';
 $_lang["element"] = 'Prvok';
 $_lang["element_categories"] = 'Celkový prehľad';
+$_lang["elements_from_extensions"] = 'Poskytované rozšíreniami';
 $_lang["element_filter_msg"] = 'Píšte sem pre filtrovanie zoznamu';
 $_lang["element_management"] = 'Prvky';
 $_lang["element_name"] = 'Názov prvku';
