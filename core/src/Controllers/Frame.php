@@ -715,21 +715,13 @@ class Frame extends AbstractController implements ManagerTheme\PageControllerInt
                 }
             }
             $mgrRole = (int) get_by_key($_SESSION, 'mgrRole', 0);
-            foreach ($this->managerTheme->getCore()->modulesFromFile as $module) {
-                if (!empty($module['properties']['hidden'])) {
-                    continue;
-                }
-
-                if (!ModuleAccess::canRunFileModule($mgrRole, $module)) {
-                    continue;
-                }
-
+            foreach (ModuleAccess::listedFileModules($mgrRole, $this->managerTheme->getCore()->modulesFromFile) as $module) {
                 $entries++;
                 $this->sitemenu['module' . $module['id']] = [
                     'module' . $module['id'],
                     'modules',
                     $this->moduleIconHtml($module['icon']) . $module['name'],
-                    !empty($module['properties']['routes']) ? 'modules/' . $module['id'] : 'index.php?a=112&_token=' . csrf_token() . '&id=' . $module['id'],
+                    ModuleAccess::fileModuleUrl($module, (string) csrf_token()),
                     $module['name'],
                     '',
                     '',

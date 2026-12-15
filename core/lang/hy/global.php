@@ -292,6 +292,7 @@ $_lang["editor_css_path_message"] = 'Մուտքագրեք CSS ֆայլի ուղ�
 $_lang["editor_css_path_title"] = 'CSS ֆայլի ուղի';
 $_lang["element"] = 'Տարր';
 $_lang["element_categories"] = 'Համակցված տեսք';
+$_lang["elements_from_extensions"] = 'Տրամադրված ընդլայնումների կողմից';
 $_lang["element_filter_msg"] = 'Մուտքագրեք այստեղ՝ ցանկը զտելու համար';
 $_lang["element_management"] = 'Տարրերի կառավարում';
 $_lang["element_name"] = 'Տարրի անուն';

@@ -292,6 +292,7 @@ $_lang["editor_css_path_message"] = 'Sisesta redaktoris kasutatava CSS-faili tee
 $_lang["editor_css_path_title"] = 'CSS-faili tee';
 $_lang["element"] = 'Element';
 $_lang["element_categories"] = 'Ühendvaade';
+$_lang["elements_from_extensions"] = 'Laienduste pakutavad';
 $_lang["element_filter_msg"] = 'Loendi filtreerimiseks kirjuta siia';
 $_lang["element_management"] = 'Halda elemente';
 $_lang["element_name"] = 'Elemendi nimi';

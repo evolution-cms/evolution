@@ -292,6 +292,7 @@ $_lang["editor_css_path_message"] = 'შეიყვანეთ CSS ფაი�
 $_lang["editor_css_path_title"] = 'CSS ფაილის გზა';
 $_lang["element"] = 'ელემენტი';
 $_lang["element_categories"] = 'გაერთიანებული ხედი';
+$_lang["elements_from_extensions"] = 'გაფართოებებით მოწოდებული';
 $_lang["element_filter_msg"] = 'სიის გასაფილტრად აკრიფეთ აქ';
 $_lang["element_management"] = 'ელემენტების მართვა';
 $_lang["element_name"] = 'ელემენტის სახელი';

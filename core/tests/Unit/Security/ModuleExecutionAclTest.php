@@ -79,7 +79,7 @@ it('carries the module execution messages in every bundled language', function (
 it('filters the module menu by role, including file based modules', function () use ($basePath, $read) {
     $frame = $read($basePath . '/core/src/Controllers/Frame.php');
 
-    expect($frame)->toContain('ModuleAccess::canRunFileModule($mgrRole, $module)')
+    expect($frame)->toContain('ModuleAccess::listedFileModules($mgrRole, ')
         // the menu used to skip the ACL entirely when use_udperms was off
         ->and($frame)->not->toContain("\$_SESSION['mgrRole'] != 1 && \$this->managerTheme->getCore()->getConfig('use_udperms') === true");
 });

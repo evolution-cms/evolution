@@ -276,6 +276,7 @@ $_lang["editor_css_path_message"] = 'Entrez le chemin du fichier CSS que vous so
 $_lang["editor_css_path_title"] = 'Chemin vers le fichier CSS:';
 $_lang["element"] = 'Élément';
 $_lang["element_categories"] = 'Tous les Éléments';
+$_lang["elements_from_extensions"] = 'Fournis par des extensions';
 $_lang["element_management"] = 'Gestion des Éléments';
 $_lang["element_name"] = 'Nom de l\'Élément';
 $_lang["element_selector_msg"] = 'Sélectionnez le/les Élément(s) dans la liste ci-dessous et cliquez sur le bouton «Insérer».';

@@ -274,6 +274,7 @@ $_lang["editor_css_path_message"] = 'Indtast stien til CSS filen du vil bruge i 
 $_lang["editor_css_path_title"] = 'Sti til CSS fil:';
 $_lang["element"] = 'Element';
 $_lang["element_categories"] = 'Kombineret visning';
+$_lang["elements_from_extensions"] = 'Leveret af udvidelser';
 $_lang["element_management"] = 'Element administration';
 $_lang["element_name"] = 'Element navn';
 $_lang["element_selector_msg"] = 'Vælg elementerne fra nedestående liste, og klik på \'Indsæt\'.';
