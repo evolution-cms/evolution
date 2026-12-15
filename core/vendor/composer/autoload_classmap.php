@@ -1477,6 +1477,7 @@ return array(
     'EvolutionCMS\\Support\\ResourceParentGuard' => $baseDir . '/src/Support/ResourceParentGuard.php',
     'EvolutionCMS\\Support\\RoleGuard' => $baseDir . '/src/Support/RoleGuard.php',
     'EvolutionCMS\\Support\\SecuritySettings' => $baseDir . '/src/Support/SecuritySettings.php',
+    'EvolutionCMS\\Support\\ServerOffset' => $baseDir . '/src/Support/ServerOffset.php',
     'EvolutionCMS\\Support\\SiteTimezone' => $baseDir . '/src/Support/SiteTimezone.php',
     'EvolutionCMS\\Support\\SqliteDumper' => $baseDir . '/src/Support/SqliteDumper.php',
     'EvolutionCMS\\Support\\SystemFilesChecksum' => $baseDir . '/src/Support/SystemFilesChecksum.php',
