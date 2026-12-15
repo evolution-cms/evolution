@@ -24,7 +24,7 @@ class SystemSettingsTableSeeder extends Seeder
             ],
             [
                 'setting_name' => 'server_offset_time',
-                'setting_value' => '0',
+                'setting_value' => '',
             ],
             [
                 'setting_name' => 'modx_charset',

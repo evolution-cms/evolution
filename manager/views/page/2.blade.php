@@ -170,8 +170,8 @@
             $html = '<p>[%no_active_users_found%]</p>';
         } else {
             $now = evo()->now()->unix();
-            // Use PHP's site timezone database; older ICU data may reject Europe/Kyiv.
-            $ph['now'] = date('H:i:s', $now);
+            // $now carries server_offset_time: shown from UTC, or in the site timezone when automatic
+            $ph['now'] = evo()->formatTimestamp($now, 'H:i:s');
             $timetocheck = $now - 60 * 20; //+$server_offset_time;
             $html = '
     	<div class="card-body">
@@ -218,7 +218,7 @@
                             );
                     }
                 }
-                $lasthit = date('H:i:s', evo()->timestamp($activeUser['lasthit']));
+                $lasthit = evo()->formatTimestamp(evo()->timestamp($activeUser['lasthit']), 'H:i:s');
                 // The table is merged into the welcome template, which the CMS parser runs over:
                 // stored values are escaped for HTML and for parser tags alike.
                 $userList[] = [

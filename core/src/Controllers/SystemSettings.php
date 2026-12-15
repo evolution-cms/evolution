@@ -144,12 +144,13 @@ class SystemSettings extends AbstractController implements ManagerTheme\PageCont
      */
     protected function parameterServerTimes(): array
     {
-        $serverTimes = [];
+        // empty: automatic, from the site timezone; a number: hours from UTC (EvolutionCMS\Support\ServerOffset)
+        $serverTimes = ['' => ['value' => '', 'text' => __('global.serveroffset_automatic')]];
         for ($i = -24; $i < 25; $i++) {
             $seconds = $i * 60 * 60;
             $serverTimes[$seconds] = [
                 'value' => $seconds,
-                'text' => $i
+                'text' => sprintf('UTC%+d', $i)
             ];
         }
 
