@@ -247,6 +247,7 @@ $_lang["module_viewdepend_msg"] = 'Прагляд прызначаных эле�
 $_lang["element"] = 'Элемент';
 $_lang["elements"] = 'Элементы';
 $_lang["element_categories"] = 'Камбінаваны выгляд';
+$_lang["elements_from_extensions"] = 'З пашырэнняў';
 $_lang["element_filter_msg"] = 'Увядзіце тут, каб адфільтраваць спіс';
 $_lang["element_management"] = 'Кіраванне элементамі';
 $_lang["element_name"] = 'Назва элемента';

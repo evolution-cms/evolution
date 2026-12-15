@@ -345,6 +345,7 @@ $_lang["editor_css_path_message"] = 'Geben Sie hier den Pfad zur CSS-Datei an, d
 $_lang["editor_css_path_title"] = 'Pfad zur CSS-Datei';
 $_lang["element"] = 'Element';
 $_lang["element_categories"] = 'Alle Elemente';
+$_lang["elements_from_extensions"] = 'Von Erweiterungen bereitgestellt';
 $_lang["element_filter_msg"] = 'Suchbegriff eingeben';
 $_lang["element_management"] = 'Elemente-Verwaltung';
 $_lang["element_name"] = 'Element-Namen';

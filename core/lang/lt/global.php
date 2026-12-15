@@ -357,6 +357,7 @@ $_lang["editor_css_path_message"] = 'Įveskite kelią iki CSS failo, kurį norit
 $_lang["editor_css_path_title"] = 'Kelias iki CSS failo';
 $_lang["element"] = 'Elementas';
 $_lang["element_categories"] = 'Bendras rodinys';
+$_lang["elements_from_extensions"] = 'Pateikia plėtiniai';
 $_lang["element_filter_msg"] = 'Rašykite čia, kad filtruotumėte sąrašą';
 $_lang["element_management"] = 'Tvarkyti elementus';
 $_lang["element_name"] = 'Elemento pavadinimas';

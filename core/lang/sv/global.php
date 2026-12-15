@@ -332,6 +332,7 @@ $_lang["editor_css_path_message"] = 'Skriv in sökvägen till den CSS-fil du vil
 $_lang["editor_css_path_title"] = 'Sökväg till CSS-fil';
 $_lang["element"] = 'Element';
 $_lang["element_categories"] = 'Kombinerad vy';
+$_lang["elements_from_extensions"] = 'Tillhandahålls av tillägg';
 $_lang["element_management"] = 'Hantera element';
 $_lang["element_name"] = 'Elementnamn';
 $_lang["element_selector_msg"] = 'Välj element i nedanstående lista och klicka på "Lägg till".';

@@ -346,6 +346,7 @@ $_lang["editor_css_path_message"] = 'Podaj ścieżkę do pliku CSS, który chces
 $_lang["editor_css_path_title"] = 'Ścieżka do pliku CSS';
 $_lang["element"] = 'Zasób';
 $_lang["element_categories"] = 'Widok połączony';
+$_lang["elements_from_extensions"] = 'Dostarczane przez rozszerzenia';
 $_lang["element_filter_msg"] = 'Wyszukaj elementy';
 $_lang["element_management"] = 'Zarządzanie elementami';
 $_lang["element_name"] = 'Nazwa zasobu';

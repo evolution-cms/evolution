@@ -378,6 +378,7 @@ $_lang["editor_css_path_message"] = 'Редакторда қолданылаты
 $_lang["editor_css_path_title"] = 'CSS файлының жолы';
 $_lang["element"] = 'Элемент';
 $_lang["element_categories"] = 'Біріктірілген көрініс';
+$_lang["elements_from_extensions"] = 'Кеңейтімдер ұсынған';
 $_lang["element_filter_msg"] = 'Тізімді сүзу үшін осында теріңіз';
 $_lang["element_management"] = 'Элементтерді басқару';
 $_lang["element_name"] = 'Элемент атауы';

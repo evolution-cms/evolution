@@ -57,6 +57,8 @@
                     @endcomponent
                 @endforeach
             @endif
+
+            @include('manager::page.resources.helper.extensionItems', ['itemIcon' => $_style['icon_chunk']])
         </div>
     </div>
     <div class="clearfix"></div>

@@ -331,6 +331,7 @@ $_lang["editor_css_path_message"] = 'Zadejte cestu k Vašemu CSS souboru, jestli
 $_lang["editor_css_path_title"] = 'Cesta k CSS souboru:';
 $_lang["element"] = 'Zdroj';
 $_lang["element_categories"] = 'Všechny zdroje a moduly';
+$_lang["elements_from_extensions"] = 'Poskytováno rozšířeními';
 $_lang["element_management"] = 'Správa zdrojů';
 $_lang["element_name"] = 'Název zdroje';
 $_lang["element_selector_msg"] = 'Vyberte zdroj(e) z níže uvedeného seznamu a klikněte na tlačítko \'Vložit\'.';

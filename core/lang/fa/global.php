@@ -332,6 +332,7 @@ $_lang["editor_css_path_message"] = 'مسیری که فایل CSS شما در آ
 $_lang["editor_css_path_title"] = 'مسیر فایل CSS:';
 $_lang["element"] = 'منبع';
 $_lang["element_categories"] = 'نمایش مخلوط';
+$_lang["elements_from_extensions"] = 'ارائه‌شده توسط افزونه‌ها';
 $_lang["element_management"] = 'مدیریت منابع';
 $_lang["element_name"] = 'نام منبع';
 $_lang["element_selector_msg"] = 'منابع را از فهرست زیر انتخاب و روی \'وارد کردن\' کلیک کنید.';

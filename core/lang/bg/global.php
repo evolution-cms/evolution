@@ -331,6 +331,7 @@ $_lang["editor_css_path_message"] = 'Въведете пътя към Вашия
 $_lang["editor_css_path_title"] = 'Път към CSS файла:';
 $_lang["element"] = 'Ресурс';
 $_lang["element_categories"] = 'Комбинирано разглеждане';
+$_lang["elements_from_extensions"] = 'Предоставени от разширения';
 $_lang["element_management"] = 'Управление на Ресурсите';
 $_lang["element_name"] = 'Име на ресурс';
 $_lang["element_selector_msg"] = 'Изберете ресурс(и) от списъка по-долу и щракнете бутона \'Вмъкнете\'.';

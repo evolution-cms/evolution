@@ -332,6 +332,7 @@ $_lang["editor_css_path_message"] = 'Enter the path to your CSS file that you wi
 $_lang["editor_css_path_title"] = 'Path to CSS file:';
 $_lang["element"] = 'אלמנט';
 $_lang["element_categories"] = 'תצוגה משולבת';
+$_lang["elements_from_extensions"] = 'מסופקים על ידי הרחבות';
 $_lang["element_management"] = 'ניהול אלמנטים';
 $_lang["element_name"] = 'שם אלמנט';
 $_lang["element_selector_msg"] = 'Select the Elements(s) from the list below and click the \'Insert\' button.';

@@ -357,6 +357,7 @@ $_lang["editor_css_path_message"] = 'Ievadiet ceļu uz CSS failu, kuru vēlaties
 $_lang["editor_css_path_title"] = 'Ceļš uz CSS failu';
 $_lang["element"] = 'Elements';
 $_lang["element_categories"] = 'Apvienotais skats';
+$_lang["elements_from_extensions"] = 'Nodrošina paplašinājumi';
 $_lang["element_filter_msg"] = 'Rakstiet šeit, lai filtrētu sarakstu';
 $_lang["element_management"] = 'Pārvaldīt elementus';
 $_lang["element_name"] = 'Elementa nosaukums';

@@ -259,6 +259,7 @@ $_lang["module_viewdepend_msg"] = 'Bu Modulun asılı olduğu təyin olunmuş El
 $_lang["element"] = 'Element';
 $_lang["elements"] = 'Elementlər';
 $_lang["element_categories"] = 'Birləşdirilmiş Görünüş';
+$_lang["elements_from_extensions"] = 'Genişləndirmələrin təqdim etdikləri';
 $_lang["element_filter_msg"] = 'Siyahını süzgəcdən keçirmək üçün buraya yazın';
 $_lang["element_management"] = 'Elementləri idarə et';
 $_lang["element_name"] = 'Element adı';

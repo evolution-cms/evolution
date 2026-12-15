@@ -331,6 +331,7 @@ $_lang["editor_css_path_message"] = 'Skriv inn søkestien til CSS-filen du vil b
 $_lang["editor_css_path_title"] = 'Søkesti til CSS-fil';
 $_lang["element"] = 'Element';
 $_lang["element_categories"] = 'Combined View';
+$_lang["elements_from_extensions"] = 'Levert av utvidingar';
 $_lang["element_management"] = 'Manage Elements';
 $_lang["element_name"] = 'Element name';
 $_lang["element_selector_msg"] = 'Select the Elements(s) from the list below and click the \'Insert\' button.';
