@@ -38,11 +38,13 @@ function setup(answer) {
     const nav = new Element('').append(li.bars, li.site, li.tools, li.users);
     const requests = [];
     const alerts = [];
+    const clicks = [];
     const document = {
-        activeElement: null, addEventListener() {}, querySelectorAll: () => [],
+        activeElement: null, addEventListener: (type, handler) => clicks.push(handler), querySelectorAll: () => [],
         querySelector: (selector) => selector.includes('#nav') ? nav : {content: 'token'}
     };
-    const window = {evo: {EVO_MANAGER_URL: '/manager/', config: {}, lang: {menu_order_error: 'not saved'}}, alert: (text) => alerts.push(text)};
+    const window = {evo: {EVO_MANAGER_URL: '/manager/', config: {}, lang: {menu_order_error: 'not saved'}}, alert: (text) => alerts.push(text),
+        location: {reload: () => requests.push('reload')}};
     vm.runInNewContext(fs.readFileSync(path.join(__dirname, '../menu-order.js'), 'utf8'), {
         window, document, Element, URLSearchParams, SyntaxError, getComputedStyle: () => ({direction: 'ltr'}),
         fetch: async (url, options) => { requests.push({url, options}); return {json: async () => answer()}; }
@@ -55,11 +57,33 @@ function setup(answer) {
         nav.handlers[type](event);
         return event;
     };
-    return {li, requests, alerts, fire, order: (list = nav) => list.children.map((item) => item.id).join()};
+    const drop = (item, over) => {
+        fire('dragstart', item);
+        fire('dragover', over, {clientX: over.getBoundingClientRect().left + 10});
+        fire('drop', item);
+        fire('dragend', item);
+    };
+    const operate = (operation) => {
+        const link = new Element('');
+        link.dataset.menuOrderOperation = operation;
+        link.closest = () => link;
+        clicks[0]({target: link, preventDefault() {}});
+    };
+    return {li, requests, alerts, fire, drop, operate, order: (list = nav) => list.children.map((item) => item.id).join()};
 }
 
 const settled = () => new Promise((resolve) => setImmediate(resolve));
 const saved = () => ({success: true, personal: true, site: false});
+
+// Answers that arrive when the test says so, in the order of the requests.
+function deferred() {
+    const waiting = [];
+    return {
+        answer: () => new Promise((resolve) => waiting.push(resolve)),
+        async reply(result) { waiting.shift()(result); await settled(); }
+    };
+}
+const sent = (request) => request.options.body.getAll('entries[]').join();
 
 test('a dropped entry moves in its menu and the new order is posted with the token', async () => {
     const {li, requests, fire, order} = setup(saved);
@@ -117,6 +141,80 @@ test('a refused or broken answer puts the entry back and says so', async () => {
         assert.equal(order(), 'bars,site,tools,users');
         assert.deepEqual(alerts, [message]);
     }
+});
+
+test('a drop made while a save is pending is sent after it, in any menu', async () => {
+    const {answer, reply} = deferred();
+    const {li, requests, alerts, drop, order} = setup(answer);
+    drop(li.users, li.site);
+    drop(li.tools, li.users);
+    drop(li.b, li.a);
+    await settled();
+    assert.deepEqual(requests.map(sent), ['users,site,tools'], 'an older request must not be able to finish last');
+    await reply(saved());
+    assert.deepEqual(requests.map(sent), ['users,site,tools', 'tools,users,site']);
+    await reply(saved());
+    await reply(saved());
+    assert.deepEqual(requests.map(sent), ['users,site,tools', 'tools,users,site', 'b,a']);
+    assert.equal(order(), 'bars,tools,users,site');
+    assert.deepEqual(alerts, []);
+});
+
+test('a late refusal does not undo a newer drop', async () => {
+    const {answer, reply} = deferred();
+    const {li, alerts, drop, order} = setup(answer);
+    drop(li.users, li.site);
+    drop(li.tools, li.users);
+    await settled();
+    await reply({success: false, message: 'refused'});
+    assert.equal(order(), 'bars,tools,users,site');
+    await reply(saved());
+    assert.equal(order(), 'bars,tools,users,site');
+    assert.deepEqual(alerts, [], 'the newer order holds the refused move');
+});
+
+test('a refusal goes back to the last order the server has', async () => {
+    for (const [first, expected] of [[saved(), 'bars,users,site,tools'], [{success: false}, 'bars,site,tools,users']]) {
+        const {answer, reply} = deferred();
+        const {li, alerts, drop, order} = setup(answer);
+        drop(li.users, li.site);
+        drop(li.tools, li.users);
+        await settled();
+        await reply(first);
+        await reply({success: false, message: 'refused'});
+        assert.equal(order(), expected);
+        assert.deepEqual(alerts, ['refused']);
+    }
+});
+
+test('a refusal during the next drag leaves the dragged entry alone', async () => {
+    const {answer, reply} = deferred();
+    const {li, fire, drop, order} = setup(answer);
+    drop(li.users, li.site);
+    fire('dragstart', li.tools);
+    fire('dragover', li.users, {clientX: WIDTH + 10});
+    await settled();
+    await reply({success: false, message: 'refused'});
+    assert.equal(order(), 'bars,tools,users,site');
+    fire('dragend', li.tools);
+    assert.equal(order(), 'bars,site,tools,users', 'cancelled, so back to the stored order');
+});
+
+test('reset waits for a pending save, and the reload for a later drop', async () => {
+    const {answer, reply} = deferred();
+    const {li, requests, drop, operate} = setup(answer);
+    drop(li.users, li.site);
+    operate('reset');
+    drop(li.tools, li.users);
+    await settled();
+    assert.equal(requests.length, 1);
+    await reply(saved());
+    assert.equal(requests[1].options.body.get('operation'), 'reset');
+    await reply(saved());
+    assert.equal(requests.length, 3);
+    assert.equal(sent(requests[2]), 'tools,users,site');
+    await reply(saved());
+    assert.equal(requests[3], 'reload');
 });
 
 test('the sidebar toggle and the elements loaded on hover do not move', () => {

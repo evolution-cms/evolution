@@ -13,6 +13,10 @@
     let dropped = false;
     let focused = null;
 
+    let writes = Promise.resolve();
+    const stored = new Map(); // menu => entries in the order the server has
+    const latest = new Map(); // menu => entries as last dropped
+
     // lists loaded on hover hold elements of the site, not entries of the menu
     const movable = (li) => !!li && li.id !== '' && li.id !== 'bars' && nav.contains(li)
         && !li.closest('.sub-menu, [data-evo-menu-results]');
@@ -27,9 +31,16 @@
         order.forEach((li) => list.appendChild(li));
     }
 
-    async function post(operation, fields) {
+    // One at a time, in the order they were made: all menus share one stored value.
+    function post(operation, fields) {
         const body = new URLSearchParams({operation: operation});
         (fields || []).forEach(([name, value]) => body.append(name, value));
+        const write = writes.then(() => send(body));
+        writes = write.catch(() => {});
+        return write;
+    }
+
+    async function send(body) {
         const response = await fetch(w.evo.EVO_MANAGER_URL + 'index.php?a=203', {
             method: 'POST',
             credentials: 'same-origin',
@@ -47,6 +58,22 @@
 
     function failed(error) {
         w.alert(error instanceof SyntaxError || !error.message ? w.evo.lang.menu_order_error : error.message);
+    }
+
+    function save(list, parent, previous) {
+        const order = Array.from(list.children);
+        if (!stored.has(list)) stored.set(list, previous);
+        latest.set(list, order);
+        post('save', [['parent', parent]].concat(entries(list).map((item) => ['entries[]', item.id]))).then(
+            () => { stored.set(list, order); },
+            (error) => {
+                // a later drop in this menu carries this move as well
+                if (latest.get(list) !== order) return;
+                if (dragged && dragged.parentElement === list) before = stored.get(list);
+                else restore(list, stored.get(list));
+                failed(error);
+            }
+        );
     }
 
     nav.querySelectorAll('li').forEach((li) => { if (movable(li)) li.draggable = true; });
@@ -106,8 +133,7 @@
         if (focused) focused.focus({preventScroll: true});
         dragged = null;
         if (previous.every((item, index) => item === list.children[index])) return;
-        post('save', [['parent', parentOf(li)]].concat(entries(list).map((item) => ['entries[]', item.id])))
-            .catch((error) => { restore(list, previous); failed(error); });
+        save(list, parentOf(li), previous);
     });
 
     d.addEventListener('click', (event) => {
@@ -116,6 +142,7 @@
         event.preventDefault();
         if (link.dataset.confirm && !w.confirm(link.dataset.confirm)) return;
         const operation = link.dataset.menuOrderOperation;
-        post(operation).then(() => { if (operation !== 'publish') w.location.reload(); }, failed);
+        // a drop made meanwhile is written before the page goes
+        post(operation).then(() => { if (operation !== 'publish') writes.then(() => w.location.reload()); }, failed);
     });
 })(window, document);
