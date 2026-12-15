@@ -38,8 +38,9 @@ env:
   DEMO_PASSWORD: Passw0rd123
   DEMO_DATABASE: evolution
   DEMO_PREFIX: evo_
-  # Where the runtime recipes come from. A fork adding or changing a PHP runtime
-  # points these at its own salo2 fork to test the pair together.
+  # Where the Apache and nginx runtime recipes come from; the FrankenPHP one is
+  # .github/docker/frankenphp. A fork adding or changing a PHP runtime points
+  # these at its own salo2 fork to test the pair together.
   SALO2_REPO: https://github.com/evolution-cms/salo2
   SALO2_REF: master
 
@@ -238,12 +239,18 @@ jobs:
           mkdir -p build
           unzip -q "/tmp/artifact/${{ needs.zip.outputs.zip-name }}" -d build
 
-      # The runtime recipes come from Salo, the Evolution CMS flavour of Sail.
+      # The FrankenPHP recipe is in this repository. The other two still come
+      # from Salo, the Evolution CMS flavour of Sail.
       # Directory naming there is "<php>" for apache and "<php>-<server>" for the
       # rest. Override SALO2_REPO/SALO2_REF at the top of this file to build
       # against a fork — that is how a runtime change is tested with the CMS.
-      - name: Build the Salo runtime image
+      - name: Build the runtime image
         run: |
+          if [ "$SERVER" = "frankenphp" ]; then
+            docker build -t "evo-salo-runtime:${PHP_VERSION}-${SERVER}" \
+              --build-arg "PHP_VERSION=${PHP_VERSION}" .github/docker/frankenphp
+            exit 0
+          fi
           git clone --depth 1 --branch "$SALO2_REF" "$SALO2_REPO" /tmp/salo2
           if [ "$SERVER" = "apache" ]; then
             recipe="/tmp/salo2/runtimes/${PHP_VERSION}"

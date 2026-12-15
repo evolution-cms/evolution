@@ -5,6 +5,7 @@
     }
 }
 
+# The access rules are those of frankenphp/Caddyfile: change both.
 :80 {
     root * /var/www/html
     encode zstd gzip
@@ -16,6 +17,9 @@
         not path /.well-known/*
     }
     respond @dotfiles 404
+    # /.well-known/ is public, but not PHP or dotfiles below it.
+    @wellKnownPrivate path_regexp wellKnownPrivate (?i)^/\.well-known/(.*/)?(\.|[^/]*\.(php\d?|phtml|phar|inc)(/|$))
+    respond @wellKnownPrivate 404
     # OAuth discovery documents: a file is served as JSON. Without one the CMS answers, as for any path.
     @oauthDocument {
         path /.well-known/oauth-*

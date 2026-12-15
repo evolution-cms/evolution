@@ -8,8 +8,9 @@
 # Writes to $GITHUB_OUTPUT when set, to stdout otherwise:
 #   versions  JSON list for a job matrix, lowest first
 #   lowest    the lowest of them, for jobs that run on one version only
-#   runtimes  JSON list of those with a Salo runtime (evolution-cms/salo2
-#             runtimes/<php>*), which the Docker images are built on
+#   runtimes  JSON list of those with a runtime the Docker images are built on:
+#             evolution-cms/salo2 runtimes/<php>* for Apache and nginx,
+#             .github/docker/frankenphp for FrankenPHP
 set -eu
 
 tree=${1:-.}

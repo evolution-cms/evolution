@@ -1,7 +1,7 @@
 #!/usr/bin/env bash
 # Serves ht.access (as the root .htaccess, with the shipped per-directory .htaccess files) in a
-# stock Apache and ng.inx in a stock nginx, and asks both for the paths below. Where the tree has
-# worker.Caddyfile, a stock FrankenPHP is asked too. Unit tests only read the rules; this is what the
+# stock Apache and ng.inx in a stock nginx, and asks both for the paths below. A stock FrankenPHP is
+# asked too, with frankenphp/Caddyfile and, where the tree has it, worker.Caddyfile. Unit tests only read the rules; this is what the
 # servers make of them.
 #
 #   .github/docker/server-rules/check.sh               # CI
@@ -25,7 +25,7 @@ DOMAIN=example.test
 WORK=$(mktemp -d)
 
 cleanup() {
-    "$DOCKER" rm -f "$NAME-apache" "$NAME-nginx" "$NAME-php" "$NAME-frankenphp" > /dev/null 2>&1 || true
+    "$DOCKER" rm -f "$NAME-apache" "$NAME-nginx" "$NAME-php" "$NAME-frankenphp" "$NAME-worker" > /dev/null 2>&1 || true
     "$DOCKER" network rm "$NAME" > /dev/null 2>&1 || true
     rm -rf "${WORK:?}"
 }
@@ -54,6 +54,9 @@ closed=(
     assets/export/probe.png
     assets/import/probe.png
     core/probe.png
+    core/database/probe.sqlite
+    core/custom/.env
+    composer.json
 )
 # OAuth discovery documents: a file is served as JSON, without one the CMS answers.
 json=(
@@ -69,14 +72,20 @@ cms=(
 )
 # Everything else there is static.
 served+=(.well-known/security.txt .well-known/acme-challenge/Ab-9_x)
-nginx_closed=(.well-known/oauth-probe.php .well-known/oauth-probe.sql .well-known/oauth-dir/.env)
+# ht.access leaves these to the server, the other configurations refuse them.
+closed_but_apache=(
+    .well-known/oauth-probe.php
+    .well-known/oauth-probe.sql
+    .well-known/oauth-dir/.env
+    .well-known/.git/config
+)
 
 site=$WORK/site
 mkdir -p "$site"
 # The shipped files of the closed areas (.htaccess, index.html, siteManager.php) take part as on a site.
 (cd "$ROOT" && tar -cf - assets/cache assets/backup assets/export assets/import) | tar -C "$site" -xf -
 cp "$ROOT/ht.access" "$site/.htaccess"
-for path in "${served[@]}" "${closed[@]}" "${json[@]}" "${nginx_closed[@]}"; do
+for path in "${served[@]}" "${closed[@]}" "${json[@]}" "${closed_but_apache[@]}"; do
     mkdir -p "$site/$(dirname "$path")"
     printf 'EVO-PROBE:%s\n' "$path" > "$site/$path"
 done
@@ -133,14 +142,21 @@ put_file "$NAME-nginx" /etc/nginx/site.key "$WORK/site.key"
 put_file "$NAME-nginx" /etc/nginx/conf.d/default.conf "$WORK/site.conf"
 "$DOCKER" exec "$NAME-nginx" sh -c 'nginx -t -q && nginx -s reload'
 
-frankenphp_port=
+caddy=()      # names of the FrankenPHP containers
+caddy_ports=()
+start_frankenphp() { # name Caddyfile
+    "$DOCKER" create --name "$NAME-$1" -p 127.0.0.1::80 "$FRANKENPHP_IMAGE" \
+        --config /etc/evo.Caddyfile --adapter caddyfile > /dev/null
+    cp "$2" "$WORK/evo.Caddyfile"
+    tar -C "$WORK" --transform 's|^|etc/|' -cf - evo.Caddyfile | "$DOCKER" cp - "$NAME-$1:/"
+    tar -C "$site" --transform 's|^\.|var/www/html|' -cf - . | "$DOCKER" cp - "$NAME-$1:/"
+    "$DOCKER" start "$NAME-$1" > /dev/null
+    caddy+=("$1")
+    caddy_ports+=("$("$DOCKER" port "$NAME-$1" 80/tcp | head -n1 | sed 's/.*://')")
+}
+start_frankenphp frankenphp "$ROOT/.github/docker/frankenphp/Caddyfile"
 if [ -f "$ROOT/.github/docker/worker.Caddyfile" ]; then
-    "$DOCKER" create --name "$NAME-frankenphp" -p 127.0.0.1::80 "$FRANKENPHP_IMAGE" \
-        --config /etc/evo-worker.Caddyfile --adapter caddyfile > /dev/null
-    tar -C "$ROOT/.github/docker" --transform 's|^|etc/evo-|' -cf - worker.Caddyfile | "$DOCKER" cp - "$NAME-frankenphp:/"
-    tar -C "$site" --transform 's|^\.|var/www/html|' -cf - . | "$DOCKER" cp - "$NAME-frankenphp:/"
-    "$DOCKER" start "$NAME-frankenphp" > /dev/null
-    frankenphp_port=$("$DOCKER" port "$NAME-frankenphp" 80/tcp | head -n1 | sed 's/.*://')
+    start_frankenphp worker "$ROOT/.github/docker/worker.Caddyfile"
 fi
 
 apache_port=$("$DOCKER" port "$NAME-apache" 80/tcp | head -n1 | sed 's/.*://')
@@ -170,24 +186,27 @@ probe() { # server url path expectation
 
 probe_all() { # path expectation
     probe "" "http://127.0.0.1:$apache_port" "$1" "$2" apache
-    probe_nginx "$1" "$2"
-    if [ -n "$frankenphp_port" ]; then
-        probe "" "http://127.0.0.1:$frankenphp_port" "$1" "$2" frankenphp
-    fi
+    probe_others "$1" "$2"
 }
-probe_nginx() { probe "--resolve $DOMAIN:$nginx_port:127.0.0.1" "https://$DOMAIN:$nginx_port" "$1" "$2" nginx; }
+probe_others() { # path expectation
+    local i
+    probe "--resolve $DOMAIN:$nginx_port:127.0.0.1" "https://$DOMAIN:$nginx_port" "$1" "$2" nginx
+    for i in "${!caddy[@]}"; do
+        probe "" "http://127.0.0.1:${caddy_ports[$i]}" "$1" "$2" "${caddy[$i]}"
+    done
+}
 
 for path in "${served[@]}"; do probe_all "$path" served; done
 for path in "${json[@]}"; do probe_all "$path" json; done
 for path in "${cms[@]}"; do probe_all "$path" cms; done
 for path in "${closed[@]}"; do probe_all "$path" closed; done
-for path in "${nginx_closed[@]}"; do probe_nginx "$path" closed; done
+for path in "${closed_but_apache[@]}"; do probe_others "$path" closed; done
 
 if [ "$failures" -gt 0 ]; then
     echo "$failures probe(s) failed" >&2
     "$DOCKER" logs "$NAME-apache" 2>&1 | tail -n 20 >&2
     "$DOCKER" logs "$NAME-nginx" 2>&1 | tail -n 20 >&2
-    [ -z "$frankenphp_port" ] || "$DOCKER" logs "$NAME-frankenphp" 2>&1 | tail -n 20 >&2
+    for name in "${caddy[@]}"; do "$DOCKER" logs "$NAME-$name" 2>&1 | tail -n 20 >&2; done
     exit 1
 fi
 echo "All probes passed."
