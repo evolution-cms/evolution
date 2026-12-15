@@ -5,7 +5,7 @@ Two Evolution CMS nodes (`php1`, `php2`) behind a round-robin nginx
 the PHP sessions (`redis`), and the folders below. Runs on demand in
 `.github/workflows/cluster.yml` (Actions -> Cluster -> Run workflow).
 
-The node image is the published one: `.github/docker/Dockerfile` on a Salo
+The node image is the published one: `.github/docker/Dockerfile` on the
 apache runtime, with phpredis (and exif, where missing) added by
 `Dockerfile.runtime`. The site is
 installed once into `build/` and that installed release is baked into the
@@ -105,14 +105,14 @@ jobs keep their output as artifacts (`cluster-smoke-<mode>`,
 
 ## Running it locally
 
-From the repository root, with Docker and a clone of
-`evolution-cms/salo2`:
+From the repository root, with Docker:
 
 ```sh
 export PHP_VERSION=8.4 CLUSTER_PORT=8080 EVO_SESSION=1
 COMPOSE=.github/docker/cluster/docker-compose.yml
 
-docker build -t evo-salo-runtime:${PHP_VERSION}-apache ../salo2/runtimes/${PHP_VERSION}
+docker build -t evo-runtime:${PHP_VERSION}-apache --build-arg PHP_VERSION=${PHP_VERSION} \
+    -f .github/docker/apache/Dockerfile .github/docker
 docker compose -f $COMPOSE --profile install build installer
 docker compose -f $COMPOSE up -d --wait pgsql redis
 bash .github/docker/cluster/prepare.sh

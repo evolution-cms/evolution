@@ -16,7 +16,7 @@ on:
   workflow_dispatch:
     inputs:
       php:
-        description: 'PHP version of the nodes (a Salo apache runtime; one the tree supports)'
+        description: 'PHP version of the nodes (one the tree supports)'
         type: choice
         default: '8.4'
         options: ['8.3', '8.4', '8.5']
@@ -41,9 +41,6 @@ concurrency:
   cancel-in-progress: true
 
 env:
-  # Same runtime recipes as .github/workflows/build.yml.
-  SALO2_REPO: https://github.com/evolution-cms/salo2
-  SALO2_REF: master
   PHP_VERSION: ${{ inputs.php || '8.4' }}
   CLUSTER_PORT: 8080
   COMPOSE: .github/docker/cluster/docker-compose.yml
@@ -77,15 +74,10 @@ jobs:
             echo "EVO_SESSION=1" >> "$GITHUB_ENV"
           fi
 
-      - name: Build the Salo runtime image
+      - name: Build the runtime image
         run: |
-          git clone --depth 1 --branch "$SALO2_REF" "$SALO2_REPO" /tmp/salo2
-          recipe="/tmp/salo2/runtimes/${PHP_VERSION}"
-          test -d "$recipe" || {
-            echo "::error::salo2 has no apache runtime for PHP ${PHP_VERSION}"
-            exit 1
-          }
-          docker build -t "evo-salo-runtime:${PHP_VERSION}-apache" "$recipe"
+          docker build -t "evo-runtime:${PHP_VERSION}-apache" --build-arg "PHP_VERSION=${PHP_VERSION}" \
+            -f .github/docker/apache/Dockerfile .github/docker
 
       - name: Add phpredis to the runtime
         run: docker compose -f "$COMPOSE" --profile install build installer
