@@ -225,13 +225,14 @@ it('serves the static well-known files of nginx without PHP source, dumps or dot
 
 it('lets the CMS answer for an OAuth discovery document that is not a file', function () {
     preg_match('#location \^~ /\.well-known/ \{(.*?)\n    \}#s', evoFile('ng.inx'), $block);
-    expect($block[1] ?? '')->toMatch('#location /\.well-known/oauth- \{\s+default_type application/json;\s+try_files \$uri @rewrite;\s+\}#');
+    expect($block[1] ?? '')->toMatch('#location /\.well-known/oauth- \{\s+types \{ \}\s+default_type application/json;\s+try_files \$uri @rewrite;\s+\}#');
 
-    // Both rules must come before the one that ends rewriting for the folder.
+    // Both rules must come before the one that ends rewriting for the folder. PHP keeps its own type.
     expect(evoFile('ht.access'))->toContain(<<<'RULES'
         RewriteCond %{REQUEST_FILENAME} !-f
         RewriteRule ^(\.well-known/oauth-.*)$ index.php?q=$1 [L,QSA]
-        RewriteRule ^\.well-known/oauth-[^.]*$ - [T=application/json,L]
+        RewriteCond %{REQUEST_URI} !\.(php\d?|phtml|phar|inc)(\.|/|$) [NC]
+        RewriteRule ^\.well-known/oauth- - [T=application/json,L]
         RewriteRule ^\.well-known/ - [L]
         RULES);
 });

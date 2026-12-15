@@ -8,9 +8,8 @@
 #   DOCKER=docker.exe .github/docker/server-rules/check.sh
 #
 # Each probe file holds its own marker. "served" means 200 with that marker; "closed" means any
-# other status and no marker. nginx answers a closed path with error_page -> index.php, which has
-# no PHP backend here, so its status is a 5xx rather than the 404 a live site shows. "cms" means the
-# front controller got the path: its marker, or for nginx the query it would have been called with.
+# other status and no marker. "json" means served as application/json. "cms" means there is no such
+# file and the front controller, a stand-in for a package's route, answered 200 with its JSON.
 set -euo pipefail
 # Git Bash would rewrite arguments such as -subj /CN=... into Windows paths.
 export MSYS_NO_PATHCONV=1
@@ -18,6 +17,7 @@ export MSYS_NO_PATHCONV=1
 DOCKER=${DOCKER:-docker}
 HTTPD_IMAGE=${HTTPD_IMAGE:-httpd:2.4}
 NGINX_IMAGE=${NGINX_IMAGE:-nginx:1.27-alpine}
+PHP_IMAGE=${PHP_IMAGE:-php:8.4-fpm-alpine}
 FRANKENPHP_IMAGE=${FRANKENPHP_IMAGE:-dunglas/frankenphp:php8.4}
 ROOT=$(cd "$(dirname "$0")/../../.." && pwd)
 NAME=evo-server-rules-$$
@@ -25,7 +25,8 @@ DOMAIN=example.test
 WORK=$(mktemp -d)
 
 cleanup() {
-    "$DOCKER" rm -f "$NAME-apache" "$NAME-nginx" "$NAME-frankenphp" > /dev/null 2>&1 || true
+    "$DOCKER" rm -f "$NAME-apache" "$NAME-nginx" "$NAME-php" "$NAME-frankenphp" > /dev/null 2>&1 || true
+    "$DOCKER" network rm "$NAME" > /dev/null 2>&1 || true
     rm -rf "${WORK:?}"
 }
 trap cleanup EXIT
@@ -58,10 +59,13 @@ closed=(
 json=(
     .well-known/oauth-probe
     .well-known/oauth-protected-resource/probe/file
+    .well-known/oauth-protected-resource/api/v1.2/mcp        # a dot inside the path
+    .well-known/oauth-protected-resource/api/v1.2.js         # and one that looks like an extension
 )
 cms=(
     .well-known/oauth-authorization-server
     .well-known/oauth-protected-resource/mcp/content
+    .well-known/oauth-protected-resource/api/v2.0/mcp
 )
 # Everything else there is static.
 served+=(.well-known/security.txt .well-known/acme-challenge/Ab-9_x)
@@ -76,9 +80,23 @@ for path in "${served[@]}" "${closed[@]}" "${json[@]}" "${nginx_closed[@]}"; do
     mkdir -p "$site/$(dirname "$path")"
     printf 'EVO-PROBE:%s\n' "$path" > "$site/$path"
 done
-# Apache has no PHP here and sends the source, marker included; FrankenPHP runs it as a worker.
 cat > "$site/index.php" <<'PHP'
-<?php while (frankenphp_handle_request(static function () { echo 'EVO-PROBE:index.php'; })) {}
+<?php
+$answer = static function (): void {
+    $path = strtok($_SERVER['REQUEST_URI'], '?');
+    if (preg_match('#^/\.well-known/oauth-(authorization-server|protected-resource/(mcp/content|api/v2\.0/mcp))$#', $path)) {
+        header('Content-Type: application/json');
+        echo json_encode(['cms' => $path], JSON_UNESCAPED_SLASHES);
+        return;
+    }
+    http_response_code(404);
+};
+if ($_SERVER['FRANKENPHP_WORKER'] ?? false) {
+    while (frankenphp_handle_request($answer)) {
+    }
+} else {
+    $answer();
+}
 PHP
 
 (cd "$WORK" && openssl req -x509 -newkey rsa:2048 -nodes -days 1 -subj "/CN=$DOMAIN" \
@@ -87,23 +105,28 @@ sed -e "s|{domain_path}|srv/site|g" \
     -e "s|{log_path}|var/log/nginx|g" \
     -e "s|{ssl_cert}|etc/nginx/site.crt|g" \
     -e "s|{ssl_key}|etc/nginx/site.key|g" \
-    -e "s|{php_backend}|127.0.0.1:9000|g" \
+    -e "s|{php_backend}|$NAME-php:9000|g" \
     -e "s|{public_path}|srv/site|g" \
     -e "s|{domain}|$DOMAIN|g" \
-    -e 's|^    add_header X-Frame-Options .*|&\n    add_header X-Evo-Query "$args" always;|' \
     "$ROOT/ng.inx" > "$WORK/site.conf"
 
 # Files go in through stdin, so the script needs no bind mount and runs the same from Git Bash.
 put_tree() { (cd "$site" && tar -cf - .) | "$DOCKER" exec -i "$1" sh -c "mkdir -p '$2' && tar -C '$2' -xf -"; }
 put_file() { "$DOCKER" exec -i "$1" sh -c "cat > '$2'" < "$3"; }
 
-"$DOCKER" run -d --name "$NAME-apache" -p 127.0.0.1::80 "$HTTPD_IMAGE" > /dev/null
+"$DOCKER" network create "$NAME" > /dev/null
+"$DOCKER" run -d --name "$NAME-php" --network "$NAME" "$PHP_IMAGE" > /dev/null
+put_tree "$NAME-php" /srv/site
+put_tree "$NAME-php" /usr/local/apache2/htdocs
+
+"$DOCKER" run -d --name "$NAME-apache" --network "$NAME" -p 127.0.0.1::80 "$HTTPD_IMAGE" > /dev/null
 put_tree "$NAME-apache" /usr/local/apache2/htdocs
-"$DOCKER" exec "$NAME-apache" sh -c '
-    sed -i -e "s/^#\(LoadModule rewrite_module\)/\1/" -e "s/AllowOverride None/AllowOverride All/" conf/httpd.conf &&
+"$DOCKER" exec -e PHP_BACKEND="$NAME-php:9000" "$NAME-apache" sh -c '
+    sed -i -e "s/^#\(LoadModule \(rewrite\|proxy\|proxy_fcgi\)_module\)/\1/" -e "s/AllowOverride None/AllowOverride All/" conf/httpd.conf &&
+    printf "<FilesMatch \"\\\\.php$\">\nSetHandler \"proxy:fcgi://%s\"\n</FilesMatch>\n" "$PHP_BACKEND" >> conf/httpd.conf &&
     httpd -t && httpd -k graceful'
 
-"$DOCKER" run -d --name "$NAME-nginx" -p 127.0.0.1::443 "$NGINX_IMAGE" > /dev/null
+"$DOCKER" run -d --name "$NAME-nginx" --network "$NAME" -p 127.0.0.1::443 "$NGINX_IMAGE" > /dev/null
 put_tree "$NAME-nginx" /srv/site
 put_file "$NAME-nginx" /etc/nginx/site.crt "$WORK/site.crt"
 put_file "$NAME-nginx" /etc/nginx/site.key "$WORK/site.key"
@@ -126,16 +149,15 @@ sleep 2
 
 failures=0
 probe() { # server url path expectation
-    local body status type query
-    body=$(curl -sk --max-time 10 -w '\n%header{x-evo-query}\n%{content_type}\n%{http_code}' $1 "$2/$3" || true)
+    local body status type
+    body=$(curl -sk --max-time 10 -w '\n%{content_type}\n%{http_code}' $1 "$2/$3" || true)
     status=${body##*$'\n'} body=${body%$'\n'*}
-    type=${body##*$'\n'} body=${body%$'\n'*}
-    query=${body##*$'\n'}
+    type=${body##*$'\n'}
     if [ "$4" = served ] && [ "$status" = 200 ] && [[ "$body" == *"EVO-PROBE:$3"* ]]; then
         result=ok
     elif [ "$4" = json ] && [ "$status" = 200 ] && [[ "$type" == application/json* ]] && [[ "$body" == *"EVO-PROBE:$3"* ]]; then
         result=ok
-    elif [ "$4" = cms ] && { [[ "$body" == *"EVO-PROBE:index.php"* ]] || [[ "$query" == "q=/$3&"* ]]; }; then
+    elif [ "$4" = cms ] && [ "$status" = 200 ] && [[ "$type" == application/json* ]] && [[ "$body" == "{\"cms\":\"/$3\"}"* ]]; then
         result=ok
     elif [ "$4" = closed ] && [ "$status" != 200 ] && [[ "$body" != *"EVO-PROBE:"* ]]; then
         result=ok

@@ -16,9 +16,10 @@
         not path /.well-known/*
     }
     respond @dotfiles 404
-    # OAuth discovery documents have no extension: a file is served as JSON. Without one the CMS answers, as for any path.
+    # OAuth discovery documents: a file is served as JSON. Without one the CMS answers, as for any path.
     @oauthDocument {
-        path_regexp ^/\.well-known/oauth-[^.]*$
+        path /.well-known/oauth-*
+        not path_regexp (?i)\.(php\d?|phtml|phar|inc)(\.|/|$)
         file
     }
     header @oauthDocument Content-Type application/json
