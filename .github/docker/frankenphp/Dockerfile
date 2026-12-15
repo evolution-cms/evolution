@@ -30,6 +30,6 @@ RUN apt-get update && apt-get install -y \
     && rm -rf /var/lib/apt/lists/*
 
 ADD php.ini /usr/local/etc/php/conf.d/40-custom.ini
-ADD Caddyfile /etc/frankenphp/Caddyfile
+ADD frankenphp/Caddyfile /etc/frankenphp/Caddyfile
 
 EXPOSE 80

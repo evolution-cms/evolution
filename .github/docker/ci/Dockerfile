@@ -2,10 +2,10 @@
 # PostgreSQL paths of install/cli-install.php get the same coverage the sqlite
 # build (.github/workflows/build.yml) already gives the sqlite one.
 #
-# php:<version>-cli, not one of the Salo runtimes: the checks here are the
+# php:<version>-cli, not one of the web server runtimes: the checks here are the
 # installer, the migrations and the seeded data, and the built in web server is
 # enough to prove the installed site answers. Which web server serves it is what
-# the Salo images in .github/docker/Dockerfile are for.
+# the images in .github/docker/Dockerfile are for.
 ARG PHP_VERSION=8.3
 FROM php:${PHP_VERSION}-cli
 

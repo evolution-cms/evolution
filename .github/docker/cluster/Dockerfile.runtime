@@ -1,8 +1,8 @@
-# The Salo runtime of .github/docker/Dockerfile plus what a cluster needs and a
+# The apache runtime of .github/docker/Dockerfile plus what a cluster needs and a
 # single node does not: phpredis, so sessions can live in Redis and every node
 # behind the balancer sees the same one. exif too where the runtime lacks it:
 # trees that do not ship core/vendor install it here, and their lock needs it.
-ARG BASE_IMAGE=evo-salo-runtime:8.4-apache
+ARG BASE_IMAGE=evo-runtime:8.4-apache
 FROM ${BASE_IMAGE}
 
 ARG PHPREDIS_VERSION=6.2.0
