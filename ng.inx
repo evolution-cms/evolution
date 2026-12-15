@@ -168,10 +168,11 @@ server {
     # source, no dump, no dotfile below it.
     location ^~ /.well-known/ {
         allow all;
-        # OAuth discovery documents (RFC 8414, RFC 9728) have no extension: a
-        # file is served as JSON, and without one the CMS answers, so a package
-        # can route them. Nested and without `^~`, so the two rules below apply.
+        # OAuth discovery documents (RFC 8414, RFC 9728): a file is served as
+        # JSON whatever its name ends with, and without one the CMS answers, so a
+        # package can route them. No `^~` here, so the two rules below apply.
         location /.well-known/oauth- {
+            types { }
             default_type application/json;
             try_files $uri @rewrite;
         }

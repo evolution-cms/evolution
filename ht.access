@@ -39,11 +39,12 @@ RewriteEngine On
 Options -Indexes
 
 # Allow .well-known directory (for SSL, domain verification, etc.) blocking other dotfiles and dotfolders at any level
-# except that OAuth discovery documents (RFC 8414, RFC 9728), which have no extension, come from the CMS
-# when there is no such file, so a package can route them, and are served as JSON when there is one
+# except that OAuth discovery documents (RFC 8414, RFC 9728) come from the CMS when there is no such file,
+# so a package can route them, and are served as JSON when there is one, never PHP source
 RewriteCond %{REQUEST_FILENAME} !-f
 RewriteRule ^(\.well-known/oauth-.*)$ index.php?q=$1 [L,QSA]
-RewriteRule ^\.well-known/oauth-[^.]*$ - [T=application/json,L]
+RewriteCond %{REQUEST_URI} !\.(php\d?|phtml|phar|inc)(\.|/|$) [NC]
+RewriteRule ^\.well-known/oauth- - [T=application/json,L]
 RewriteRule ^\.well-known/ - [L]
 RewriteCond %{REQUEST_URI} (^|/)\. [NC]
 RewriteRule .* - [F,L]
