@@ -16,6 +16,12 @@
         not path /.well-known/*
     }
     respond @dotfiles 404
+    # OAuth discovery documents have no extension: a file is served as JSON. Without one the CMS answers, as for any path.
+    @oauthDocument {
+        path_regexp ^/\.well-known/oauth-[^.]*$
+        file
+    }
+    header @oauthDocument Content-Type application/json
     @fragments path_regexp fragments (?i)\.(sql|sqlite|db|log|bak|old|orig|save|swp|swo|tpl|inc|ini|env|dist|example|yml|yaml|lock|tar)(\.(gz|bz2|xz|zip|tgz))?$
     respond @fragments 404
     @assetScripts path_regexp assetScripts (?i)^/assets/.*\.php(?:/|$)
