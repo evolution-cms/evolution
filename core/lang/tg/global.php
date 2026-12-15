@@ -357,6 +357,7 @@ $_lang["editor_css_path_message"] = 'Роҳи файли CSS-ро барои м�
 $_lang["editor_css_path_title"] = 'Роҳи файли CSS';
 $_lang["element"] = 'Унсур';
 $_lang["element_categories"] = 'Намуди якҷоя';
+$_lang["elements_from_extensions"] = 'Аз ҷониби тавсеаҳо пешниҳодшуда';
 $_lang["element_filter_msg"] = 'Барои полоиши рӯйхат ин ҷо нависед';
 $_lang["element_management"] = 'Идоракунии унсурҳо';
 $_lang["element_name"] = 'Номи унсур';

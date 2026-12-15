@@ -331,6 +331,7 @@ $_lang["editor_css_path_message"] = 'Digite o caminho para o ficheiro CSS que qu
 $_lang["editor_css_path_title"] = 'Caminho para o ficheiro CSS:';
 $_lang["element"] = 'Recurso';
 $_lang["element_categories"] = 'Vista combinada';
+$_lang["elements_from_extensions"] = 'Fornecidos por extensões';
 $_lang["element_management"] = 'Gerir Recursos';
 $_lang["element_name"] = 'Nome do Recurso';
 $_lang["element_selector_msg"] = 'Seleccione o(s) recurso(s) na lista abaixo e clique no botão \'Inserir\'.';

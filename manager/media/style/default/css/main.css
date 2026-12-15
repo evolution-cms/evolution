@@ -149,7 +149,7 @@ div#tabCategory.tab-page ul li ul li { padding-top: 7px; padding-bottom: 7px; }
 .btnCell { width: 6em; text-align: right; padding-right: 1rem; }
 .mainCell > span { display: block }
 /* Manage elements general styles */
-a.man_el_name { display: block; padding: .1em 0 .1em 1.25rem; }
+.man_el_name { display: block; padding: .1em 0 .1em 1.25rem; }
 a.man_el_name:hover { text-decoration: none; }
 .lockCell + .mainCell a.man_el_name { padding-left: 0 !important; }
 .lockCell + .mainCell a.man_el_name:before { display: none; }
@@ -168,7 +168,7 @@ ul.elements_buttonbar li { display: table-cell; padding: 0 !important; width: 2e
 ul.elements_buttonbar li a { display: inline-flex; align-items: center; justify-content: center; width: 2em; height: 1.75rem; padding: 0; margin: 1px; min-width: 22px; }
 ul.elements_buttonbar .evo-icon { font-size: 1rem; padding: 0; margin: 0; }
 /* Checkbox "Icons" */
-.noicons.tab-page ul li ul li a:before, .noicons .elements_description a > i.evo-icon:first-child { display: none !important; }
+.noicons.tab-page ul li ul li a:before, .noicons .man_el_name > i:first-child, .noicons .man_el_name > svg:first-child { display: none !important; }
 /* View-dependent styles */
 /* List-view */
 .resourceTable.list li { }
@@ -177,7 +177,7 @@ ul.elements_buttonbar .evo-icon { font-size: 1rem; padding: 0; margin: 0; }
 .resourceTable.inline ul.elements { margin: 0 !important; }
 .resourceTable.inline ul.elements > li { float: left; margin: 10px 10px 0 0 !important; padding: 0 !important; border: 1px dotted #dedede; }
 .resourceTable.inline ul.elements_buttonbar { margin: 0 5px 0 0 !important; }
-.resourceTable.inline a.man_el_name { padding: 5px 10px; }
+.resourceTable.inline .man_el_name { padding: 5px 10px; }
 .resourceTable.inline ul.elements > li:hover { border: 1px solid #aaa }
 /* Flex-view */
 .resourceTable.flex ul.elements { -webkit-column-gap: 10px; -moz-column-gap: 10px; -o-column-gap: 10px; column-gap: 10px; }

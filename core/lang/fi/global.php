@@ -331,6 +331,7 @@ $_lang["editor_css_path_message"] = 'Syötä polku sisältöeditorissa käyttäm
 $_lang["editor_css_path_title"] = 'Polku CSS-tiedostoon:';
 $_lang["element"] = 'Elementti';
 $_lang["element_categories"] = 'Yhdistetty näkymä';
+$_lang["elements_from_extensions"] = 'Laajennusten tarjoamat';
 $_lang["element_management"] = 'Elementit';
 $_lang["element_name"] = 'Elementin nimi';
 $_lang["element_selector_msg"] = 'Valitse elementit alapuolella olevasta listasta ja paina \'Tuo\' painiketta.';

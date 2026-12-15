@@ -3,6 +3,7 @@
 use EvolutionCMS\Models;
 use EvolutionCMS\Controllers\AbstractResources;
 use EvolutionCMS\Interfaces\ManagerTheme\TabControllerInterface;
+use EvolutionCMS\Support\ExtensionElements;
 use Illuminate\Support\Collection;
 use Illuminate\Database\Eloquent;
 
@@ -61,6 +62,7 @@ class Modules extends AbstractResources implements TabControllerInterface
         return array_merge([
             'categories' => $this->parameterCategories(),
             'outCategory' => $this->parameterOutCategory(),
+            'extensionItems' => $this->parameterExtensionItems(),
             'action' => $this->parameterActionName()
         ], $params);
     }
@@ -88,6 +90,18 @@ class Modules extends AbstractResources implements TabControllerInterface
                 return $builder->lockedView()->allowedForRole($roleId);
             })->orderBy('rank', 'ASC')
             ->get();
+    }
+
+    protected function parameterExtensionItems() : Collection
+    {
+        $core = $this->managerTheme->getCore();
+
+        return ExtensionElements::modules(
+            $core,
+            (int) get_by_key($_SESSION, 'mgrRole', 0),
+            (bool) $core->hasPermission('exec_module'),
+            (string) csrf_token()
+        );
     }
 
     protected function parameterActionName() : string

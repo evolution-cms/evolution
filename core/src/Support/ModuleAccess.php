@@ -106,6 +106,34 @@ class ModuleAccess
     }
 
     /**
+     * File-based modules a role may open: what the Modules menu and the Elements page list.
+     *
+     * @param int $roleId
+     * @param array $modules Core::$modulesFromFile.
+     * @return array The same entries, without hidden and restricted ones.
+     */
+    public static function listedFileModules(int $roleId, array $modules): array
+    {
+        return array_filter(
+            $modules,
+            static fn (array $module): bool => empty($module['properties']['hidden'])
+                && self::canRunFileModule($roleId, $module)
+        );
+    }
+
+    /**
+     * @param array $module Entry from Core::$modulesFromFile.
+     * @param string $token CSRF token: action 112 executes the module, so its link is verified.
+     * @return string Address relative to the manager.
+     */
+    public static function fileModuleUrl(array $module, string $token): string
+    {
+        return !empty($module['properties']['routes'])
+            ? 'modules/' . $module['id']
+            : 'index.php?a=112&_token=' . $token . '&id=' . $module['id'];
+    }
+
+    /**
      * Default role restriction for a bundled module, by module name.
      *
      * @param string $moduleName

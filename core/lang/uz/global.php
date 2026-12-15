@@ -357,6 +357,7 @@ $_lang["editor_css_path_message"] = 'Muharrirda ishlatmoqchi boʻlgan CSS faylin
 $_lang["editor_css_path_title"] = 'CSS fayliga yoʻl';
 $_lang["element"] = 'Element';
 $_lang["element_categories"] = 'Birlashtirilgan koʻrinish';
+$_lang["elements_from_extensions"] = 'Kengaytmalar taqdim etgan';
 $_lang["element_filter_msg"] = 'Roʻyxatni filtrlash uchun shu yerga yozing';
 $_lang["element_management"] = 'Elementlarni boshqarish';
 $_lang["element_name"] = 'Element nomi';

@@ -345,6 +345,7 @@ $_lang["editor_css_path_message"] = 'Geef het pad op naar het CSS-bestand dat u 
 $_lang["editor_css_path_title"] = 'Pad naar CSS-bestand';
 $_lang["element"] = 'Element';
 $_lang["element_categories"] = 'Gecombineerde weergave';
+$_lang["elements_from_extensions"] = 'Geleverd door extensies';
 $_lang["element_filter_msg"] = 'Zoek in lijst';
 $_lang["element_management"] = 'Elementen beheren';
 $_lang["element_name"] = 'Element naam';

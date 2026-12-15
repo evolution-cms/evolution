@@ -3,6 +3,7 @@
 use EvolutionCMS\Models;
 use EvolutionCMS\Controllers\AbstractResources;
 use EvolutionCMS\Interfaces\ManagerTheme\TabControllerInterface;
+use EvolutionCMS\Support\ExtensionElements;
 use Illuminate\Support\Collection;
 use Illuminate\Database\Eloquent;
 
@@ -59,7 +60,8 @@ class Plugins extends AbstractResources implements TabControllerInterface
 
         return array_merge([
             'categories' => $this->parameterCategories(),
-            'outCategory' => $this->parameterOutCategory()
+            'outCategory' => $this->parameterOutCategory(),
+            'extensionItems' => ExtensionElements::plugins(evo()['events']->getRawListeners())
         ], $params);
     }
 

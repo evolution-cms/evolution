@@ -345,6 +345,7 @@ $_lang["editor_css_path_message"] = 'Ingresa la dirección a tu archivo CSS que 
 $_lang["editor_css_path_title"] = 'Dirección del archivo CSS:';
 $_lang["element"] = 'Elemento';
 $_lang["element_categories"] = 'Vista combinada';
+$_lang["elements_from_extensions"] = 'Proporcionados por extensiones';
 $_lang["element_filter_msg"] = 'Type here to filter list';
 $_lang["element_management"] = 'Administrar Elementos';
 $_lang["element_name"] = 'Nombre de Elemento';
