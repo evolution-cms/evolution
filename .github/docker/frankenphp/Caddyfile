@@ -1,0 +1,65 @@
+# The default mode of the FrankenPHP image.
+{
+    frankenphp
+    # The container is reached over plain HTTP; TLS is whatever fronts it.
+    auto_https off
+}
+
+:80 {
+    root * /var/www/html
+    encode zstd gzip
+
+    # Caddy sorts directives by its own order, where rewrite runs before respond: the deny rules would
+    # then be testing "/index.php" instead of the requested path. "route" keeps the order written here.
+    route {
+        @private path_regexp private (?i)^/(core|views|vendor|tmp)(/|$)|^/(composer\.(json|lock)|phpstan\.neon|publiccode\.yml|AGENTS\.md|README\.md|ht\.access|ng\.inx|config\.php(\.example)?)$
+        respond @private 404
+        @dotfiles {
+            path_regexp dotfiles (^|/)\.
+            not path /.well-known/*
+        }
+        respond @dotfiles 404
+        # /.well-known/ is public, but not PHP or dotfiles below it.
+        @wellKnownPrivate path_regexp wellKnownPrivate (?i)^/\.well-known/(.*/)?(\.|[^/]*\.(php\d?|phtml|phar|inc)(/|$))
+        respond @wellKnownPrivate 404
+        # OAuth discovery documents: a file is served as JSON. Without one the CMS answers, as for any path.
+        @oauthDocument {
+            path /.well-known/oauth-*
+            not path_regexp (?i)\.(php\d?|phtml|phar|inc)(\.|/|$)
+            file
+        }
+        header @oauthDocument Content-Type application/json
+        @fragments path_regexp fragments (?i)\.(sql|sqlite|db|log|bak|old|orig|save|swp|swo|tpl|inc|ini|env|dist|example|yml|yaml|lock|tar)(\.(gz|bz2|xz|zip|tgz))?$
+        respond @fragments 404
+        @assetScripts path_regexp assetScripts (?i)^/assets/.*\.php(?:/|$)
+        respond @assetScripts 404
+        @generated {
+            path /assets/cache /assets/cache/* /assets/backup /assets/backup/* /assets/export /assets/export/* /assets/import /assets/import/*
+            not {
+                path_regexp thumbnails (?i)^/assets/cache/images/.*\.(jpe?g|png|gif|webp|avif|bmp|ico|wbmp)$
+                file
+            }
+        }
+        respond @generated 404
+
+        # What manager/.htaccess does on Apache: a path under /manager/ that is not a file
+        # goes to the manager's front controller, never to the site's. EvoUI serves the
+        # Livewire script and its updates from such routes, in manager mode only.
+        @manager {
+            path /manager/*
+            not file {
+                try_files {path} {path}/index.php {path}/index.html
+            }
+        }
+        rewrite @manager /manager/index.php?{query}
+
+        @notfile {
+            not file {
+                try_files {path} {path}/index.php {path}/index.html
+            }
+        }
+        rewrite @notfile /index.php?q={path}&{query}
+
+        php_server
+    }
+}
