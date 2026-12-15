@@ -201,3 +201,7 @@
 }
 
 #mainMenu.evo-manager-topbar .evo-manager-group-caret { width: 12px; height: 12px; }
+
+/* drag and drop order, media/script/menu-order.js */
+#mainMenu .menu-dragged { opacity: .45; }
+#mainMenu [data-menu-order][hidden] { display: none; }

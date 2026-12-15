@@ -22,6 +22,8 @@ $_style['icon_desktop'] = svg('tabler-device-desktop')->toHtml();
 $_style['icon_user'] = svg('tabler-user-circle')->toHtml();
 $_style['icon_lock'] = svg('tabler-lock')->toHtml();
 $_style['icon_logout'] = svg('tabler-logout')->toHtml();
+$_style['icon_undo'] = svg('tabler-arrow-back-up')->toHtml();
+$_style['icon_users'] = svg('tabler-users')->toHtml();
 $_style['icon_theme'] = svg('tabler-brightness')->toHtml();
 $_style['icon_cogs'] = svg('tabler-settings-cog')->toHtml();
 $_style['icon_sliders'] = svg('tabler-adjustments-horizontal')->toHtml();
@@ -137,6 +139,7 @@ $managerTitle = evo()->getConfig('site_name') . ' - (Evolution CMS Manager)';
                 'expand_tree' => ManagerTheme::getLexicon('expand_tree'),
                 'loading_doc_tree' => ManagerTheme::getLexicon('loading_doc_tree'),
                 'loading_menu' => ManagerTheme::getLexicon('loading_menu'),
+                'menu_order_error' => ManagerTheme::getLexicon('menu_order_error'),
                 'not_deleted' => ManagerTheme::getLexicon('not_deleted'),
                 'unable_set_link' => ManagerTheme::getLexicon('unable_set_link'),
                 'unable_set_parent' => ManagerTheme::getLexicon('unable_set_parent'),
@@ -240,6 +243,7 @@ $managerTitle = evo()->getConfig('site_name') . ' - (Evolution CMS Manager)';
 <input type="hidden" name="sessToken" id="sessTokenInput" value="{{isset($_SESSION['mgrToken']) ? $_SESSION['mgrToken'] : ''}}" />
 <div id="frameset">
     @include('manager::frame.topbar')
+    <script src="@revision(MGR_DIR . '/media/script/menu-order.js')" defer></script>
     <div id="tree">@include('manager::frame.tree')</div>
     <div id="main">
         @if (evo()->getConfig('global_tabs'))

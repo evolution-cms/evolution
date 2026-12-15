@@ -3,6 +3,7 @@
 use EvolutionCMS\Interfaces\ManagerTheme;
 use EvolutionCMS\Interfaces\ManagerThemeInterface;
 use EvolutionCMS\Models\SiteModule;
+use EvolutionCMS\Support\ManagerMenuOrder;
 use EvolutionCMS\Support\ModuleAccess;
 
 class Frame extends AbstractController implements ManagerTheme\PageControllerInterface
@@ -241,6 +242,8 @@ class Frame extends AbstractController implements ManagerTheme\PageControllerInt
             }
         }
 
+        $this->menuOrder();
+
         // Both renderers consume the same final plugin-modified menu.
         $this->parameters['menuItems'] = $this->sitemenu;
 
@@ -335,6 +338,21 @@ class Frame extends AbstractController implements ManagerTheme\PageControllerInt
         }
 
         return '<span class="menu-module-icon" aria-hidden="true">' . $iconHtml . '</span>';
+    }
+
+    /** Puts the final menu in the order the managers gave it. */
+    protected function menuOrder()
+    {
+        $site = ManagerMenuOrder::site();
+        $personal = ManagerMenuOrder::personal((int) ($_SESSION['mgrInternalKey'] ?? 0));
+        $this->sitemenu = ManagerMenuOrder::apply(
+            $this->sitemenu,
+            ManagerMenuOrder::effective($site, $personal),
+            $this->managerTheme->getCore()->modulesFromFile
+        );
+        $this->parameters['menuOrder'] = ['site' => $site !== [], 'personal' => $personal !== []];
+
+        return $this;
     }
 
     protected function menuBars()

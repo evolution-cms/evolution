@@ -568,6 +568,12 @@ $_lang["manager_lockout_message"] = 'Vous êtes déjà connecté au Gestionnaire
 $_lang["manager_permissions"] = 'Autorisations du Gestionnaire';
 $_lang["manager_theme"] = 'Thème du Gestionnaire:';
 $_lang["manager_theme_message"] = 'Sélectionnez le Thème pour le Gestionnaire de Contenu.';
+$_lang["menu_order_error"] = 'L\'ordre du menu n\'a pas été enregistré. Rechargez le gestionnaire et réessayez.';
+$_lang["menu_order_publish"] = 'Utiliser mon ordre du menu pour tous';
+$_lang["menu_order_publish_confirm"] = 'Faire de votre ordre du menu l\'ordre par défaut pour tous les utilisateurs du gestionnaire ? Les utilisateurs qui ont organisé eux-mêmes leur menu conservent leur propre ordre.';
+$_lang["menu_order_reset"] = 'Réinitialiser mon ordre du menu';
+$_lang["menu_order_reset_site"] = 'Réinitialiser l\'ordre du menu du site';
+$_lang["menu_order_reset_site_confirm"] = 'Supprimer l\'ordre du menu défini pour tous les utilisateurs du gestionnaire ?';
 $_lang["meta_keywords"] = 'Balises META et mots-clés';
 $_lang["metatag_intro"] = 'Sur cette page, vous pouvez supprimer, créer ou modifier des balises META. Pour associer des balises META à des Ressources, sélectionnez l\'onglet <u>Mots-clés</u> lors de l\'édition de la Ressource, et sélectionnez les balises META et les mots-clés adéquats. Pour ajouter une nouvelle balise, entrez son nom et sa valeur, puis cliquez sur le bouton «Ajouter la balise». Pour modifier une balise, cliquez sur son nom dans la grille de données.';
 $_lang["metatag_notice"] = 'Merci de consulter le <a href="http://www.html-reference.com/META.htm" target="_blank">Guide de référence HTML</a> pour plus d\'informations. Liste non exhaustive.';

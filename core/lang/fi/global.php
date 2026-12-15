@@ -565,6 +565,12 @@ $_lang["manager_lockout_message"] = 'Olet kirjautuneena ylläpitoon. Jos haluat 
 $_lang["manager_permissions"] = 'Ylläpidon käyttöoikeudet';
 $_lang["manager_theme"] = 'Ylläpidon ulkoasu:';
 $_lang["manager_theme_message"] = 'Valitse ylläpidon ulkoasu.';
+$_lang["menu_order_error"] = 'Valikon järjestystä ei tallennettu. Lataa ylläpito uudelleen ja yritä uudelleen.';
+$_lang["menu_order_publish"] = 'Käytä valikkojärjestystäni kaikille';
+$_lang["menu_order_publish_confirm"] = 'Asetetaanko valikkojärjestyksesi oletukseksi kaikille ylläpidon käyttäjille? Käyttäjät, jotka ovat itse järjestäneet valikon, säilyttävät oman järjestyksensä.';
+$_lang["menu_order_reset"] = 'Nollaa oma valikkojärjestykseni';
+$_lang["menu_order_reset_site"] = 'Nollaa sivuston valikkojärjestys';
+$_lang["menu_order_reset_site_confirm"] = 'Poistetaanko kaikille ylläpidon käyttäjille asetettu valikkojärjestys?';
 $_lang["meta_keywords"] = 'Metatiedot ja avainsanat';
 $_lang["metatag_intro"] = 'Muokkaa metatietoja (META-tag). Lisää metatietoja sivuihin napsauttamalla <u>Metatiedot ja avainsanat</u> -välilehteä sivun muokkaamisen yhteydessä. Valitse välilehdeltä sivuun liitettävät metatiedot ja avainsanat. Lisää uusi metatieto syöttämällä nimi ja arvo sekä valitsemalla metatiedon tyyppi. Muokkaa metatietoa napsauttamalla metatiedon nimeä. Poista metatietoja valitsemalla poistettavat tiedot.';
 $_lang["metatag_notice"] = 'Ohjeita metatiedoista: <a href="http://www.html-reference.com/META.asp" target="_blank">HTML Reference Guide</a>.';

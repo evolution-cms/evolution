@@ -461,6 +461,17 @@ those lists when you add an action — a green suite is not proof that a new act
 
 ---
 
+### Manager menu order
+
+Managers drag the entries of the manager menu (`manager/media/script/menu-order.js`, action 203). The order is
+JSON in the setting `manager_menu_order` (`EvolutionCMS\Support\ManagerMenuOrder`): the system setting is the
+order of the site, the user setting a manager's own, which wins menu by menu. It is applied after
+`OnManagerMenuPrerender` by rewriting column 9, so an entry a plugin adds is ordered like any other. A module
+registered from code is stored by its file: its id is a hash of a name that packages translate. An entry needs
+a stable row id to keep its place.
+
+---
+
 ### File manager access rules
 
 The classic file manager (`manager/actions/files.dynamic.php`, helpers in

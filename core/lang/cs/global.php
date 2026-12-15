@@ -565,6 +565,12 @@ $_lang["manager_lockout_message"] = 'Jste přihlášen do Správce obsahu. Pokud
 $_lang["manager_permissions"] = 'Správa přístupových práv';
 $_lang["manager_theme"] = 'Vzhled správce:';
 $_lang["manager_theme_message"] = 'Zvolit vzhled Správce obsahu.';
+$_lang["menu_order_error"] = 'Pořadí menu nebylo uloženo. Obnovte stránku správce obsahu a zkuste to znovu.';
+$_lang["menu_order_publish"] = 'Použít mé pořadí menu pro všechny';
+$_lang["menu_order_publish_confirm"] = 'Nastavit vaše pořadí menu jako výchozí pro všechny uživatele správce obsahu? Uživatelé, kteří si menu uspořádali sami, si ponechají vlastní pořadí.';
+$_lang["menu_order_reset"] = 'Vymazat mé pořadí menu';
+$_lang["menu_order_reset_site"] = 'Vymazat pořadí menu webu';
+$_lang["menu_order_reset_site_confirm"] = 'Odstranit pořadí menu nastavené pro všechny uživatele správce obsahu?';
 $_lang["meta_keywords"] = 'META klíčová slova';
 $_lang["metatag_intro"] = 'Na této stránce můžete mazat, tvořit nebo měnit META tagy. K propojení META tagů s dokumenty, klikněte na tabulku <u>META klíčová slova</u>, když upravujete dokument, a vybíráte požadované META tagy a klíčová slova. Pro přidání nového tagu zadejte název a hodnotu a klikněte na tlačítko \'Přidat tag\'. Pro úpravu tagu klikněte na název tagu v tabulce.';
 $_lang["metatag_notice"] = 'Můžete si prohlédnout stránku <a href="http://www.html-reference.com/META.htm" target="_blank">HTML referenční příručka</a> a získat více informací. Toto není kompletní výčet možných Meta Tagů.';

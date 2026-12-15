@@ -593,6 +593,12 @@ $_lang["manager_lockout_message"] = 'U bent momenteel aangemeld bij het Content 
 $_lang["manager_permissions"] = 'Toegangsbeheer';
 $_lang["manager_theme"] = 'Manager thema';
 $_lang["manager_theme_message"] = 'Selecteer een thema voor het Content Management Systeem.';
+$_lang["menu_order_error"] = 'De menuvolgorde is niet opgeslagen. Laad de manager opnieuw en probeer het nog eens.';
+$_lang["menu_order_publish"] = 'Mijn menuvolgorde voor iedereen gebruiken';
+$_lang["menu_order_publish_confirm"] = 'Uw menuvolgorde als standaard instellen voor alle gebruikers van de manager? Gebruikers die het menu zelf hebben ingedeeld, behouden hun eigen volgorde.';
+$_lang["menu_order_reset"] = 'Mijn menuvolgorde resetten';
+$_lang["menu_order_reset_site"] = 'Menuvolgorde van de site resetten';
+$_lang["menu_order_reset_site_confirm"] = 'De menuvolgorde verwijderen die voor alle gebruikers van de manager is ingesteld?';
 $_lang["meta_keywords"] = 'META keywords';
 $_lang["metatag_intro"] = 'Op deze Pagina kunt u \'META tags\' toevoegen, verwijderen en bewerken. De \'META tags\' kunt u aan Pagina\'s toevoegen op de <u>META keywords</u> tab bij het bewerken van een Pagina. Vul een naam en een waarde in voor een nieuwe tag en klik op de \'Tag toevoegen\' knop om een nieuwe \'tag\' toe te voegen. Klik op de naam van een \'tag\' om deze te bewerken.';
 $_lang["metatag_notice"] = 'Misschien wilt u een <a href="http://www.html-reference.com/META.asp" target="_blank">HTML Reference Guide</a> raadplegen voor meer informatie. Dit is geen complete lijst van mogelijke Meta Tags.';

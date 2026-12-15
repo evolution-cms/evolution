@@ -995,6 +995,12 @@ $_lang["manager_theme_mode3"] = 'başlıq və yan panel tünd rəngdədir';
 $_lang["manager_theme_mode4"] = 'hər şey tünd rəngdədir';
 $_lang['manager_theme_mode_message'] = 'Bu ayar "standart" kimi istifadə olunur və idarəetmə panelində resurs ağacındakı mövzu rəng rejimi keçid düyməsi ilə dəyişdirilə bilər: <i class="evo-icon evo-icon-lg evo-icon-brightness-half"></i>';
 $_lang['manager_theme_mode_title'] = 'Mövzu rəng rejimi keçidi';
+$_lang["menu_order_error"] = 'Menyu sırası yadda saxlanmadı. İdarəetmə panelini yenidən yükləyin və bir daha cəhd edin.';
+$_lang["menu_order_publish"] = 'Mənim menyu sıramı hamı üçün istifadə et';
+$_lang["menu_order_publish_confirm"] = 'Sizin menyu sıranız bütün menecerlər üçün standart olsun? Menyunu özü düzənləmiş menecerlərdə öz sırası qalacaq.';
+$_lang["menu_order_reset"] = 'Mənim menyu sıramı sıfırla';
+$_lang["menu_order_reset_site"] = 'Saytın menyu sırasını sıfırla';
+$_lang["menu_order_reset_site_confirm"] = 'Bütün menecerlər üçün təyin edilmiş menyu sırası silinsin?';
 
 $_lang["meta_keywords"] = 'META açar sözlər';
 $_lang["metatag_intro"] = 'Bu səhifədə META teqlərini silə, yarada və ya redaktə edə bilərsiniz. META teqlərini resurslara bağlamaq üçün, resursu redaktə edərkən <u>META açar sözləri</u> sekmesine keçin və istədiyiniz açar sözləri seçin. Yeni bir teq əlavə etmək üçün adını və dəyərini daxil edin, sonra "Teqi əlavə et" düyməsini basın. Teqi redaktə etmək üçün, məlumat cədvəlində teqin adına klikləyin.';
