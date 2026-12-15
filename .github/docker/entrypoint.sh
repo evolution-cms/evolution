@@ -37,8 +37,8 @@ fi
 if [ "$#" -eq 0 ]; then
     if command -v apache2-foreground > /dev/null 2>&1; then
         set -- apache2-foreground
-    elif command -v salo-entrypoint > /dev/null 2>&1; then
-        set -- salo-entrypoint
+    elif command -v evo-nginx-fpm > /dev/null 2>&1; then
+        set -- evo-nginx-fpm
     elif command -v frankenphp > /dev/null 2>&1; then
         # FrankenPHP's docker-php-entrypoint turns a leading "-" into
         # "frankenphp run ...", so the flags are the whole command there.
