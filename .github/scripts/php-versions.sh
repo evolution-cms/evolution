@@ -7,7 +7,7 @@
 # Writes to $GITHUB_OUTPUT when set, to stdout otherwise:
 #   versions  JSON list for a job matrix, lowest first
 #   lowest    the lowest of them, for jobs that run on one version only
-#   runtimes  JSON list of versions with Salo2 Docker recipes
+#   runtimes  JSON list of versions with a Docker runtime: Salo2 for Apache and nginx, .github/docker/frankenphp
 set -eu
 
 tree=${1:-.}
