@@ -1,8 +1,8 @@
 #!/usr/bin/env bash
 # Serves ht.access (as the root .htaccess, with the shipped per-directory .htaccess files) in a
-# stock Apache and ng.inx in a stock nginx, and asks both for the paths below. A stock FrankenPHP is
-# asked too, with frankenphp/Caddyfile and, where the tree has it, worker.Caddyfile. Unit tests only read the rules; this is what the
-# servers make of them.
+# stock Apache and ng.inx in a stock nginx, and asks both for the paths below. The configurations of
+# the Docker images are asked too: nginx/nginx.conf, frankenphp/Caddyfile and, where the tree has it,
+# worker.Caddyfile. Unit tests only read the rules; this is what the servers make of them.
 #
 #   .github/docker/server-rules/check.sh               # CI
 #   DOCKER=docker.exe .github/docker/server-rules/check.sh
@@ -10,6 +10,7 @@
 # Each probe file holds its own marker. "served" means 200 with that marker; "closed" means any
 # other status and no marker. "json" means served as application/json. "cms" means there is no such
 # file and the front controller, a stand-in for a package's route, answered 200 with its JSON.
+# "manager" means the same for the front controller of the manager.
 set -euo pipefail
 # Git Bash would rewrite arguments such as -subj /CN=... into Windows paths.
 export MSYS_NO_PATHCONV=1
@@ -25,7 +26,7 @@ DOMAIN=example.test
 WORK=$(mktemp -d)
 
 cleanup() {
-    "$DOCKER" rm -f "$NAME-apache" "$NAME-nginx" "$NAME-php" "$NAME-frankenphp" "$NAME-worker" > /dev/null 2>&1 || true
+    "$DOCKER" rm -f "$NAME-apache" "$NAME-nginx" "$NAME-image-nginx" "$NAME-php" "$NAME-frankenphp" "$NAME-worker" > /dev/null 2>&1 || true
     "$DOCKER" network rm "$NAME" > /dev/null 2>&1 || true
     rm -rf "${WORK:?}"
 }
@@ -56,7 +57,27 @@ closed=(
     core/probe.png
     core/database/probe.sqlite
     core/custom/.env
+    core/storage/logs/probe.log
     composer.json
+    assets/backup/probe.sql
+    assets/backup/probe.sql.gz
+    assets/files/probe.php
+    views/probe.blade.php
+    probe.sql.gz
+)
+# The same files under another spelling of the path.
+evasions=(
+    //core/database/probe.sqlite
+    /./core/database/probe.sqlite
+    /assets/../core/database/probe.sqlite
+    /%63ore/database/probe.sqlite
+    /core%2fdatabase/probe.sqlite
+    /core/database/probe.sqlite/
+    /core/database/probe.sqlite?q=assets/images/probe.png
+    /index.php/../core/database/probe.sqlite
+    //assets//backup/probe.sql
+    /probe.sql%2egz
+    /probe.sql.gz/
 )
 # OAuth discovery documents: a file is served as JSON, without one the CMS answers.
 json=(
@@ -69,6 +90,11 @@ cms=(
     .well-known/oauth-authorization-server
     .well-known/oauth-protected-resource/mcp/content
     .well-known/oauth-protected-resource/api/v2.0/mcp
+)
+# Addresses below /manager/ that are no file belong to the manager, never to the site.
+manager=(
+    manager/evo-probe
+    manager/evo-probe/script
 )
 # Everything else there is static.
 served+=(.well-known/security.txt .well-known/acme-challenge/Ab-9_x)
@@ -83,12 +109,17 @@ closed_but_apache=(
 site=$WORK/site
 mkdir -p "$site"
 # The shipped files of the closed areas (.htaccess, index.html, siteManager.php) take part as on a site.
-(cd "$ROOT" && tar -cf - assets/cache assets/backup assets/export assets/import) | tar -C "$site" -xf -
+(cd "$ROOT" && tar -cf - assets/cache assets/backup assets/export assets/import manager/.htaccess) | tar -C "$site" -xf -
 cp "$ROOT/ht.access" "$site/.htaccess"
 for path in "${served[@]}" "${closed[@]}" "${json[@]}" "${closed_but_apache[@]}"; do
     mkdir -p "$site/$(dirname "$path")"
     printf 'EVO-PROBE:%s\n' "$path" > "$site/$path"
 done
+cat > "$site/manager/index.php" <<'PHP'
+<?php
+header('Content-Type: application/json');
+echo json_encode(['manager' => strtok($_SERVER['REQUEST_URI'], '?')], JSON_UNESCAPED_SLASHES);
+PHP
 cat > "$site/index.php" <<'PHP'
 <?php
 $answer = static function (): void {
@@ -127,6 +158,7 @@ put_file() { "$DOCKER" exec -i "$1" sh -c "cat > '$2'" < "$3"; }
 "$DOCKER" run -d --name "$NAME-php" --network "$NAME" "$PHP_IMAGE" > /dev/null
 put_tree "$NAME-php" /srv/site
 put_tree "$NAME-php" /usr/local/apache2/htdocs
+put_tree "$NAME-php" /var/www/html
 
 "$DOCKER" run -d --name "$NAME-apache" --network "$NAME" -p 127.0.0.1::80 "$HTTPD_IMAGE" > /dev/null
 put_tree "$NAME-apache" /usr/local/apache2/htdocs
@@ -142,8 +174,15 @@ put_file "$NAME-nginx" /etc/nginx/site.key "$WORK/site.key"
 put_file "$NAME-nginx" /etc/nginx/conf.d/default.conf "$WORK/site.conf"
 "$DOCKER" exec "$NAME-nginx" sh -c 'nginx -t -q && nginx -s reload'
 
-caddy=()      # names of the FrankenPHP containers
-caddy_ports=()
+images=()     # the configurations of the Docker images
+image_ports=()
+sed "s|127.0.0.1:9000|$NAME-php:9000|" "$ROOT/.github/docker/nginx/nginx.conf" > "$WORK/image.conf"
+"$DOCKER" run -d --name "$NAME-image-nginx" --network "$NAME" -p 127.0.0.1::80 "$NGINX_IMAGE" > /dev/null
+put_tree "$NAME-image-nginx" /var/www/html
+put_file "$NAME-image-nginx" /etc/nginx/conf.d/default.conf "$WORK/image.conf"
+"$DOCKER" exec "$NAME-image-nginx" sh -c 'nginx -t -q && nginx -s reload'
+images+=(image-nginx)
+image_ports+=("$("$DOCKER" port "$NAME-image-nginx" 80/tcp | head -n1 | sed 's/.*://')")
 start_frankenphp() { # name Caddyfile
     "$DOCKER" create --name "$NAME-$1" -p 127.0.0.1::80 "$FRANKENPHP_IMAGE" \
         --config /etc/evo.Caddyfile --adapter caddyfile > /dev/null
@@ -151,8 +190,8 @@ start_frankenphp() { # name Caddyfile
     tar -C "$WORK" --transform 's|^|etc/|' -cf - evo.Caddyfile | "$DOCKER" cp - "$NAME-$1:/"
     tar -C "$site" --transform 's|^\.|var/www/html|' -cf - . | "$DOCKER" cp - "$NAME-$1:/"
     "$DOCKER" start "$NAME-$1" > /dev/null
-    caddy+=("$1")
-    caddy_ports+=("$("$DOCKER" port "$NAME-$1" 80/tcp | head -n1 | sed 's/.*://')")
+    images+=("$1")
+    image_ports+=("$("$DOCKER" port "$NAME-$1" 80/tcp | head -n1 | sed 's/.*://')")
 }
 start_frankenphp frankenphp "$ROOT/.github/docker/frankenphp/Caddyfile"
 if [ -f "$ROOT/.github/docker/worker.Caddyfile" ]; then
@@ -166,7 +205,7 @@ sleep 2
 failures=0
 probe() { # server url path expectation
     local body status type
-    body=$(curl -sk --max-time 10 -w '\n%{content_type}\n%{http_code}' $1 "$2/$3" || true)
+    body=$(curl -sk --path-as-is --max-time 10 -w '\n%{content_type}\n%{http_code}' $1 "$2/${3#/}" || true)
     status=${body##*$'\n'} body=${body%$'\n'*}
     type=${body##*$'\n'}
     if [ "$4" = served ] && [ "$status" = 200 ] && [[ "$body" == *"EVO-PROBE:$3"* ]]; then
@@ -175,13 +214,15 @@ probe() { # server url path expectation
         result=ok
     elif [ "$4" = cms ] && [ "$status" = 200 ] && [[ "$type" == application/json* ]] && [[ "$body" == "{\"cms\":\"/$3\"}"* ]]; then
         result=ok
+    elif [ "$4" = manager ] && [ "$status" = 200 ] && [[ "$body" == "{\"manager\":\"/$3\"}"* ]]; then
+        result=ok
     elif [ "$4" = closed ] && [ "$status" != 200 ] && [[ "$body" != *"EVO-PROBE:"* ]]; then
         result=ok
     else
         result=FAIL
         failures=$((failures + 1))
     fi
-    printf '%-4s %-10s %-6s %s %s\n' "$result" "$5" "$4" "$status" "/$3"
+    printf '%-4s %-11s %-7s %s %s\n' "$result" "$5" "$4" "$status" "/${3#/}"
 }
 
 probe_all() { # path expectation
@@ -191,22 +232,23 @@ probe_all() { # path expectation
 probe_others() { # path expectation
     local i
     probe "--resolve $DOMAIN:$nginx_port:127.0.0.1" "https://$DOMAIN:$nginx_port" "$1" "$2" nginx
-    for i in "${!caddy[@]}"; do
-        probe "" "http://127.0.0.1:${caddy_ports[$i]}" "$1" "$2" "${caddy[$i]}"
+    for i in "${!images[@]}"; do
+        probe "" "http://127.0.0.1:${image_ports[$i]}" "$1" "$2" "${images[$i]}"
     done
 }
 
 for path in "${served[@]}"; do probe_all "$path" served; done
 for path in "${json[@]}"; do probe_all "$path" json; done
 for path in "${cms[@]}"; do probe_all "$path" cms; done
-for path in "${closed[@]}"; do probe_all "$path" closed; done
+for path in "${manager[@]}"; do probe_all "$path" manager; done
+for path in "${closed[@]}" "${evasions[@]}"; do probe_all "$path" closed; done
 for path in "${closed_but_apache[@]}"; do probe_others "$path" closed; done
 
 if [ "$failures" -gt 0 ]; then
     echo "$failures probe(s) failed" >&2
     "$DOCKER" logs "$NAME-apache" 2>&1 | tail -n 20 >&2
     "$DOCKER" logs "$NAME-nginx" 2>&1 | tail -n 20 >&2
-    for name in "${caddy[@]}"; do "$DOCKER" logs "$NAME-$name" 2>&1 | tail -n 20 >&2; done
+    for name in "${images[@]}"; do "$DOCKER" logs "$NAME-$name" 2>&1 | tail -n 20 >&2; done
     exit 1
 fi
 echo "All probes passed."

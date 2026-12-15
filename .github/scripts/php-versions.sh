@@ -8,9 +8,7 @@
 # Writes to $GITHUB_OUTPUT when set, to stdout otherwise:
 #   versions  JSON list for a job matrix, lowest first
 #   lowest    the lowest of them, for jobs that run on one version only
-#   runtimes  JSON list of those with a runtime the Docker images are built on:
-#             evolution-cms/salo2 runtimes/<php>* for Apache and nginx,
-#             .github/docker/frankenphp for FrankenPHP
+#   runtimes  JSON list of those the Docker images are built on
 set -eu
 
 tree=${1:-.}
@@ -26,7 +24,7 @@ rest=${version#*.}
 minor=${rest%%.*}
 if [ "$major" -gt 3 ] || { [ "$major" -eq 3 ] && [ "$minor" -ge 6 ]; }; then
     set -- 8.4 8.5 8.6
-    # salo2 has no 8.6 runtime yet; add it here once it does.
+    # No images on 8.6 yet.
     runtimes='["8.4","8.5"]'
 else
     set -- 8.3 8.4 8.5

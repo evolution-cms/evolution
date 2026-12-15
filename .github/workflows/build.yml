@@ -38,11 +38,6 @@ env:
   DEMO_PASSWORD: Passw0rd123
   DEMO_DATABASE: evolution
   DEMO_PREFIX: evo_
-  # Where the Apache and nginx runtime recipes come from; the FrankenPHP one is
-  # .github/docker/frankenphp. A fork adding or changing a PHP runtime points
-  # these at its own salo2 fork to test the pair together.
-  SALO2_REPO: https://github.com/evolution-cms/salo2
-  SALO2_REF: master
 
 jobs:
   php:
@@ -209,7 +204,7 @@ jobs:
       matrix:
         # The lowest of them is the one the vendor tree in the zip is built on,
         # so the others prove the archive is portable upwards. Only versions
-        # salo2 has runtimes for, see the script.
+        # the images are built on, see the script.
         php: ${{ fromJSON(needs.php.outputs.runtimes) }}
         # Three different PHP SAPIs, not three front ends over one PHP: apache
         # runs mod_php, nginx talks FastCGI to php-fpm, and FrankenPHP embeds
@@ -239,29 +234,11 @@ jobs:
           mkdir -p build
           unzip -q "/tmp/artifact/${{ needs.zip.outputs.zip-name }}" -d build
 
-      # The FrankenPHP recipe is in this repository. The other two still come
-      # from Salo, the Evolution CMS flavour of Sail.
-      # Directory naming there is "<php>" for apache and "<php>-<server>" for the
-      # rest. Override SALO2_REPO/SALO2_REF at the top of this file to build
-      # against a fork — that is how a runtime change is tested with the CMS.
       - name: Build the runtime image
         run: |
-          if [ "$SERVER" = "frankenphp" ]; then
-            docker build -t "evo-salo-runtime:${PHP_VERSION}-${SERVER}" \
-              --build-arg "PHP_VERSION=${PHP_VERSION}" .github/docker/frankenphp
-            exit 0
-          fi
-          git clone --depth 1 --branch "$SALO2_REF" "$SALO2_REPO" /tmp/salo2
-          if [ "$SERVER" = "apache" ]; then
-            recipe="/tmp/salo2/runtimes/${PHP_VERSION}"
-          else
-            recipe="/tmp/salo2/runtimes/${PHP_VERSION}-${SERVER}"
-          fi
-          test -d "$recipe" || {
-            echo "::error::salo2 has no ${SERVER} runtime for PHP ${PHP_VERSION} (looked in ${recipe})"
-            exit 1
-          }
-          docker build -t "evo-salo-runtime:${PHP_VERSION}-${SERVER}" "$recipe"
+          docker build -t "evo-runtime:${PHP_VERSION}-${SERVER}" \
+            --build-arg "PHP_VERSION=${PHP_VERSION}" \
+            -f ".github/docker/${SERVER}/Dockerfile" .github/docker
 
       - name: Log in to GHCR
         if: env.PUSH_IMAGE == 'true'
@@ -297,7 +274,7 @@ jobs:
           for t in "${tags[@]}"; do args+=(-t "${image}:${t}"); done
           docker build \
             -f .github/docker/Dockerfile \
-            --build-arg "BASE_IMAGE=evo-salo-runtime:${PHP_VERSION}-${SERVER}" \
+            --build-arg "BASE_IMAGE=evo-runtime:${PHP_VERSION}-${SERVER}" \
             "${args[@]}" \
             .
           echo "ref=${image}:${base}" >> "$GITHUB_OUTPUT"
@@ -325,6 +302,14 @@ jobs:
           # request on its own (Caddy's 404, nginx's 404) sends no such header.
           friendly=$(curl -s -D - -o /dev/null http://127.0.0.1:8899/no-such-page)
           echo "front=$front manager=$manager"
+          # Files of the CMS that no server may hand out, the database first.
+          leaked=
+          docker exec evo-smoke sh -c 'cd /var/www/html && mkdir -p assets/backup && echo probe > assets/backup/probe.sql && echo probe > core/custom/.env.probe'
+          for path in "core/database/${DEMO_DATABASE}.sqlite" core/composer.json core/custom/.env.probe assets/backup/probe.sql; do
+            docker exec evo-smoke test -f "/var/www/html/$path" || leaked="$leaked $path:missing"
+            code=$(curl -s -o /dev/null -w '%{http_code}' "http://127.0.0.1:8899/$path")
+            case "$code" in 403|404) ;; *) leaked="$leaked $path:$code" ;; esac
+          done
           # The image also runs the scheduler next to the web server: the
           # manager queues package installs, updates and backups as system
           # tasks that nothing picks up without it. The wait gives a scheduler
@@ -338,6 +323,7 @@ jobs:
           docker rm -f evo-smoke > /dev/null
           test "$front" = "200"
           test "$manager" = "200"
+          test -z "$leaked" || { echo "::error::private files on ${SERVER}:$leaked"; exit 1; }
           test "$started" = "1"
           test "$restarted" = "0"
           echo "$friendly" | grep -qi '^x-powered-by: php' || {

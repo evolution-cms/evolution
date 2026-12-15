@@ -100,7 +100,7 @@ services:
       context: .
       dockerfile: Dockerfile.runtime
       args:
-        BASE_IMAGE: evo-salo-runtime:${PHP_VERSION:-8.4}-apache
+        BASE_IMAGE: evo-runtime:${PHP_VERSION:-8.4}-apache
     # The caller's ids keep build/ removable without root on a Linux host.
     user: "${EVO_UID:-0}:${EVO_GID:-0}"
     depends_on:
