@@ -1692,11 +1692,11 @@ if(((!empty($content['richtext']) && $isDocumentResource) || $modx->getManagerAp
 #evoPreviewOverlay{position:fixed;inset:0;z-index:100000;background:#fff;display:none}
 #evoPreviewOverlay.is-open{display:block}
 #evoPreviewOverlay .evo-preview-frame{width:100%;height:100%;border:0;display:block}
-#evoPreviewOverlay .evo-preview-close{position:fixed;top:10px;right:14px;z-index:100001;width:36px;height:36px;line-height:34px;text-align:center;font-size:22px;border:0;border-radius:50%;background:rgba(0,0,0,.6);color:#fff;cursor:pointer}
+#evoPreviewOverlay .evo-preview-close{position:fixed;top:10px;right:14px;z-index:100001;display:flex;align-items:center;justify-content:center;box-sizing:border-box;width:36px;height:36px;padding:0;border:0;border-radius:50%;background:rgba(0,0,0,.6);color:#fff;cursor:pointer}
 #evoPreviewOverlay .evo-preview-close:hover{background:rgba(0,0,0,.85)}
 </style>
 <div id="evoPreviewOverlay" role="dialog" aria-label="<?= $modx->getPhpCompat()->htmlspecialchars($_lang['preview']) ?>">
-    <button type="button" class="evo-preview-close" title="<?= $modx->getPhpCompat()->htmlspecialchars($_lang['close']) ?>" aria-label="<?= $modx->getPhpCompat()->htmlspecialchars($_lang['close']) ?>" onclick="closeSandboxedPreview();">&times;</button>
+    <button type="button" class="evo-preview-close" title="<?= $modx->getPhpCompat()->htmlspecialchars($_lang['close']) ?>" aria-label="<?= $modx->getPhpCompat()->htmlspecialchars($_lang['close']) ?>" onclick="closeSandboxedPreview();"><svg width="12" height="12" viewBox="0 0 12 12" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" aria-hidden="true"><path d="M1 1l10 10M11 1L1 11"/></svg></button>
     <iframe id="evoPreviewFrame" class="evo-preview-frame" src="about:blank" sandbox="allow-scripts allow-forms allow-popups" referrerpolicy="no-referrer"></iframe>
 </div>
 <script>
