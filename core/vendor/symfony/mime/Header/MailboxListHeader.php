@@ -108,7 +108,7 @@ final class MailboxListHeader extends AbstractHeader
         $strings = [];
         foreach ($this->addresses as $address) {
             $str = $address->getEncodedAddress();
-            if ($name = $address->getName()) {
+            if ('' !== $name = $address->getName()) {
                 $str = $this->createPhrase($this, $name, $this->getCharset(), !$strings).' <'.$str.'>';
             }
             $strings[] = $str;
@@ -131,6 +131,6 @@ final class MailboxListHeader extends AbstractHeader
      */
     protected function tokenNeedsEncoding(string $token): bool
     {
-        return preg_match('/[()<>\[\]:;@\,."]/', $token) || parent::tokenNeedsEncoding($token);
+        return preg_match('/[()<>\[\]:;@\\\\\,."]/', $token) || parent::tokenNeedsEncoding($token);
     }
 }
