@@ -83,3 +83,25 @@ it('sandboxes the editor preview iframe without allow-same-origin or allow-top-n
         ->and($tokens)->not->toContain('allow-top-navigation-by-user-activation')
         ->and($tokens)->not->toContain('allow-popups-to-escape-sandbox');
 });
+
+/*
+| The theme styles every button:not(.btn), padding included. Without a reset the 1em side padding
+| made the 36px close button 44px wide and pushed its cross into the bottom right corner.
+*/
+
+it('keeps the theme button padding off the round close button of the editor preview', function () {
+    $source = file_get_contents(dirname(__DIR__, 4) . '/manager/actions/mutate_content.dynamic.php');
+
+    expect(preg_match('/#evoPreviewOverlay \.evo-preview-close\{([^}]*)\}/', $source, $matches))->toBe(1);
+
+    expect(explode(';', $matches[1]))->toContain('padding:0')
+        ->toContain('box-sizing:border-box')
+        ->toContain('width:36px')
+        ->toContain('height:36px')
+        ->toContain('display:flex')
+        ->toContain('align-items:center')
+        ->toContain('justify-content:center');
+
+    // a font glyph sits off the middle of its line box, so the cross is drawn
+    expect($source)->toMatch('/class="evo-preview-close"[^\n]*><svg [^>]*aria-hidden="true"[^\n]*<\/svg><\/button>/');
+});
