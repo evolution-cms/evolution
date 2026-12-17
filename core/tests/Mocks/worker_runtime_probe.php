@@ -80,6 +80,105 @@ if ($mode === 'keep-app') {
     echo json_encode($results);
 }
 
+if ($mode === 'keep-app-terminating' || $mode === 'classic-terminating') {
+    define('EVO_CLASS', 'TerminatingProbeCore');
+    final class TerminatingProbeLog
+    {
+        public static array $calls = [];
+        public static bool $print = false;
+        public static function add(string $call): void
+        {
+            self::$calls[] = $call;
+            if (self::$print) {
+                echo '|' . $call;
+            }
+        }
+    }
+    final class TerminatingProbeDependency
+    {
+        public function __construct(public string $name = 'injected') {}
+    }
+    final class TerminatingProbeListener
+    {
+        public function handle(TerminatingProbeDependency $dependency): void
+        {
+            TerminatingProbeLog::add('string:' . $dependency->name);
+        }
+    }
+    final class TerminatingProbeProvider extends Illuminate\Support\ServiceProvider
+    {
+        public function boot(): void
+        {
+            $this->app->terminating(TerminatingProbeListener::class . '@handle');
+            $this->app->terminating(static function (TerminatingProbeDependency $dependency): void {
+                TerminatingProbeLog::add('closure:' . $dependency->name);
+            });
+        }
+    }
+    class TerminatingProbeCore extends EvolutionCMS\Core
+    {
+        public function initialize()
+        {
+            $this->scheduleTermination();
+        }
+    }
+    $boot = (new ReflectionClass(TerminatingProbeCore::class))->newInstanceWithoutConstructor();
+    $boot->instance(TerminatingProbeDependency::class, new TerminatingProbeDependency());
+    $boot->instance('log', new class {
+        public function error(string $message): void
+        {
+            TerminatingProbeLog::add('log:' . $message);
+        }
+    });
+    $boot->register(new TerminatingProbeProvider($boot));
+    $boot->boot();
+
+    if ($mode === 'classic-terminating') {
+        TerminatingProbeLog::$print = true;
+        $sessions = sys_get_temp_dir() . '/evo-terminating-' . getmypid();
+        @mkdir($sessions);
+        session_save_path($sessions);
+        session_start();
+        $file = $sessions . '/sess_' . session_id();
+        $boot->initialize();
+        evo_register_shutdown(static function (): void {
+            TerminatingProbeLog::add('shutdown');
+            $_SESSION['user'] = 'alice';
+        });
+        $boot->terminating(static fn () => TerminatingProbeLog::add('request'));
+        // A slow callback must not keep the session locked from the user's next request.
+        $boot->terminating(static function () use ($file, $sessions): void {
+            $saved = str_contains((string) @file_get_contents($file), 'alice') ? 'saved' : 'unsaved';
+            TerminatingProbeLog::add('session:' . (session_status() === PHP_SESSION_ACTIVE ? 'open' : 'closed') . ':' . $saved);
+            @unlink($file);
+            @rmdir($sessions);
+        });
+        echo 'body';
+        exit;
+    }
+
+    WorkerRuntime::keepApplications(true);
+    WorkerRuntime::begin();
+    WorkerRuntime::captureApplication($boot);
+    $results = [];
+    foreach (['first', 'second'] as $i => $request) {
+        if ($i > 0) {
+            WorkerRuntime::begin();
+        }
+        $app = TerminatingProbeCore::getInstance();
+        evo_register_shutdown(static function (): void { TerminatingProbeLog::add('deferred'); });
+        if ($request === 'first') {
+            $app->terminating(static function (): void { throw new RuntimeException('request failed'); });
+            $app->terminating(static function (): void { TerminatingProbeLog::add('request'); });
+        }
+        TerminatingProbeLog::$calls = [];
+        WorkerRuntime::terminate();
+        WorkerRuntime::releaseApplication();
+        $results[$request] = TerminatingProbeLog::$calls;
+    }
+    echo json_encode($results);
+}
+
 if ($mode === 'keep-app-controller' || $mode === 'keep-app-model') {
     define('EVO_CLASS', 'KeepProbeCore');
     class KeepProbeCore extends EvolutionCMS\Core
