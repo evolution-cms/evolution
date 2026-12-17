@@ -84,6 +84,8 @@ $_lang = [
   'connection_screen_table_prefix' => 'ცხრილის პრეფიქსი:',
   'console_site_url_note' => 'კონსოლის ბრძანებები და დაგეგმილი ამოცანები ბმულებს ქმნის <code>core/custom/.env</code>-ში მითითებული <code>EVO_SITE_URL</code>-ის მიხედვით, მაგალითად <code>EVO_SITE_URL=https://example.com/</code>; მის გარეშე გამოიყენება <code>http://localhost/</code>.',
   'creating_database_connection' => 'მონაცემთა ბაზასთან კავშირის შექმნა: ',
+  'database_backup_check_failed' => 'MySQL-დან ექსპორტის შესაძლებლობის შემოწმება ვერ დასრულდა. ინსტალაცია გაგრძელდება. შეამოწმეთ, შეუძლია თუ არა ექსპორტის პროგრამას გაშვება და მონაცემთა ბაზასთან დაკავშირება.',
+  'database_backup_php_fallback' => 'MySQL-ის ექსპორტის კლიენტს სჭირდება RELOAD ან FLUSH_TABLES უფლება. სარეზერვო ასლები შეიქმნება PHP-ის ჩაშენებული ექსპორტის ხელსაწყოთი.',
   'custom_packages' => 'მომხმარებლის Composer პაკეტები',
   'custom_packages_not_restored' => 'core/custom/composer.json-ის პაკეტები ვერ აღდგა, ამიტომ საიტი მათ ჯერ არ ტვირთავს:',
   'custom_packages_restored' => 'core/custom/composer.json-ის პაკეტები აღდგენილია:',

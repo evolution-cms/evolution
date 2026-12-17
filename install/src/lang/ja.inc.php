@@ -78,6 +78,8 @@ $_lang = [
   'connection_screen_table_prefix' => 'Tableプリフィクス:',
   'console_site_url_note' => 'コンソールコマンドとスケジュールタスクは、<code>core/custom/.env</code> の <code>EVO_SITE_URL</code> を基にリンクを生成します（例: <code>EVO_SITE_URL=https://example.com/</code>）。設定がない場合は <code>http://localhost/</code> が使われます。',
   'creating_database_connection' => 'データベース接続: ',
+  'database_backup_check_failed' => 'MySQL のダンプ可否の確認を完了できませんでした。セットアップは続行されます。ダンプ用クライアントを起動でき、データベースに接続できることを確認してください。',
+  'database_backup_php_fallback' => 'MySQL のダンプクライアントには RELOAD または FLUSH_TABLES 権限が必要です。バックアップには内蔵の PHP エクスポート機能を使用します。',
   'custom_packages' => 'カスタム Composer パッケージ',
   'custom_packages_not_restored' => 'core/custom/composer.json のパッケージを復元できなかったため、サイトはまだそれらを読み込んでいません:',
   'custom_packages_restored' => 'core/custom/composer.json のパッケージを復元しました:',

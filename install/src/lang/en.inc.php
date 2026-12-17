@@ -78,6 +78,8 @@ $_lang = [
   'connection_screen_table_prefix' => 'Table prefix:',
   'console_site_url_note' => 'Console commands and scheduled tasks build links from <code>EVO_SITE_URL</code> in <code>core/custom/.env</code>, for example <code>EVO_SITE_URL=https://example.com/</code>; without it they use <code>http://localhost/</code>.',
   'creating_database_connection' => 'Creating connection to the database: ',
+  'database_backup_check_failed' => 'The MySQL dump capability check could not complete. Setup will continue. Check that the dump client can start and connect to the database.',
+  'database_backup_php_fallback' => 'The MySQL dump client requires RELOAD or FLUSH_TABLES. Backups will use the built-in PHP exporter.',
   'custom_packages' => 'Custom Composer packages',
   'custom_packages_not_restored' => 'Packages of core/custom/composer.json could not be restored, so the site does not load them yet:',
   'custom_packages_restored' => 'Packages of core/custom/composer.json restored:',

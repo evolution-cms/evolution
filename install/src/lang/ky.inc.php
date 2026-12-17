@@ -84,6 +84,8 @@ $_lang = [
   'connection_screen_table_prefix' => 'Таблица префикси:',
   'console_site_url_note' => 'Консол буйруктары жана пландалган тапшырмалар шилтемелерди <code>core/custom/.env</code> ичиндеги <code>EVO_SITE_URL</code> маанисинин негизинде түзөт, мисалы <code>EVO_SITE_URL=https://example.com/</code>; ал жок болсо, <code>http://localhost/</code> колдонулат.',
   'creating_database_connection' => 'Маалымат базасына туташуу түзүлүүдө: ',
+  'database_backup_check_failed' => 'MySQL маалымат базасын экспорттоо мүмкүнчүлүгүн текшерүү аягына чыккан жок. Орнотуу уланат. Экспорттоо программасы ишке кирип, маалымат базасына туташа аларын текшериңиз.',
+  'database_backup_php_fallback' => 'MySQL экспорттоо кардарына RELOAD же FLUSH_TABLES уруксаты керек. Камдык көчүрмөлөр PHP тилиндеги камтылган экспорттоо куралы аркылуу түзүлөт.',
   'custom_packages' => 'Кошумча Composer топтомдору',
   'custom_packages_not_restored' => 'core/custom/composer.json топтомдору калыбына келтирилген жок, ошондуктан сайт аларды азырынча жүктөбөйт:',
   'custom_packages_restored' => 'core/custom/composer.json топтомдору калыбына келтирилди:',

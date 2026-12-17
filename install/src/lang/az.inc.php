@@ -78,6 +78,8 @@ $_lang = [
   'connection_screen_table_prefix' => 'Cədvəl prefiksləri:',
   'console_site_url_note' => 'Konsol əmrləri və planlaşdırılmış tapşırıqlar keçidləri <code>core/custom/.env</code> faylındakı <code>EVO_SITE_URL</code> əsasında yaradır, məsələn <code>EVO_SITE_URL=https://example.com/</code>; o olmadan <code>http://localhost/</code> istifadə olunur.',
   'creating_database_connection' => 'Məlumat bazası ilə bağlantı yaradılır: ',
+  'database_backup_check_failed' => 'MySQL ixracının mümkünlüyünü yoxlamaq başa çatmadı. Quraşdırma davam edəcək. İxrac proqramının işə düşə və məlumat bazasına qoşula bildiyini yoxlayın.',
+  'database_backup_php_fallback' => 'MySQL ixrac proqramı RELOAD və ya FLUSH_TABLES icazəsini tələb edir. Ehtiyat nüsxələr daxili PHP ixrac vasitəsi ilə yaradılacaq.',
   'custom_packages' => 'Xüsusi Composer paketləri',
   'custom_packages_not_restored' => 'core/custom/composer.json paketləri bərpa edilə bilmədi, buna görə sayt onları hələ yükləmir:',
   'custom_packages_restored' => 'core/custom/composer.json paketləri bərpa edildi:',

@@ -84,6 +84,8 @@ $_lang = [
   'connection_screen_table_prefix' => 'Աղյուսակների նախածանց՝',
   'console_site_url_note' => 'Վահանակի հրամաններն ու պլանավորված առաջադրանքները հղումները կազմում են <code>core/custom/.env</code> ֆայլում նշված <code>EVO_SITE_URL</code>-ի հիման վրա, օրինակ՝ <code>EVO_SITE_URL=https://example.com/</code>։ Առանց դրա օգտագործվում է <code>http://localhost/</code>։',
   'creating_database_connection' => 'Ստեղծվում է կապ տվյալների բազայի հետ՝ ',
+  'database_backup_check_failed' => 'Չհաջողվեց ավարտել MySQL-ից արտահանման հնարավորության ստուգումը։ Տեղադրումը կշարունակվի։ Ստուգեք, որ արտահանման ծրագիրը կարող է գործարկվել և միանալ տվյալների բազային։',
+  'database_backup_php_fallback' => 'MySQL-ի արտահանման գործիքը պահանջում է RELOAD կամ FLUSH_TABLES թույլտվություն։ Պահուստային պատճենները կստեղծվեն PHP-ի ներկառուցված արտահանման գործիքով։',
   'custom_packages' => 'Composer-ի լրացուցիչ փաթեթներ',
   'custom_packages_not_restored' => 'core/custom/composer.json-ի փաթեթները չհաջողվեց վերականգնել, ուստի կայքը դեռ չի բեռնում դրանք՝',
   'custom_packages_restored' => 'core/custom/composer.json-ի փաթեթները վերականգնված են՝',

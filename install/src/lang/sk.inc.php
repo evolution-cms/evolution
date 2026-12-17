@@ -78,6 +78,8 @@ $_lang = [
   'connection_screen_table_prefix' => 'Predpona tabuliek:',
   'console_site_url_note' => 'Konzolové príkazy a naplánované úlohy vytvárajú odkazy z <code>EVO_SITE_URL</code> v <code>core/custom/.env</code>, napríklad <code>EVO_SITE_URL=https://example.com/</code>; bez neho použijú <code>http://localhost/</code>.',
   'creating_database_connection' => 'Kontrola pripojenia k databáze: ',
+  'database_backup_check_failed' => 'Kontrolu možnosti exportu z MySQL sa nepodarilo dokončiť. Inštalácia bude pokračovať. Skontrolujte, či sa nástroj na export dokáže spustiť a pripojiť k databáze.',
+  'database_backup_php_fallback' => 'Klient na export MySQL vyžaduje oprávnenie RELOAD alebo FLUSH_TABLES. Zálohy sa budú vytvárať pomocou vstavaného nástroja na export v PHP.',
   'custom_packages' => 'Vlastné balíčky Composer',
   'custom_packages_not_restored' => 'Balíčky z core/custom/composer.json sa nepodarilo obnoviť, preto ich stránka zatiaľ nenačítava:',
   'custom_packages_restored' => 'Balíčky z core/custom/composer.json boli obnovené:',

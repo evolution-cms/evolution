@@ -84,6 +84,8 @@ $_lang = [
   'connection_screen_table_prefix' => 'Пешванди ҷадвал:',
   'console_site_url_note' => 'Фармонҳои консол ва вазифаҳои ба нақша гирифташуда пайвандҳоро дар асоси <code>EVO_SITE_URL</code> дар <code>core/custom/.env</code> месозанд, масалан <code>EVO_SITE_URL=https://example.com/</code>; бе он <code>http://localhost/</code> истифода мешавад.',
   'creating_database_connection' => 'Пайвастшавӣ ба пойгоҳи додаҳо: ',
+  'database_backup_check_failed' => 'Санҷиши имкони содирот аз MySQL ба анҷом нарасид. Насб идома меёбад. Санҷед, ки барномаи содирот оғоз шуда метавонад ва ба пойгоҳи додаҳо пайваст мешавад.',
+  'database_backup_php_fallback' => 'Барномаи содироти MySQL ба ҳуқуқи RELOAD ё FLUSH_TABLES ниёз дорад. Нусхаҳои эҳтиётӣ бо абзори дарунсохти содироти PHP сохта мешаванд.',
   'custom_packages' => 'Бастаҳои фармоишии Composer',
   'custom_packages_not_restored' => 'Бастаҳои core/custom/composer.json барқарор нашуданд, бинобар ин сомона ҳанӯз онҳоро бор намекунад:',
   'custom_packages_restored' => 'Бастаҳои core/custom/composer.json барқарор шуданд:',

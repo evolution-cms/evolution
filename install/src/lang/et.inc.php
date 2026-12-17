@@ -84,6 +84,8 @@ $_lang = [
   'connection_screen_table_prefix' => 'Tabelite eesliide:',
   'console_site_url_note' => 'Konsoolikäsud ja ajastatud ülesanded koostavad lingid failis <code>core/custom/.env</code> oleva <code>EVO_SITE_URL</code> põhjal, näiteks <code>EVO_SITE_URL=https://example.com/</code>; selle puudumisel kasutatakse <code>http://localhost/</code>.',
   'creating_database_connection' => 'Ühenduse loomine andmebaasiga: ',
+  'database_backup_check_failed' => 'MySQL-i ekspordivõimaluse kontrolli ei saanud lõpule viia. Paigaldamine jätkub. Kontrollige, kas ekspordiprogramm käivitub ja saab andmebaasiga ühenduse luua.',
+  'database_backup_php_fallback' => 'MySQL-i ekspordiklient nõuab õigust RELOAD või FLUSH_TABLES. Varukoopiad luuakse sisseehitatud PHP eksporditööriistaga.',
   'custom_packages' => 'Kohandatud Composeri paketid',
   'custom_packages_not_restored' => 'Failis core/custom/composer.json määratud pakette ei saanud taastada, mistõttu sait neid veel ei laadi:',
   'custom_packages_restored' => 'Failis core/custom/composer.json määratud paketid taastatud:',

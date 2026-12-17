@@ -244,11 +244,8 @@ class MysqlDumper implements MysqlDumperInterface
                             $value = 'NULL';
                         } else {
                             $value = addslashes($value);
-                            $value = str_replace([
-                                "\r\n",
-                                "\r",
-                                "\n"
-                            ], '\\n', $value);
+                            // Escaped one by one: the row stays on one line, and a CR is restored as it was.
+                            $value = str_replace(["\r", "\n"], ['\\r', '\\n'], $value);
                             $value = "'{$value}'";
                         }
                         $insertdump .= $value . ',';

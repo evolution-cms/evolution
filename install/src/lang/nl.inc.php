@@ -78,6 +78,8 @@ $_lang = [
   'connection_screen_table_prefix' => 'Tabel voorvoegsel:',
   'console_site_url_note' => 'Consolecommando\'s en geplande taken maken links op basis van <code>EVO_SITE_URL</code> in <code>core/custom/.env</code>, bijvoorbeeld <code>EVO_SITE_URL=https://example.com/</code>; zonder deze instelling gebruiken ze <code>http://localhost/</code>.',
   'creating_database_connection' => 'Verbindingen maken met de database:',
+  'database_backup_check_failed' => 'De controle of MySQL de database kan exporteren kon niet worden voltooid. De installatie gaat verder. Controleer of het exportprogramma kan starten en verbinding kan maken met de database.',
+  'database_backup_php_fallback' => 'De MySQL-exportclient vereist het recht RELOAD of FLUSH_TABLES. Back-ups worden gemaakt met de ingebouwde PHP-exportfunctie.',
   'custom_packages' => 'Aangepaste Composer-pakketten',
   'custom_packages_not_restored' => 'De pakketten van core/custom/composer.json konden niet worden hersteld, dus de site laadt ze nog niet:',
   'custom_packages_restored' => 'Pakketten van core/custom/composer.json hersteld:',

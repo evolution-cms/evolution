@@ -78,6 +78,8 @@ $_lang = [
   'connection_screen_table_prefix' => 'Table prefix:',
   'console_site_url_note' => 'Кансольныя каманды і запланаваныя задачы фармуюць спасылкі з <code>EVO_SITE_URL</code> у <code>core/custom/.env</code>, напрыклад <code>EVO_SITE_URL=https://example.com/</code>; без яго яны выкарыстоўваюць <code>http://localhost/</code>.',
   'creating_database_connection' => 'Creating connection to the database: ',
+  'database_backup_check_failed' => 'Не ўдалося завяршыць праверку магчымасці экспарту з MySQL. Усталяванне працягнецца. Праверце, ці запускаецца праграма экспарту і ці можа яна падключыцца да базы даных.',
+  'database_backup_php_fallback' => 'Кліент экспарту MySQL патрабуе прывілею RELOAD або FLUSH_TABLES. Для рэзервовага капіравання будзе выкарыстоўвацца ўбудаваны сродак экспарту PHP.',
   'custom_packages' => 'Уласныя пакеты Composer',
   'custom_packages_not_restored' => 'Пакеты з core/custom/composer.json не ўдалося аднавіць, таму сайт пакуль іх не загружае:',
   'custom_packages_restored' => 'Пакеты з core/custom/composer.json адноўлены:',
