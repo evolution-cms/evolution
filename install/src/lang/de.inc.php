@@ -77,6 +77,8 @@ $_lang = [
   'connection_screen_table_prefix' => 'Tabellen-Präfix:',
   'console_site_url_note' => 'Konsolenbefehle und geplante Aufgaben erzeugen Links anhand von <code>EVO_SITE_URL</code> in <code>core/custom/.env</code>, zum Beispiel <code>EVO_SITE_URL=https://example.com/</code>; ohne diese Angabe verwenden sie <code>http://localhost/</code>.',
   'creating_database_connection' => 'Stelle Verbindung zur Datenbank her: ',
+  'database_backup_check_failed' => 'Die Prüfung, ob MySQL die Datenbank exportieren kann, konnte nicht abgeschlossen werden. Die Installation wird fortgesetzt. Prüfen Sie, ob das Exportprogramm gestartet werden und eine Verbindung zur Datenbank herstellen kann.',
+  'database_backup_php_fallback' => 'Der MySQL-Exportclient benötigt die Berechtigung RELOAD oder FLUSH_TABLES. Sicherungen werden mit dem integrierten PHP-Export erstellt.',
   'custom_packages' => 'Eigene Composer-Pakete',
   'custom_packages_not_restored' => 'Die Pakete aus core/custom/composer.json konnten nicht wiederhergestellt werden, daher lädt die Website sie noch nicht:',
   'custom_packages_restored' => 'Pakete aus core/custom/composer.json wiederhergestellt:',

@@ -83,6 +83,8 @@ $_lang = [
   'connection_screen_table_prefix' => 'Кесте префиксі:',
   'console_site_url_note' => 'Консоль командалары мен жоспарланған тапсырмалар сілтемелерді <code>core/custom/.env</code> ішіндегі <code>EVO_SITE_URL</code> мәні бойынша құрады, мысалы <code>EVO_SITE_URL=https://example.com/</code>; ол болмаса, <code>http://localhost/</code> қолданылады.',
   'creating_database_connection' => 'Дерекқорға қосылу: ',
+  'database_backup_check_failed' => 'MySQL дерекқорын экспорттау мүмкіндігін тексеру аяқталмады. Орнату жалғасады. Экспорттау бағдарламасының іске қосылып, дерекқорға қосыла алатынын тексеріңіз.',
+  'database_backup_php_fallback' => 'MySQL экспорттау клиентіне RELOAD немесе FLUSH_TABLES құқығы қажет. Сақтық көшірмелер кірістірілген PHP экспорттау құралы арқылы жасалады.',
   'custom_packages' => 'Жеке Composer пакеттері',
   'custom_packages_not_restored' => 'core/custom/composer.json пакеттерін қалпына келтіру мүмкін болмады, сондықтан сайт оларды әлі жүктемейді:',
   'custom_packages_restored' => 'core/custom/composer.json пакеттері қалпына келтірілді:',

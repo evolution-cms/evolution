@@ -77,6 +77,8 @@ $_lang = [
   'connection_screen_table_prefix' => 'Tabellprefix:',
   'console_site_url_note' => 'Konsollkommandoar og planlagde oppgåver lagar lenkjer ut frå <code>EVO_SITE_URL</code> i <code>core/custom/.env</code>, til dømes <code>EVO_SITE_URL=https://example.com/</code>; utan den brukar dei <code>http://localhost/</code>.',
   'creating_database_connection' => 'Oppretter en tilkobling til databasen: ',
+  'database_backup_check_failed' => 'Kontrollen av om MySQL kan eksportere databasen, kunne ikkje fullførast. Installasjonen held fram. Kontroller at eksportprogrammet kan starte og kopla seg til databasen.',
+  'database_backup_php_fallback' => 'MySQL-eksportklienten krev rettane RELOAD eller FLUSH_TABLES. Tryggleikskopiar blir laga med det innebygde PHP-eksportverktøyet.',
   'custom_packages' => 'Eigne Composer-pakkar',
   'custom_packages_not_restored' => 'Pakkane i core/custom/composer.json kunne ikkje gjenopprettast, så nettstaden lastar dei ikkje enno:',
   'custom_packages_restored' => 'Pakkane i core/custom/composer.json er gjenoppretta:',

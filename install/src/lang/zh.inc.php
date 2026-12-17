@@ -77,6 +77,8 @@ $_lang = [
   'connection_screen_table_prefix' => 'Table prefix:',
   'console_site_url_note' => '控制台命令和计划任务会根据 <code>core/custom/.env</code> 中的 <code>EVO_SITE_URL</code> 生成链接，例如 <code>EVO_SITE_URL=https://example.com/</code>；未设置时使用 <code>http://localhost/</code>。',
   'creating_database_connection' => 'Creating connection to the database: ',
+  'database_backup_check_failed' => '无法完成 MySQL 导出能力检查。安装将继续。请检查导出客户端能否启动并连接到数据库。',
+  'database_backup_php_fallback' => 'MySQL 转储客户端需要 RELOAD 或 FLUSH_TABLES 权限。备份将使用内置的 PHP 导出工具。',
   'custom_packages' => '自定义 Composer 包',
   'custom_packages_not_restored' => '无法恢复 core/custom/composer.json 中的包，因此网站暂时不会加载它们：',
   'custom_packages_restored' => '已恢复 core/custom/composer.json 中的包：',

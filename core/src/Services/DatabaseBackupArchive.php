@@ -1,7 +1,8 @@
 <?php namespace EvolutionCMS\Services;
 
 use Illuminate\Support\Facades\Cache;
-use Symfony\Component\Process\ExecutableFinder;
+use Symfony\Component\Process\Exception\LogicException as ProcessLogicException;
+use Symfony\Component\Process\Exception\ProcessStartFailedException;
 use Symfony\Component\Process\Process;
 
 /**
@@ -64,11 +65,11 @@ class DatabaseBackupArchive extends DatabaseBackupService
     /** Prefer the streaming native client for asynchronous MySQL snapshots. @since 3.6.0 */
     protected function createDriverSnapshot($driver, $database, $filePath)
     {
+        $this->dumpBackend = 'php';
         if (!in_array((string) $driver, ['mysql', 'mariadb'], true)) {
             return parent::createDriverSnapshot($driver, $database, $filePath);
         }
-        $finder = new ExecutableFinder();
-        $binary = $finder->find('mariadb-dump') ?: $finder->find('mysqldump');
+        $binary = MySqlBackupClient::find();
         if (!$binary) { return parent::createDriverSnapshot($driver, $database, $filePath); }
         $api = evo()->getDatabase();
         $config = (array) $api->getConfig();
@@ -80,50 +81,41 @@ class DatabaseBackupArchive extends DatabaseBackupService
         $result = $api->queryWithBindings('SELECT COALESCE(SUM(data_length), 0) FROM information_schema.TABLES WHERE table_schema = ? AND table_name LIKE ?',
             [(string) $database, $prefix . '%']);
         if ($result) { $estimate = (int) $api->getValue($result); }
-        $this->dumpBackend = basename($binary);
-        return $this->writeMySqlSnapshot($binary, $config, (string) $database, $tables, (string) $filePath,
-            $this->buildSqlHeader('--', (string) $database, (string) ($config['host'] ?? '')), $estimate);
+        if ($this->writeMySqlSnapshot($binary, $config, (string) $database, $tables, (string) $filePath,
+            $this->buildSqlHeader('--', (string) $database, (string) ($config['host'] ?? '')), $estimate)) {
+            $this->dumpBackend = basename($binary);
+            return true;
+        }
+
+        return parent::createDriverSnapshot($driver, $database, $filePath);
     }
 
     /**
      * Stream CLI SQL into a private file, preserving the CMS header and limiting memory usage.
      * The flags keep the same table-only scope as the PHP exporter; credentials never enter argv.
+     * False, with nothing published, when the client could not start or lacks the FLUSH privilege:
+     * the PHP exporter takes over. Any other client failure throws, so it never passes for a backup.
      * @since 3.6.0
      */
     protected function writeMySqlSnapshot(string $binary, array $config, string $database, array $tables,
         string $filePath, string $header, int $estimate): bool
     {
-        $credentials = tempnam(sys_get_temp_dir(), 'evo-db-');
         $temporary = tempnam(dirname($filePath), '.database-backup-');
-        $handle = null;
+        $credentials = $handle = null;
         $process = null;
         try {
-            if ($credentials === false || $temporary === false) {
+            if ($temporary === false) {
                 throw new \RuntimeException('Unable to create private dump files.');
             }
-            if (!chmod($credentials, 0600)) { throw new \RuntimeException('Unable to protect database client options.'); }
-            $options = ['[client]'];
-            foreach (['host' => 'host', 'port' => 'port', 'unix_socket' => 'socket', 'username' => 'user', 'password' => 'password'] as $key => $option) {
-                if (!isset($config[$key]) || $config[$key] === '') { continue; }
-                $value = str_replace(["\\", '"', "\n", "\r"], ["\\\\", '\\"', '\\n', '\\r'], (string) $config[$key]);
-                $options[] = $option . '="' . $value . '"';
-            }
-            if (file_put_contents($credentials, implode("\n", $options) . "\n") === false) {
-                throw new \RuntimeException('Unable to write database client options.');
-            }
+            $credentials = MySqlBackupClient::createOptionsFile($config);
             $handle = fopen($temporary, 'wb');
             if ($handle === false || fwrite($handle, $header) !== strlen($header)) {
                 throw new \RuntimeException('Unable to write the backup header.');
             }
-            $arguments = [$binary, '--defaults-extra-file=' . $credentials, '--single-transaction', '--quick',
-                '--skip-lock-tables', '--skip-add-locks', '--skip-disable-keys', '--skip-comments', '--skip-triggers',
-                '--hex-blob', '--default-character-set=utf8mb4', '--no-tablespaces', '--', $database];
-            $process = new Process(array_merge($arguments, array_values($tables)));
-            $process->setTimeout(null);
             $processed = 0;
             $error = '';
             if ($this->progressCallback !== null) { ($this->progressCallback)(0, $estimate); }
-            $process->run(function ($type, $chunk) use ($handle, $process, $estimate, &$processed, &$error): void {
+            $output = function ($type, $chunk) use ($handle, &$process, $estimate, &$processed, &$error): void {
                 if ($type === Process::ERR) {
                     $error = substr($error . $chunk, -4096);
                     $process->clearErrorOutput();
@@ -135,10 +127,21 @@ class DatabaseBackupArchive extends DatabaseBackupService
                 if ($this->progressCallback !== null) {
                     ($this->progressCallback)($estimate > 0 ? min($processed, $estimate * 0.99) : 0, $estimate);
                 }
-            });
+            };
+            try {
+                $process = MySqlBackupClient::process($binary, $credentials, $database, $tables);
+                $process->setTimeout(null);
+                $process->start($output);
+            } catch (ProcessLogicException | ProcessStartFailedException) {
+                return false;
+            }
+            $process->wait();
             if (!$process->isSuccessful() || $processed === 0) {
-                $error = str_replace((string) ($config['password'] ?? ''), '[redacted]', $error);
-                throw new \RuntimeException('Database client dump failed: ' . trim($error));
+                if (($processed === 0 && MySqlBackupClient::didNotStart($process))
+                    || MySqlBackupClient::isMissingFlushPrivilege($error)) {
+                    return false;
+                }
+                throw new \RuntimeException(MySqlBackupClient::errorMessage($error, $config));
             }
             fclose($handle);
             $handle = null;

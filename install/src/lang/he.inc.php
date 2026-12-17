@@ -77,6 +77,8 @@ $_lang = [
   'connection_screen_table_prefix' => 'קידומת טבלה:',
   'console_site_url_note' => 'פקודות מסוף ומשימות מתוזמנות בונות קישורים לפי <code>EVO_SITE_URL</code> בקובץ <code>core/custom/.env</code>, לדוגמה <code>EVO_SITE_URL=https://example.com/</code>; בלעדיו הן משתמשות ב-<code>http://localhost/</code>.',
   'creating_database_connection' => 'יוצר חיבור למסד הנתונים: ',
+  'database_backup_check_failed' => 'לא ניתן היה להשלים את בדיקת אפשרות הייצוא מ־MySQL. ההתקנה תימשך. יש לוודא שכלי הייצוא יכול לפעול ולהתחבר למסד הנתונים.',
+  'database_backup_php_fallback' => 'כלי הייצוא של MySQL דורש את ההרשאה RELOAD או FLUSH_TABLES. הגיבויים ייווצרו באמצעות כלי הייצוא המובנה ב־PHP.',
   'custom_packages' => 'חבילות Composer מותאמות אישית',
   'custom_packages_not_restored' => 'לא ניתן היה לשחזר את החבילות של core/custom/composer.json, ולכן האתר עדיין לא טוען אותן:',
   'custom_packages_restored' => 'החבילות של core/custom/composer.json שוחזרו:',
