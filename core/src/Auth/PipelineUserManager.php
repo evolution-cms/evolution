@@ -17,7 +17,8 @@ use EvolutionCMS\UserManager\Services\Users\UserLoginById;
  * and it can be upgraded independently.
  *
  * PipelineUserManagerServiceProvider registers it by default. With an empty `cms.auth.pipeline`
- * it adds one thing to the package: TwoFactor::gate(), between the first factor and the session.
+ * it adds one thing to the package: TwoFactor::gate(), between the first factor and the session. It also
+ * writes the manager session the package leaves out under NO_SESSION (packageSkipsSession()).
  * The gate sits inside the package's own login classes, where the user is known and nothing is
  * written yet. They are anonymous so that they take no autoloader entries.
  */
@@ -45,6 +46,8 @@ class PipelineUserManager extends UserManager implements UserManagerInterface
             new LoginAttempt(LoginPipeline::STAGE_LOGIN, $userData, $this, $events, $cache),
             function (LoginAttempt $attempt) {
                 return (new class($attempt->data, $attempt->events, $attempt->cache) extends UserLogin {
+                    private bool $sessionWritten = false;
+
                     public function authProcess()
                     {
                         PipelineUserManager::secondFactor(
@@ -54,7 +57,19 @@ class PipelineUserManager extends UserManager implements UserManagerInterface
                             LoginPipeline::STAGE_LOGIN,
                             fn () => $this->regenerateSessionId()
                         );
+                        if (PipelineUserManager::packageSkipsSession()) {
+                            $this->writeSession();
+                        }
                         parent::authProcess();
+                    }
+
+                    public function writeSession()
+                    {
+                        // once per login: each call starts another session id
+                        if (!$this->sessionWritten) {
+                            $this->sessionWritten = true;
+                            parent::writeSession();
+                        }
                     }
                 })->process();
             }
@@ -138,6 +153,7 @@ class PipelineUserManager extends UserManager implements UserManagerInterface
     {
         $login = new class($userData, $events, $cache) extends UserLoginById {
             public string $stage = '';
+            private bool $sessionWritten = false;
 
             public function authProcess()
             {
@@ -148,12 +164,38 @@ class PipelineUserManager extends UserManager implements UserManagerInterface
                     $this->stage,
                     fn () => $this->regenerateSessionId()
                 );
+                if (PipelineUserManager::packageSkipsSession()) {
+                    $this->writeSession();
+                }
                 parent::authProcess();
+            }
+
+            public function writeSession()
+            {
+                // once per login: each call starts another session id
+                if (!$this->sessionWritten) {
+                    $this->sessionWritten = true;
+                    parent::writeSession();
+                }
             }
         };
         $login->stage = $stage;
 
         return $login->process();
+    }
+
+    /**
+     * Whether the package's authProcess() leaves out the session that this login needs.
+     *
+     * user-manager 1.0.15 writes no session at all once NO_SESSION is defined, manager logins included, so
+     * a manager under NO_SESSION was sent to the login page again after every sign-in. NO_SESSION only
+     * takes the session away from the front end (EvoSessionProxy::disabled()).
+     *
+     * @internal for the login classes above
+     */
+    public static function packageSkipsSession(): bool
+    {
+        return defined('NO_SESSION') && !(class_exists('EvoSessionProxy', false) && \EvoSessionProxy::disabled());
     }
 
     /**
