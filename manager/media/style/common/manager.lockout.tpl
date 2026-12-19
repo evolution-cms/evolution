@@ -63,7 +63,10 @@
 		<div class="sectionBody">
 			<h1>[+site_name_text+]</h1>
 
-			<div class="loginMessage">[%manager_lockout_message%]</div>
+			<div class="loginMessage">
+				<p class="error" role="alert">[%error_no_privileges%]</p>
+				[%manager_lockout_message%]
+			</div>
 
 			<fieldset class="buttonset">
 				<input type="button" class="login" id="submitButton" value="[%site%]" onclick="return gotoHome();" />&nbsp;
