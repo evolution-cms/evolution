@@ -14,12 +14,10 @@
             return null;
         }
 
-        var link = null;
+        var link = event.target;
 
-        if (event.target.tagName === 'A') {
-            link = event.target;
-        } else if (event.target.parentNode && event.target.parentNode.tagName === 'A') {
-            link = event.target.parentNode;
+        while (link && link.tagName !== 'A') {
+            link = link.parentNode;
         }
 
         if (!link || link.target !== 'main') {
