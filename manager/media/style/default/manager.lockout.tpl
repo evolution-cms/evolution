@@ -283,6 +283,7 @@
 			<div class="text-muted">
 				<h2>[+site_name_text+]</h2>
 
+				<p class="error" role="alert">[%error_no_privileges%]</p>
 				[%manager_lockout_message%]
 			</div>
 
