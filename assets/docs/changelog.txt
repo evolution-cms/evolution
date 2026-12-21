@@ -1,8 +1,78 @@
 This file shows the changes in recent releases of Evolution CMS. The most current release is usually the
 development release, and is only shown to give an idea of what's currently in the pipeline.
 
-Evolution CMS 3.5.13 (Dec 17, 2026)
-* Security: update bundled Guzzle, PSR-7, Symfony components and PHP dotenv dependencies.
+Evolution CMS 3.5.13 (Dec 21, 2026)
+* Security updates include Composer 2.11.4, Guzzle 7.19.1, PSR-7 2.13.8, PHPMailer 7.4.1, Predis 3.8.1, Carbon 3.15.2, Symfony HTTP components 7.4.27 and PHP dotenv 5.8.1.
+* Scheduled updates now report the last step reached and the reason for a failure, even in quiet mode.
+* Upgrades preserve file path comparisons on MyISAM and repair missing file group indexes.
+* The Manager reports 3.5.13 after the update. The published 3.5.12 archive displayed 3.5.11.
+* Composer requirements now use the bundled versions as minimums and allow compatible updates within each major version.
+
+* [d02accc75] - fix(manager): strengthen outline icons in manager themes (#2734) <MiddleSokilAI>
+* [12b701c85] - upd(lang): translate the missing Japanese manager lines <yamamoto>
+* [38e593e2c] - upd(lang): translate the Japanese installer and error message leftovers <yamamoto>
+* [bcff7ab6e] - del(install): remove sample site leftovers <yamamoto>
+* [34b373394] - fix(core): fall back to app.fallback_locale for missing translations <yamamoto>
+* [b2d3b4284] - fix(install): explain the installer guard in the browser's language <yamamoto>
+* [17ce66a39] - fix(manager): resolve nested clicks in main-target links (#2753) <middle:Duck>
+* [a63ff9fd3] - fix(manager): normalize language payload newline markers (#2750) <middle:Duck>
+* [d7b6d39ba] - fix(manager): explain permission denial on the lockout page (#2748) <middle:Duck>
+* [34e9e7ebc] - fix(manager): keep the preview close button round and centred <Artur Kyryliuk>
+* [01e3b9189] - fix(deps): prepare Evolution CMS 3.5.13 security patch <Serhii Korneliuk>
+* [ddaf1c650] - fix(manager): list elements registered by extensions <Artur Kyryliuk>
+* [c6d8989ae] - build: take the Apache and nginx runtimes from this repository <Artur Kyryliuk>
+* [fa3963445] - build: take the FrankenPHP runtime from this repository <Artur Kyryliuk>
+* [d13cb1a3f] - fix(server): serve OAuth documents as JSON when the path has a dot <Artur Kyryliuk>
+* [fa93bf0c2] - fix(server): let the CMS answer for OAuth discovery documents <Artur Kyryliuk>
+* [71ad208cf] - fix(manager): give an address from outside no session token <Artur Kyryliuk>
+* [bc6015c36] - fix(session): keep an expired session out and leave no dead end on a spent token <Artur Kyryliuk>
+* [747bc603d] - fix(manager): let the browser open the manager after a sign-in elsewhere <Artur Kyryliuk>
+* [7708e61b4] - upd(deps): bump predis to 3.8.1 past PKSA-2579-w4mt-p2q2 <Artur Kyryliuk>
+* [12c3ee573] - fix(manager): escape page titles and search values once (#2728) <Artur Kyryliuk>
+* [abe7b1789] - fix(files): fire the upload events once the file carries its groups <Artur Kyryliuk>
+* [df74ae94d] - Fix the upload result naming the file before a listener renamed it <Artur Kyryliuk>
+* [6f519f65d] - Files module: the upload entry and delete element as the browser sends them <Artur Kyryliuk>
+* [7fdbbc756] - File browser: name the folder in its rename and delete events <Artur Kyryliuk>
+* [8b47ac803] - Same file events in both file managers <Artur Kyryliuk>
+* [cb031f017] - fix(update): show a failed finish under -q <Artur Kyryliuk>
+* [0daf89e28] - fix(update): report how far a failed make:site finish got <Artur Kyryliuk>
+* [166e1030e] - fix(update): finish a core update started under "schedule:run -q" <Artur Kyryliuk>
+* [fca4c2436] - fix(backup): keep CR in rows the PHP exporter writes <Artur Kyryliuk>
+* [b778a4bf8] - fix(install): keep the dump check advisory, fall back to PHP when the client cannot start <Artur Kyryliuk>
+* [e0d2b8ae2] - install: translate the EVO_SITE_URL note into the installer's languages <Artur Kyryliuk>
+* [931bebd0b] - fix(server): keep the cache exception to assets/cache/images, check it on real servers <Artur Kyryliuk>
+* [ade3790ba] - fix(manager): send a refused request back to the manager of its own site <Artur Kyryliuk>
+* [90a81f0d8] - add(install): say where console commands take the site URL from <Artur Kyryliuk>
+* [1fdcd851e] - fix(install): register package providers once the CMS tables exist <Artur Kyryliuk>
+* [80d047a1a] - fix(server): adjust thumbnail routing (subsequently restricted to assets/cache/images in 931bebd0b) <Artur Kyryliuk>
+* [3981bbc53] - fix(console): take the site URL from EVO_SITE_URL in .env <Artur Kyryliuk>
+* [a28026849] - fix(manager): preselect "Any/All" in the manager log filters <Artur Kyryliuk>
+* [cf615dbbb] - upd(settings): mark the server offset field as deprecated until 3.7 <Artur Kyryliuk>
+* [6bd78ad46] - fix(settings): keep a stored server offset of 0 on update <Artur Kyryliuk>
+* [c4099df46] - fix(settings): measure server_offset_time from UTC and make empty automatic <Artur Kyryliuk>
+* [b914d09c9] - fix(system-tasks): withhold diagnostics when a redactor fails <Artur Kyryliuk>
+* [a7f019dc0] - add(system-tasks): redact task diagnostics before they are written <Artur Kyryliuk>
+* [d0b694d42] - upd(deps): bump composer, guzzle, carbon and predis past new advisories <Artur Kyryliuk>
+* [afeb1bf18] - fix(install): make MySQL dump capability checks advisory <Artur Kyryliuk>
+* [de43d993e] - fix(updater): validate standalone Composer before overlay <Artur Kyryliuk>
+* [9bfa9903e] - fix(install): check MySQL backup privileges and fall back to PHP <Artur Kyryliuk>
+* [df89f2d88] - build(deps-dev): bump grunt <dependabot[bot]>
+* [6f30e6522] - ref(publish): clear the unpublished pages in one clearCache() call <Artur Kyryliuk>
+* [304ad1b35] - fix(refresh): report only the documents a run itself (un)published <Artur Kyryliuk>
+* [76b94afa2] - fix(refresh): fire the publish events and OnSiteRefresh like the other paths <Artur Kyryliuk>
+* [0c5d001f7] - ref(login): expire stale remember cookies under EVO_BASE_URL <Artur Kyryliuk>
+* [0aad2e563] - fix(login): remove the remember cookie the login did not write <Artur Kyryliuk>
+* [dfb333459] - fix(login): read the remembered login name the user manager writes <Artur Kyryliuk>
+* [9f10f5651] - fix(login): post every login form field and honour an unticked remember me <Artur Kyryliuk>
+* [f722016af] - fix(parser): fire OnWebPageComplete for template-file pages <Artur Kyryliuk>
+* [c9b93ebbd] - fix(document): report the old parent after a move <Artur Kyryliuk>
+* [ecfa5b53d] - fix(cache): clear page caches by id and keep compiled views <Artur Kyryliuk>
+* [be302da64] - fix(updater): run the bundled Composer when no standalone one is found <Artur Kyryliuk>
+* [686bb6232] - fix(migrations): fit file_groups to the MyISAM key limit and test MySQL engines in CI <Artur Kyryliuk>
+* [e7e0d6cc4] - fix(migrations): keep the file_groups charset when making paths case-sensitive <Artur Kyryliuk>
+* [f5abbf0ca] - fix(deps): update bundled PHPMailer to 7.4.1 <Serhii Korneliuk>
+* [7640b8aa4] - fix(updater): remove obsolete Illuminate Collection before autoload rebuild <Serhii Korneliuk>
+* [5acba36ff] - upd(release): align 3.5.x metadata with 3.5.12 <MiddleSokilAI>
 
 Evolution CMS 3.5.12 (Dec 1, 2026)
 * [fd2d67082] - fix(build): preserve dependency licenses in source archives <MiddleSokilAI>
