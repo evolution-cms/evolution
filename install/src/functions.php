@@ -656,7 +656,7 @@ function getTemplates($presets = [])
         $ph['i'] = $i;
         $ph['name'] = isset($preset[0]) ? $preset[0] : '';
         $ph['desc'] = isset($preset[1]) ? $preset[1] : '';
-        $ph['class'] = !in_array('sample', $preset[6]) ? 'toggle' : 'toggle demo';
+        $ph['class'] = 'toggle';
         $ph['checked'] = in_array($i, $selectedTemplates) || (!isset($_POST['options_selected'])) ? 'checked' : '';
         $_[] = parse($tpl, $ph);
         $i++;
@@ -683,7 +683,7 @@ function getTVs($presets = [])
         $ph['name'] = $preset[0];
         $ph['alterName'] = $preset[1];
         $ph['desc'] = $preset[2];
-        $ph['class'] = !in_array('sample', $preset[12]) ? 'toggle' : 'toggle demo';
+        $ph['class'] = 'toggle';
         $ph['checked'] = in_array($i, $selectedTvs) || (!isset($_POST['options_selected'])) ? 'checked' : '';
         $_[] = parse($tpl, $ph);
         $i++;
@@ -711,7 +711,7 @@ function getChunks($presets = [])
         $ph['i'] = $i;
         $ph['name'] = $preset[0];
         $ph['desc'] = $preset[1];
-        $ph['class'] = !in_array('sample', $preset[5]) ? 'toggle' : 'toggle demo';
+        $ph['class'] = 'toggle';
         $ph['checked'] = in_array($i, $selected) || (!isset($_POST['options_selected'])) ? 'checked' : '';
         $_[] = parse($tpl, $ph);
         $i++;
@@ -739,7 +739,7 @@ function getModules($presets = [])
         $ph['i'] = $i;
         $ph['name'] = $preset[0];
         $ph['desc'] = $preset[1];
-        $ph['class'] = !in_array('sample', $preset[7]) ? 'toggle' : 'toggle demo';
+        $ph['class'] = 'toggle';
         $ph['checked'] = in_array($i, $selected) || (!isset($_POST['options_selected'])) ? 'checked' : '';
         $_[] = parse($tpl, $ph);
         $i++;
@@ -767,11 +767,7 @@ function getPlugins($presets = [])
         $ph['i'] = $i;
         $ph['name'] = $preset[0];
         $ph['desc'] = $preset[1];
-        if (is_array($preset[8])) {
-            $ph['class'] = !in_array('sample', $preset[8]) ? 'toggle' : 'toggle demo';
-        } else {
-            $ph['class'] = 'toggle demo';
-        }
+        $ph['class'] = 'toggle';
         $ph['checked'] = in_array($i, $selected) || (!isset($_POST['options_selected'])) ? 'checked' : '';
         $_[] = parse($tpl, $ph);
         $i++;
@@ -799,7 +795,7 @@ function getSnippets($presets = [])
         $ph['i'] = $i;
         $ph['name'] = $preset[0];
         $ph['desc'] = $preset[1];
-        $ph['class'] = !in_array('sample', $preset[5]) ? 'toggle' : 'toggle demo';
+        $ph['class'] = 'toggle';
         $ph['checked'] = in_array($i, $selected) || (!isset($_POST['options_selected'])) ? 'checked' : '';
         $_[] = parse($tpl, $ph);
         $i++;
