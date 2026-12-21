@@ -301,10 +301,6 @@ if (is_writable("../assets/cache")) {
     f_owc("../assets/cache/installProc.inc.php", '<?php $installStartTime = ' . time() . '; ?>');
 }
 
-if ($installMode > 0 && isset($_POST['installdata']) && $_POST['installdata'] == "1") {
-    echo '<p class="notes"><strong>' . $_lang['sample_web_site'] . ':</strong> ' . $_lang['sample_web_site_note'] . '</p>';
-}
-
 if ($errors > 0) {
     echo '<p>';
     echo $_lang['setup_cannot_continue'] . ' ';
@@ -342,8 +338,6 @@ $agreeToggle = $errors > 0 ? 'disabled' : '';
         <input type="hidden" value="<?php echo escapeHtmlAttribute($_POST['cmspassword']) ?>" name="cmspassword"/>
         <input type="hidden" value="<?php echo escapeHtmlAttribute($_POST['cmspasswordconfirm']) ?>" name="cmspasswordconfirm"/>
         <input type="hidden" value="1" name="options_selected"/>
-        <input type="hidden" value="<?php echo htmlspecialchars($_POST['installdata'] ?? '')
-        ?>" name="installdata"/>
         <?php
         $templates = isset ($_POST['template']) ? $_POST['template'] : [];
         foreach ($templates as $i => $template) echo '<input type="hidden" name="template[]" value="'

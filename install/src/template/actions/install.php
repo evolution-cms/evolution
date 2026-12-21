@@ -106,30 +106,6 @@
     <?php endif; ?>
 <?php endif; ?>
 
-<?php if ($installLevel >= 4 && $installData && $moduleSQLDataFile && $moduleSQLResetFile) : ?>
-    <?php if (isset($sqlParser) && $sqlParser->installFailed === true) : ?>
-        <p>
-            <?=$_lang['resetting_database']?>
-            <span class="notok"><b><?=$_lang['database_alerts']?></span>
-        </p>
-        <p><?=$_lang['setup_couldnt_install']?></p>
-        <p><?=$_lang['installation_error_occured']?><br /><br />
-        <?php $sqlErrors = count($sqlParser->mysqlErrors); ?>
-        <?php for ($i = 0; $i < $sqlErrors; $i++) : ?>
-            <em><?=$sqlParser->mysqlErrors[$i]["error"]?></em> <?=$_lang['during_execution_of_sql']?>
-            <span class='mono'><?=strip_tags($sqlParser->mysqlErrors[$i]["sql"]);?></span>
-            <hr />
-        <?php endfor; ?>
-        </p>
-        <p><?=$_lang['some_tables_not_updated']?></p>
-    <?php else : ?>
-        <p>
-            <?=$_lang['resetting_database']?>
-            <span class="ok"><?=$_lang['ok']?></span>
-        </p>
-    <?php endif; ?>
-<?php endif; ?>
-
 <?php if (!empty($customPackages['packages'])) : ?>
     <h3><?=$_lang['custom_packages']?></h3>
     <?php if ($customPackages['restored']) : ?>
@@ -302,25 +278,6 @@
                 <?php endif; ?>
             <?php endif; ?>
         <?php endforeach; ?>
-    <?php endif; ?>
-
-    <?php if (isset($installDataLevel['demo'])) : ?>
-        <h3><?=$_lang['installing_demo_site']?></h3>
-        <?php if (empty($installDataLevel['demo']['error'])) : ?>
-            <p>&nbsp;&nbsp;&#10003;&nbsp;&nbsp<span class="ok"><?=$_lang['ok']?></span></p>
-        <?php else : ?>
-            <p><span class="notok"><b><?=$_lang['database_alerts']?></span></p>
-            <p><?=$_lang['setup_couldnt_install']?></p>
-            <p><?=$_lang['installation_error_occured']?></p>
-            <br /><br />
-            <?php foreach($installDataLevel['demo']['error'] as $error): ?>
-                <em><?=$error['content']?></em>
-                <?=$_lang['during_execution_of_sql']?>
-                <code><?=htmlspecialchars($error['sql'])?></code>
-                <hr />
-            <?php endforeach; ?>
-            <p><?=$_lang['some_tables_not_updated']?></p>
-        <?php endif; ?>
     <?php endif; ?>
 <?php endif; ?>
 
