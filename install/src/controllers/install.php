@@ -18,8 +18,6 @@ if (!defined('MGR_DIR')) {
 global $moduleName;
 global $moduleVersion;
 global $moduleSQLBaseFile;
-global $moduleSQLDataFile;
-global $moduleSQLResetFile;
 global $moduleChunks;
 global $moduleTemplates;
 global $moduleSnippets;
@@ -33,7 +31,6 @@ global $errors;
 @set_time_limit(300); // used @ to prevent warning when using safe mode?
 
 $installMode = (int)$_POST['installmode'];
-$installData = $_POST['installdata'] == '1' ? 1 : 0;
 
 // get db info from post
 $database_type = validateDbType($_POST['database_type']);
@@ -283,24 +280,13 @@ try {
             }
         }
 
-        // Reset database for installation of demo-site
-        if ($installData && $moduleSQLDataFile && $moduleSQLResetFile) {
-            $sqlParser->process($moduleSQLResetFile);
-            // display database results
-            if ($sqlParser->installFailed === true) {
-                $errors += 1;
-            } else {
-                $installLevel = 5;
-            }
-        } else {
-            $installLevel = 5;
-        }
+        $installLevel = 5;
     }
 
     $installDataLevel = [];
     $errorData = false;
     // Install Templates
-    if ($installLevel === 5 && (isset($_POST['template']) || $installData)) {
+    if ($installLevel === 5 && isset($_POST['template'])) {
         $selTemplates = array_filter((array)($_POST['template'] ?? []), 'is_numeric');
         foreach ($moduleTemplates as $k => $moduleTemplate) {
             if (!is_array($moduleTemplate)) {
@@ -316,14 +302,13 @@ try {
                 ],
                 'type' => '', // update, create
             ];
-            $installSample = in_array('sample', $moduleTemplate[6]) && $installData === 1;
-            if ($installSample || in_array($k, $selTemplates)) {
+            if (in_array($k, $selTemplates)) {
                 $name = $moduleTemplate[0];
                 $desc = $moduleTemplate[1];
                 $category = $moduleTemplate[4];
                 $locked = $moduleTemplate[5];
                 $filecontent = $moduleTemplate[3];
-                $save_sql_id_as = $moduleTemplate[7]; // Nessecary for demo-site
+                $save_sql_id_as = $moduleTemplate[7];
                 if (!file_exists($filecontent)) {
                     $installDataLevel['templates'][$moduleTemplate[0]]['error'] = ['type' => 'file_not_found'];
                 } else {
@@ -365,7 +350,7 @@ try {
     }
 
     // Install Template Variables
-    if ($installLevel === 5 && $errorData === false && (isset($_POST['tv']) || $installData)) {
+    if ($installLevel === 5 && $errorData === false && isset($_POST['tv'])) {
         $selTVs = array_filter((array)($_POST['tv'] ?? []), 'is_numeric');
         foreach ($moduleTVs as $k => $moduleTV) {
             $templateVariablesData = [
@@ -387,8 +372,7 @@ try {
                 'type' => '', // update, create
             ];
 
-            $installSample = in_array('sample', $moduleTV[12]) && $installData == 1;
-            if ($installSample || in_array($k, $selTVs)) {
+            if (in_array($k, $selTVs)) {
                 // Create the category if it does not already exist
                 $templateVariablesData['category'] = getCreateDbCategory($templateVariablesData['category']);
                 $templateVariable = \EvolutionCMS\Models\SiteTmplvar::query()->updateOrCreate(['name' => $templateVariablesData['name']], $templateVariablesData);
@@ -410,7 +394,7 @@ try {
     }
 
     // Install Chunks
-    if ($installLevel === 5 && $errorData === false && (isset ($_POST['chunk']) || $installData)) {
+    if ($installLevel === 5 && $errorData === false && isset($_POST['chunk'])) {
         $selChunks = array_filter((array)($_POST['chunk'] ?? []), 'is_numeric');
         foreach ($moduleChunks as $k => $moduleChunk) {
             if (!is_array($moduleChunk)) {
@@ -426,9 +410,8 @@ try {
                 ],
                 'type' => '', // update, create, overwrite, skip
             ];
-            $installSample = in_array('sample', $moduleChunk[5]) && $installData == 1;
             $count_new_name = 0;
-            if ($installSample || in_array($k, $selChunks)) {
+            if (in_array($k, $selChunks)) {
                 $name = $moduleChunk[0];
                 $desc = $moduleChunk[1];
                 $category = $moduleChunk[3];
@@ -473,7 +456,7 @@ try {
     }
 
     // Install Modules
-    if ($installLevel === 5 && $errorData === false && (isset ($_POST['module']) || $installData)) {
+    if ($installLevel === 5 && $errorData === false && isset($_POST['module'])) {
         $selModules = array_filter((array)($_POST['module'] ?? []), 'is_numeric');
         foreach ($moduleModules as $k => $moduleModule) {
             if (!is_array($moduleModule)) {
@@ -490,8 +473,7 @@ try {
                 ],
                 'type' => '', // update, create
             ];
-            $installSample = in_array('sample', $moduleModule[7]) && $installData == 1;
-            if ($installSample || in_array($k, $selModules)) {
+            if (in_array($k, $selModules)) {
                 $name = $moduleModule[0];
                 $desc = $moduleModule[1];
                 $filecontent = $moduleModule[2];
@@ -536,7 +518,7 @@ try {
         }
     }
     // Install Plugins
-    if ($installLevel === 5 && $errorData === false && (isset ($_POST['plugin']) || $installData)) {
+    if ($installLevel === 5 && $errorData === false && isset($_POST['plugin'])) {
         $selPlugs = array_filter((array)($_POST['plugin'] ?? []), 'is_numeric');
         foreach ($modulePlugins as $k => $modulePlugin) {
             if (!is_array($modulePlugin)) {
@@ -555,9 +537,7 @@ try {
                 'type' => '', // update, create
             ];
 
-            $installSample = is_array($modulePlugin[8]) && in_array('sample', $modulePlugin[8]) && $installData == 1;
-
-            if ($installSample || in_array($k, $selPlugs)) {
+            if (in_array($k, $selPlugs)) {
                 $name = $modulePlugin[0];
                 $desc = $modulePlugin[1];
                 $filecontent = $modulePlugin[2];
@@ -673,7 +653,7 @@ try {
     }
 
     // Install Snippets
-    if ($installLevel === 5 && $errorData === false && (isset ($_POST['snippet']) || $installData)) {
+    if ($installLevel === 5 && $errorData === false && isset($_POST['snippet'])) {
         $selSnips = array_filter((array)($_POST['snippet'] ?? []), 'is_numeric');
         foreach ($moduleSnippets as $k => $moduleSnippet) {
             if (!is_array($moduleSnippet)) {
@@ -688,8 +668,7 @@ try {
                 ],
                 'type' => '', // update, create, skip
             ];
-            $installSample = in_array('sample', $moduleSnippet[5]) && $installData == 1;
-            if ($installSample || in_array($k, $selSnips)) {
+            if (in_array($k, $selSnips)) {
                 $name = $moduleSnippet[0];
                 $desc = $moduleSnippet[1];
                 $filecontent = $moduleSnippet[2];
@@ -724,34 +703,6 @@ try {
                 }
             } else {
                 $installDataLevel['snippets'][$moduleSnippet[0]]['type'] = 'skip';
-            }
-        }
-    }
-
-    // Install demo-site
-    if ($installLevel === 5 && $errorData === false && ($installData && $moduleSQLDataFile)) {
-        $installDataLevel['demo'] = [];
-        $sqlParser->process($moduleSQLDataFile);
-        // display database results
-        if ($sqlParser->installFailed === true) {
-            $errors += 1;
-            $sqlErrors = count($sqlParser->mysqlErrors);
-            $installDataLevel['demo']['error'] = [];
-            for ($i = 0; $i < $sqlErrors; $i++) {
-                $installDataLevel['demo']['error'][] = [
-                    'content' => $sqlParser->mysqlErrors[$i]['error'],
-                    'sql' => $sqlParser->mysqlErrors[$i]['sql']
-                ];
-            }
-            $errorData = true;
-        } else {
-            $installLevel = 6;
-            $sql = "SELECT id FROM `" . table_prefix('site_templates') . "` WHERE templatename='Evolution CMS startup - Bootstrap'";
-            $stmt = $sqlParser->conn->query($sql);
-            if ($stmt->rowCount()) {
-                $row = $stmt->fetch(PDO::FETCH_ASSOC);
-                $sql = "UPDATE `" . table_prefix('site_content') . "` SET template=" . (int)$row['id'] . " WHERE template=4";
-                $sqlParser->conn->exec($sql);
             }
         }
     }
