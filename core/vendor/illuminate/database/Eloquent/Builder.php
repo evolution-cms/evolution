@@ -406,6 +406,10 @@ class Builder implements BuilderContract
      */
     public function whereNot($column, $operator = null, $value = null, $boolean = 'and')
     {
+        if (func_num_args() === 2) {
+            [$value, $operator] = [$operator, '='];
+        }
+
         return $this->where($column, $operator, $value, $boolean.' not');
     }
 
@@ -419,6 +423,10 @@ class Builder implements BuilderContract
      */
     public function orWhereNot($column, $operator = null, $value = null)
     {
+        if (func_num_args() === 2) {
+            [$value, $operator] = [$operator, '='];
+        }
+
         return $this->whereNot($column, $operator, $value, 'or');
     }
 
@@ -962,7 +970,7 @@ class Builder implements BuilderContract
         // We want to run a relationship query without any constrains so that we will
         // not have to remove these where clauses manually which gets really hacky
         // and error prone. We don't want constraints because we add eager ones.
-        $relation = Relation::noConstraints(function () use ($name) {
+        $relation = Relation::noConstraintsForRelation(function () use ($name) {
             try {
                 return $this->getModel()->newInstance()->$name();
             } catch (BadMethodCallException) {

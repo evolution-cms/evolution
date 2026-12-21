@@ -156,6 +156,9 @@ trait Creator
                 unset($settings['locale']);
             }
 
+            // The timezone is already set above; applying it again would only shift to the same zone.
+            unset($settings['timezone']);
+
             $instance->settings($settings);
         }
 
@@ -237,6 +240,10 @@ trait Creator
         DateTimeZone|string|int|null $timezone = null,
     ): static {
         $text = static::translateTimeString($time, $locale, static::DEFAULT_LOCALE);
+
+        // "5 de marzo de 2026" is translated to "5 of March of 2026", but PHP only reads "5 March 2026"
+        $month = '(?:jan|feb|mar|apr|may|jun|jul|aug|sep|oct|nov|dec)[a-z]*';
+        $text = preg_replace("/(?<=\d) (?:of|de) (?=$month\b)|\b$month\K (?:of|de) (?=\d{4}\b)/i", ' ', $text);
 
         return static::rawParse(str_replace("'", '', $text), $timezone);
     }
@@ -568,15 +575,23 @@ trait Creator
     public static function rawCreateFromFormat(string $format, string $time, $timezone = null): ?static
     {
         // Work-around for https://bugs.php.net/bug.php?id=80141
-        $format = preg_replace('/(?<!\\\\)((?:\\\\{2})*)c/', '$1Y-m-d\TH:i:sP', $format);
+        if (str_contains($format, 'c')) {
+            $format = preg_replace('/(?<!\\\\)((?:\\\\{2})*)c/', '$1Y-m-d\TH:i:sP', $format);
+        }
 
-        if (preg_match('/(?<!\\\\)(?:\\\\{2})*(a|A)/', $format, $aMatches, PREG_OFFSET_CAPTURE) &&
+        if (stripos($format, 'a') !== false &&
+            preg_match('/(?<!\\\\)(?:\\\\{2})*(a|A)/', $format, $aMatches, PREG_OFFSET_CAPTURE) &&
             preg_match('/(?<!\\\\)(?:\\\\{2})*(h|g|H|G)/', $format, $hMatches, PREG_OFFSET_CAPTURE) &&
             $aMatches[1][1] < $hMatches[1][1] &&
-            preg_match('/(am|pm|AM|PM)/', $time)
+            preg_match('/am|pm|AM|PM/', $time, $meridiemMatches, PREG_OFFSET_CAPTURE)
         ) {
-            $format = preg_replace('/^(.*)(?<!\\\\)((?:\\\\{2})*)(a|A)(.*)$/U', '$1$2$4 $3', $format);
-            $time = preg_replace('/^(.*)(am|pm|AM|PM)(.*)$/U', '$1$3 $2', $time);
+            // Move the first meridiem token after the hour in both the format and the input.
+            // Offsets are used rather than "^(.*)...(.*)$" patterns: on a long input those
+            // exhaust pcre.backtrack_limit and preg_replace() returns null.
+            [$meridiemLetter, $letterOffset] = $aMatches[1];
+            $format = substr($format, 0, $letterOffset).substr($format, $letterOffset + 1).' '.$meridiemLetter;
+            [$meridiem, $meridiemOffset] = $meridiemMatches[0];
+            $time = substr($time, 0, $meridiemOffset).substr($time, $meridiemOffset + \strlen($meridiem)).' '.$meridiem;
         }
 
         if ($timezone === false) {
@@ -746,11 +761,11 @@ trait Creator
                     'A' => 'a',
                     's' => 's',
                     'ss' => 's',
-                    'S' => '*',
-                    'SS' => '*',
-                    'SSS' => '*',
-                    'SSSS' => '*',
-                    'SSSSS' => '*',
+                    'S' => 'u',
+                    'SS' => 'u',
+                    'SSS' => 'v',
+                    'SSSS' => 'u',
+                    'SSSSS' => 'u',
                     'SSSSSS' => 'u',
                     'SSSSSSS' => 'u*',
                     'SSSSSSSS' => 'u*',

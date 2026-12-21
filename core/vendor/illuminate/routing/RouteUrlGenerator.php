@@ -104,7 +104,7 @@ class RouteUrlGenerator
             $uri = preg_replace('#^(//|[^/?])+#', '', $uri);
 
             if ($base = $this->request->getBaseUrl()) {
-                $uri = preg_replace('#^'.$base.'#i', '', $uri);
+                $uri = preg_replace('#^'.preg_quote($base, '#').'#i', '', $uri);
             }
 
             return '/'.ltrim($uri, '/');
@@ -434,7 +434,12 @@ class RouteUrlGenerator
         // will make the initial query string if it wasn't started with strings.
         if (count($keyed) < count($parameters)) {
             $query .= '&'.implode(
-                '&', $this->getNumericParameters($parameters)
+                '&', array_map(
+                    fn ($value) => $value instanceof EncodedParameter
+                        ? $value->value()
+                        : rawurlencode((string) $value),
+                    $this->getNumericParameters($parameters)
+                )
             );
         }
 

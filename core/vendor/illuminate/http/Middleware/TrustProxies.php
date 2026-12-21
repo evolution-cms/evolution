@@ -55,7 +55,42 @@ class TrustProxies
 
         $this->setTrustedProxyIpAddresses($request);
 
+        $this->normalizeForwardedPrefix($request);
+
         return $next($request);
+    }
+
+    /**
+     * Ensure the X-Forwarded-Prefix header only contains valid URL paths.
+     *
+     * @param  \Illuminate\Http\Request  $request
+     * @return void
+     */
+    protected function normalizeForwardedPrefix(Request $request)
+    {
+        if (! $request->headers->has('X-Forwarded-Prefix')) {
+            return;
+        }
+
+        $prefixes = [];
+
+        foreach (explode(',', (string) $request->headers->get('X-Forwarded-Prefix')) as $prefix) {
+            $prefix = trim($prefix);
+
+            if ($prefix !== '' && ! str_starts_with($prefix, '/')) {
+                $prefix = '/'.$prefix;
+            }
+
+            if (! preg_match('#^(/[A-Za-z0-9\-._~%!$&*+;=:@]+)*/?$#D', $prefix)) {
+                $request->headers->remove('X-Forwarded-Prefix');
+
+                return;
+            }
+
+            $prefixes[] = $prefix;
+        }
+
+        $request->headers->set('X-Forwarded-Prefix', implode(', ', $prefixes));
     }
 
     /**
@@ -68,15 +103,14 @@ class TrustProxies
     {
         $trustedIps = $this->proxies() ?: config('trustedproxy.proxies');
 
-        if (is_null($trustedIps) &&
-            (laravel_cloud() ||
-             str_ends_with($request->host(), '.on-forge.com') ||
-             str_ends_with($request->host(), '.on-vapor.com'))) {
+        $isLaravelForge = $request->server->has('FORGE_SERVER_ID') && str_ends_with($request->host(), '.on-forge.com');
+        $isLaravelVapor = isset($_ENV['VAPOR_SSM_PATH']) && str_ends_with($request->host(), '.on-vapor.com');
+
+        if (is_null($trustedIps) && (laravel_cloud() || $isLaravelForge || $isLaravelVapor)) {
             $trustedIps = '*';
         }
 
-        if (str_ends_with($request->host(), '.on-forge.com') ||
-            str_ends_with($request->host(), '.on-vapor.com')) {
+        if ($isLaravelForge || $isLaravelVapor) {
             $request->headers->remove('X-Forwarded-Host');
         }
 

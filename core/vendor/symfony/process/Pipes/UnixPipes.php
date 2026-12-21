@@ -22,6 +22,11 @@ use Symfony\Component\Process\Process;
  */
 class UnixPipes extends AbstractPipes
 {
+    /**
+     * Stops reading a pipe once this many bytes were read, so that one piece of output stays bounded.
+     */
+    private const MAX_READ_SIZE = 1048576;
+
     public function __construct(
         private ?bool $ttyMode,
         private bool $ptyMode,
@@ -49,12 +54,10 @@ class UnixPipes extends AbstractPipes
     public function getDescriptors(): array
     {
         if (!$this->haveReadSupport) {
-            $nullstream = fopen('/dev/null', 'c');
-
             return [
                 ['pipe', 'r'],
-                $nullstream,
-                $nullstream,
+                ['null'],
+                ['null'],
             ];
         }
 
@@ -95,19 +98,25 @@ class UnixPipes extends AbstractPipes
         $r = $this->pipes;
         unset($r[0]);
 
-        // let's have a look if something changed in streams
-        set_error_handler($this->handleError(...));
-        if (($r || $w) && false === stream_select($r, $w, $e, 0, $blocking ? Process::TIMEOUT_PRECISION * 1E6 : 0)) {
-            restore_error_handler();
-            // if a system call has been interrupted, forget about it, let's try again
-            // otherwise, an error occurred, let's reset pipes
-            if (!$this->hasSystemCallBeenInterrupted()) {
-                $this->pipes = [];
+        if ($r || $w) {
+            // let's have a look if something changed in streams
+            set_error_handler($this->handleError(...));
+            try {
+                $selected = stream_select($r, $w, $e, 0, $blocking ? Process::TIMEOUT_PRECISION * 1E6 : 0);
+            } finally {
+                restore_error_handler();
             }
 
-            return $read;
+            if (false === $selected) {
+                // if a system call has been interrupted, forget about it, let's try again
+                // otherwise, an error occurred, let's reset pipes
+                if (!$this->hasSystemCallBeenInterrupted()) {
+                    $this->pipes = [];
+                }
+
+                return $read;
+            }
         }
-        restore_error_handler();
 
         foreach ($r as $pipe) {
             // prior PHP 5.4 the array passed to stream_select is modified and
@@ -117,7 +126,7 @@ class UnixPipes extends AbstractPipes
             do {
                 $data = @fread($pipe, self::CHUNK_SIZE);
                 $read[$type] .= $data;
-            } while (isset($data[0]) && ($close || isset($data[self::CHUNK_SIZE - 1])));
+            } while (isset($data[0]) && ($close || isset($data[self::CHUNK_SIZE - 1])) && !isset($read[$type][self::MAX_READ_SIZE - 1]));
 
             if (!isset($read[$type][0])) {
                 unset($read[$type]);

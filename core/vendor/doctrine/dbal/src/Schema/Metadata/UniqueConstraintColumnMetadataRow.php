@@ -5,6 +5,9 @@ declare(strict_types=1);
 namespace Doctrine\DBAL\Schema\Metadata;
 
 use Doctrine\DBAL\Exception\InvalidArgumentException;
+use Doctrine\Deprecations\Deprecation;
+
+use function func_num_args;
 
 /**
  * A row of metadata describing a unique constraint column.
@@ -30,7 +33,17 @@ final readonly class UniqueConstraintColumnMetadataRow
         int|string|null $id,
         private ?string $name,
         private string $columnName,
+        private bool $isClustered = false,
     ) {
+        if (func_num_args() < 6) {
+            Deprecation::trigger(
+                'doctrine/dbal',
+                'https://github.com/doctrine/dbal/pull/7591',
+                'Not passing $isClustered to %s() is deprecated.',
+                __METHOD__,
+            );
+        }
+
         if ($id !== null) {
             $this->id = $id;
         } elseif ($name !== null) {
@@ -70,5 +83,10 @@ final readonly class UniqueConstraintColumnMetadataRow
     public function getColumnName(): string
     {
         return $this->columnName;
+    }
+
+    public function isClustered(): bool
+    {
+        return $this->isClustered;
     }
 }

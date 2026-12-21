@@ -7,7 +7,7 @@
 
 namespace Tracy;
 
-use function count, function_exists, in_array;
+use function count, function_exists, in_array, is_array, strlen;
 use const INFO_CONFIGURATION, INFO_MODULES, PHP_VERSION_ID;
 
 
@@ -16,7 +16,11 @@ use const INFO_CONFIGURATION, INFO_MODULES, PHP_VERSION_ID;
  */
 class BlueScreen
 {
+	/** @internal items of $_SERVER holding a URL or a query string */
+	public const UrlVariables = ['REQUEST_URI', 'QUERY_STRING', 'REDIRECT_URL', 'REDIRECT_QUERY_STRING', 'HTTP_REFERER'];
+
 	private const MaxMessageLength = 2000;
+	private const MaxJsonBodyLength = 10_000;
 
 	/** @var string[] */
 	public array $info = [];
@@ -37,10 +41,15 @@ class BlueScreen
 	/** @var string[] */
 	public array $keysToHide = [
 		'password', 'passwd', 'pass', 'pwd', 'creditcard', 'credit card', 'cc', 'pin', 'authorization',
+		'HTTP_AUTHORIZATION', 'REDIRECT_HTTP_AUTHORIZATION', 'PHP_AUTH_PW', 'PHP_AUTH_DIGEST',
 		self::class . '::$snapshot',
+		'Exception::$trace', 'Error::$trace', // arguments are shown in the call stack, where they are hidden by name
 	];
 
 	public bool $showEnvironment = true;
+
+	/** @internal hides also the session cookie and cookie headers, bound to Debugger::$productionMode */
+	public ?bool $productionMode = false;
 
 	/** @var array<\Closure(?\Throwable): ?array{tab: string, panel: string}> */
 	private array $panels = [];
@@ -157,16 +166,20 @@ class BlueScreen
 				fwrite($handle, $buffer);
 				return '';
 			}, 4096);
-			$this->renderTemplate($exception, __DIR__ . '/dist/page.phtml', toScreen: false, logLocation: $logLocation);
+			try {
+				$this->renderTemplate($exception, __DIR__ . '/dist/page.phtml', toScreen: false, logLocation: $logLocation);
+			} catch (\Throwable $e) {
+			}
+
 			ob_end_flush();
 			ob_end_clean();
 			fclose($handle);
-
-			if ($handle = @fopen(substr($file, 0, -5) . '.md', 'x')) { // @ file may already exist
-				fwrite($handle, $this->renderAgent($exception, $logLocation));
-				fclose($handle);
+			if (isset($e)) {
+				@unlink($file); // @ file may have been deleted meanwhile
+				throw $e;
 			}
 
+			file_put_contents(substr($file, 0, -5) . '.md', $this->renderAgent($exception, $logLocation));
 			return true;
 		}
 
@@ -189,10 +202,11 @@ class BlueScreen
 		$obStatus = Debugger::$obStatus;
 		$showEnvironment = $this->showEnvironment && (!str_contains($exception->getMessage(), 'Allowed memory size'));
 		$info = array_filter($this->info);
-		$source = Helpers::getSource();
+		$source = $this->getSource();
 		$lastError = $exception instanceof \ErrorException || $exception instanceof \Error
 			? null
 			: error_get_last();
+		$jsonBody = self::getJsonBody();
 
 		if (function_exists('apache_request_headers')) {
 			$httpHeaders = apache_request_headers();
@@ -202,6 +216,12 @@ class BlueScreen
 				array_map(fn($k) => strtolower(strtr(substr($k, 5), '_', '-')), array_keys($httpHeaders)),
 				$httpHeaders,
 			);
+		}
+
+		foreach ($httpHeaders as $name => $value) {
+			if (strcasecmp($name, 'Referer') === 0) {
+				$httpHeaders[$name] = $this->hideSensitiveQuery($value);
+			}
 		}
 
 		$this->snapshot = [];
@@ -471,7 +491,7 @@ class BlueScreen
 			Dumper::SNAPSHOT => &$this->snapshot,
 			Dumper::LOCATION => Dumper::LOCATION_CLASS,
 			Dumper::SCRUBBER => $this->scrubber,
-			Dumper::KEYS_TO_HIDE => $this->keysToHide,
+			Dumper::KEYS_TO_HIDE => $this->getKeysToHide(),
 		], $k);
 	}
 
@@ -484,9 +504,44 @@ class BlueScreen
 	{
 		return fn($v, $k = null): string => Dumper::toText($v, [
 			Dumper::DEPTH => 3,
+			Dumper::TRUNCATE => $this->maxLength,
+			Dumper::ITEMS => $this->maxItems,
 			Dumper::SCRUBBER => $this->scrubber,
-			Dumper::KEYS_TO_HIDE => $this->keysToHide,
+			Dumper::KEYS_TO_HIDE => $this->getKeysToHide(),
 		], $k);
+	}
+
+
+	/**
+	 * Returns Helpers::getSource() with sensitive query parameters hidden.
+	 * @internal
+	 */
+	public function getSource(): string
+	{
+		$source = Helpers::getSource();
+		return Helpers::isCli() ? $source : $this->hideSensitiveQuery($source);
+	}
+
+
+	/** @internal */
+	public function hideSensitiveQuery(string $url): string
+	{
+		return Dumper::hideSensitiveQuery($url, [
+			Dumper::SCRUBBER => $this->scrubber,
+			Dumper::KEYS_TO_HIDE => $this->getKeysToHide(),
+		]);
+	}
+
+
+	/**
+	 * Returns keysToHide, in production mode with the session cookie and the cookie headers.
+	 * @return string[]
+	 */
+	private function getKeysToHide(): array
+	{
+		return $this->productionMode
+			? [...$this->keysToHide, 'cookie', 'set-cookie', 'http_cookie', session_name()]
+			: $this->keysToHide;
 	}
 
 
@@ -628,5 +683,17 @@ class BlueScreen
 
 		Helpers::traverseValue($object, $add);
 		return [$generators, $fibers];
+	}
+
+
+	/**
+	 * Returns the request body decoded if it is a JSON object or array of at most MaxJsonBodyLength bytes.
+	 * @return ?array<mixed>
+	 */
+	private static function getJsonBody(): ?array
+	{
+		$body = (string) file_get_contents('php://input', length: self::MaxJsonBodyLength + 1);
+		$data = strlen($body) <= self::MaxJsonBodyLength ? json_decode($body, true) : null;
+		return is_array($data) ? $data : null;
 	}
 }

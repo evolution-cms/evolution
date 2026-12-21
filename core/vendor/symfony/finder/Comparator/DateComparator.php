@@ -25,7 +25,7 @@ class DateComparator extends Comparator
      */
     public function __construct(string $test)
     {
-        if (!preg_match('#^\s*(==|!=|[<>]=?|after|since|before|until)?\s*(.+?)\s*$#i', $test, $matches)) {
+        if (!preg_match('#^\s*+(==|!=|[<>]=?|after|since|before|until)?\s*(\S.*?)\s*$#i', $test, $matches)) {
             throw new \InvalidArgumentException(\sprintf('Don\'t understand "%s" as a date test.', $test));
         }
 
@@ -36,7 +36,7 @@ class DateComparator extends Comparator
             throw new \InvalidArgumentException(\sprintf('"%s" is not a valid date.', $matches[2]));
         }
 
-        $operator = $matches[1] ?: '==';
+        $operator = strtolower($matches[1]) ?: '==';
         if ('since' === $operator || 'after' === $operator) {
             $operator = '>';
         }

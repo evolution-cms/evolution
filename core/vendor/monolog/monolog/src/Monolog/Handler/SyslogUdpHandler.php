@@ -42,7 +42,7 @@ class SyslogUdpHandler extends AbstractSyslogHandler
     protected int $rfc;
 
     /**
-     * @param  string                    $host     Either IP/hostname or a path to a unix socket (port must be 0 then)
+     * @param  string                    $host     Either IPv4/IPv6 address, hostname or a path to a unix socket (port must be 0 then)
      * @param  int                       $port     Port number, or 0 if $host is a unix socket
      * @param  string|int                $facility Either one of the names of the keys in $this->facilities, or a LOG_* facility constant
      * @param  bool                      $bubble   Whether the messages that are handled can bubble up the stack or not
@@ -125,10 +125,13 @@ class SyslogUdpHandler extends AbstractSyslogHandler
         }
 
         if ($this->rfc === self::RFC3164) {
-            // see https://github.com/phpstan/phpstan/issues/5348
-            // @phpstan-ignore-next-line
-            $dateNew = $datetime->setTimezone(new \DateTimeZone('UTC'));
-            $date = $dateNew->format($this->dateFormats[$this->rfc]);
+            // RFC 3164 timestamps have no zone and receivers read them as local time, so they
+            // follow the record's timezone (the Logger's) instead of being converted to UTC
+            $date = $datetime->format($this->dateFormats[$this->rfc]);
+            // RFC 3164 pads a day of the month below 10 with a space, not a zero (e.g. "Aug  7")
+            if ($date[4] === '0') {
+                $date[4] = ' ';
+            }
 
             return "<$priority>" .
                 $date . " " .

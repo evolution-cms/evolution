@@ -5,11 +5,6 @@ namespace Illuminate\Session;
 use Illuminate\Contracts\Cache\Repository as CacheContract;
 use SessionHandlerInterface;
 
-/**
- * Illuminate session storage with PHP 8.6 ID methods backported by Evolution CMS.
- *
- * The compatibility lifecycle maintains these methods while retaining Laravel 12 storage behavior.
- */
 class CacheBasedSessionHandler implements SessionHandlerInterface
 {
     /**

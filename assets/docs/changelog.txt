@@ -2,11 +2,11 @@ This file shows the changes in recent releases of Evolution CMS. The most curren
 development release, and is only shown to give an idea of what's currently in the pipeline.
 
 Evolution CMS 3.5.13 (Dec 21, 2026)
-* Security updates include Composer 2.11.4, Guzzle 7.19.1, PSR-7 2.13.8, PHPMailer 7.4.1, Predis 3.8.1, Carbon 3.15.2, Symfony HTTP components 7.4.27 and PHP dotenv 5.8.1.
+* Update bundled dependencies, including Illuminate 12.77.0, Doctrine DBAL 4.6.0, Symfony Process 7.4.27, PHPMailer 7.5.0, Predis 3.8.2 and Carbon 3.16.0.
+* Security updates include Composer 2.11.4, Guzzle 7.19.1, PSR-7 2.13.8, Symfony HTTP components 7.4.27 and PHP dotenv 5.8.1.
 * Scheduled updates now report the last step reached and the reason for a failure, even in quiet mode.
 * Upgrades preserve file path comparisons on MyISAM and repair missing file group indexes.
 * The Manager reports 3.5.13 after the update. The published 3.5.12 archive displayed 3.5.11.
-* Composer requirements now use the bundled versions as minimums and allow compatible updates within each major version.
 
 * [d02accc75] - fix(manager): strengthen outline icons in manager themes (#2734) <MiddleSokilAI>
 * [12b701c85] - upd(lang): translate the missing Japanese manager lines <yamamoto>

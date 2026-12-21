@@ -20,6 +20,7 @@ use Doctrine\DBAL\Schema\Name\Parsers;
 use Doctrine\DBAL\Schema\Name\UnqualifiedName;
 use Doctrine\DBAL\Types\Exception\TypesException;
 use Doctrine\DBAL\Types\Type;
+use Doctrine\DBAL\Types\TypeProvider;
 use Doctrine\Deprecations\Deprecation;
 use LogicException;
 
@@ -84,6 +85,8 @@ class Table extends AbstractNamedObject
 
     private bool $failedToParsePrimaryKeyConstraint = false;
 
+    private ?TypeProvider $typeProvider = null;
+
     /**
      * @internal since doctrine/dbal 4.5. Use {@link Table::editor()} to instantiate an editor and
      *           {@link TableEditor::create()} to create a table.
@@ -144,6 +147,15 @@ class Table extends AbstractNamedObject
     protected function getNameParser(): OptionallyQualifiedNameParser
     {
         return Parsers::getOptionallyQualifiedNameParser();
+    }
+
+    public function getObjectName(): OptionallyQualifiedName
+    {
+        if (! $this->isNameInitialized) {
+            throw InvalidState::objectNameNotInitialized();
+        }
+
+        return $this->name;
     }
 
     /** @deprecated Pass a {@link TableConfiguration} instance to the constructor instead. */
@@ -412,7 +424,7 @@ class Table extends AbstractNamedObject
 
             $this->dropPrimaryKey();
 
-            return $this->setPrimaryKey($oldIndex->getColumns(), $newName ?? null);
+            return $this->setPrimaryKey($oldIndex->getColumns(), $newName);
         }
 
         unset($this->_indexes[$normalizedOldName]);
@@ -466,10 +478,20 @@ class Table extends AbstractNamedObject
         );
 
         $column = new Column($name, $typeName, $options);
+        $column->setTypeProvider($this->typeProvider);
 
         $this->_addColumn($column);
 
         return $column;
+    }
+
+    /**
+     * @internal This method is necessary for ensuring backward compatibility
+     * for the deprecated {@see Column::getType()} method.
+     */
+    public function setTypeProvider(?TypeProvider $typeProvider): void
+    {
+        $this->typeProvider = $typeProvider;
     }
 
     /** @return array<string, string> */
@@ -1189,7 +1211,8 @@ class Table extends AbstractNamedObject
             ->setOptions($options)
             ->setConfiguration(
                 new TableConfiguration($this->maxIdentifierLength),
-            );
+            )
+            ->setTypeProvider($this->typeProvider);
     }
 
     /**
