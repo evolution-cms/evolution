@@ -126,8 +126,6 @@ if (empty($_GET['s'])) {
     $moduleVersion = $evo_branch . ' ' . $evo_version;
     $moduleRelease = $evo_release_date;
     $moduleSQLBaseFile = 'stubs/sql/setup.sql';
-    $moduleSQLDataFile = 'stubs/sql/setup.data.sql';
-    $moduleSQLResetFile = 'stubs/sql/setup.data.reset.sql';
 
     // chunks - array : name, description, type - 0:file or 1:content, file or content
     $moduleChunks = [];

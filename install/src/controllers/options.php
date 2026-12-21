@@ -141,7 +141,6 @@ $ph['cmsadmin'] = escapeHtmlAttribute($_POST['cmsadmin'] ?? '');
 $ph['cmsadminemail'] = escapeHtmlAttribute($_POST['cmsadminemail'] ?? '');
 $ph['cmspassword'] = escapeHtmlAttribute($_POST['cmspassword'] ?? '');
 $ph['cmspasswordconfirm'] = escapeHtmlAttribute($_POST['cmspasswordconfirm'] ?? '');
-$ph['checked'] = isset($_POST['installdata']) && $_POST['installdata'] == '1' ? 'checked' : '';
 # load setup information file
 include_once dirname(__DIR__) . '/processor/result.php';
 $ph['templates'] = getTemplates($moduleTemplates);
