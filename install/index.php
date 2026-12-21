@@ -96,9 +96,18 @@ if ($decision === null) {
 if ($decision === InstallerCompletion::DENY) {
     header('HTTP/1.1 404 Not Found');
     header('Content-Type: text/plain; charset=utf-8');
-    echo "Not found.\n\nThis site is already installed. To run the installer, log into the Manager"
-        . "\nas an administrator in this browser, then reload this page. If another installer"
-        . "\nsession is running, it has to end first.";
+    // In the browser's language (src/lang.php), so the reply differs by Accept-Language.
+    header('Vary: Accept-Language');
+    echo implode("\n", [
+        $_lang['installer_denied_title'],
+        '',
+        $_lang['installer_denied_installed'],
+        $_lang['installer_denied_step_login'],
+        $_lang['installer_denied_step_manager'],
+        $_lang['installer_denied_step_reload'],
+        '',
+        $_lang['installer_denied_other_session'],
+    ]);
     exit;
 }
 
