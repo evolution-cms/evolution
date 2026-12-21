@@ -17,7 +17,7 @@ use const PHP_VERSION;
  */
 class Debugger
 {
-	public const Version = '2.12.2';
+	public const Version = '2.12.3';
 
 	/** server modes for Debugger::enable() */
 	public const
@@ -394,6 +394,7 @@ class Debugger
 				$_SERVER['SERVER_SOFTWARE'] ?? null,
 				'Tracy ' . self::Version,
 			];
+			self::$blueScreen->productionMode = &self::$productionMode;
 		}
 
 		return self::$blueScreen;

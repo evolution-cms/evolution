@@ -278,7 +278,7 @@ class JsonParser
                             $message .= ", it appears you used single quotes instead of double quotes";
                         } elseif (preg_match('{".+?(\\\\[^"bfnrt/\\\\u](...)?)}', $this->lexer->getFullUpcomingInput(), $match)) {
                             $message .= ", it appears you have an unescaped backslash at: ".$match[1];
-                        } elseif (preg_match('{"(?:[^"]+|\\\\")*$}m', $this->lexer->getFullUpcomingInput())) {
+                        } elseif (preg_match('{"(?:[^"]++|\\\\")*$}m', $this->lexer->getFullUpcomingInput())) {
                             $message .= ", it appears you forgot to terminate a string, or attempted to write a multiline string which is invalid";
                         }
                     }
@@ -374,7 +374,6 @@ class JsonParser
                     $len = $this->productions_[$action[1]][1];
 
                     // perform semantic action
-                    $currentToken = $this->vstack[\count($this->vstack) - $len]; // default to $$ = $1
                     // default location, uses first token for firsts, last for lasts
                     $position = array( // _$ = store
                         'first_line' => $this->lstack[\count($this->lstack) - ($len ?: 1)]['first_line'],
@@ -382,7 +381,7 @@ class JsonParser
                         'first_column' => $this->lstack[\count($this->lstack) - ($len ?: 1)]['first_column'],
                         'last_column' => $this->lstack[\count($this->lstack) - 1]['last_column'],
                     );
-                    list($newToken, $actionResult) = $this->performAction($currentToken, $yytext, $yyleng, $yylineno, $action[1]);
+                    list($newToken, $actionResult) = $this->performAction($yytext, $yyleng, $yylineno, $action[1]);
 
                     if (!$actionResult instanceof Undefined) {
                         return $actionResult;
@@ -418,28 +417,32 @@ class JsonParser
     }
 
     /**
-     * @param  stdClass|array<mixed>|int|bool|float|string|null $currentToken
      * @param  string   $yytext
      * @param  int      $yyleng
      * @param  int      $yylineno
      * @param  int      $yystate
      * @return array{stdClass|array<mixed>|int|bool|float|string|null, stdClass|array<mixed>|int|bool|float|string|null|Undefined}
      */
-    private function performAction($currentToken, $yytext, $yyleng, $yylineno, $yystate)
+    private function performAction($yytext, $yyleng, $yylineno, $yystate)
     {
-        $token = $currentToken;
+        // defaulted at the end only, as holding a reference to the array would make cases 17/21 copy it on every write
+        $token = new Undefined();
 
         $len = \count($this->vstack) - 1;
         switch ($yystate) {
         case 1:
-            $yytext = preg_replace_callback('{(?:\\\\["bfnrt/\\\\]|\\\\u[a-fA-F0-9]{4})}', array($this, 'stringInterpolation'), $yytext);
+            $yytext = preg_replace_callback('{(?:\\\\u[dD][89abAB][a-fA-F0-9]{2}\\\\u[dD][c-fC-F][a-fA-F0-9]{2}|\\\\["bfnrt/\\\\]|\\\\u[a-fA-F0-9]{4})}', array($this, 'stringInterpolation'), $yytext);
             $token = $yytext;
             break;
         case 2:
-            if (strpos($yytext, 'e') !== false || strpos($yytext, 'E') !== false) {
+            if (strpbrk($yytext, 'eE.') !== false) {
                 $token = \floatval($yytext);
             } else {
-                $token = strpos($yytext, '.') === false ? \intval($yytext) : \floatval($yytext);
+                $token = \intval($yytext);
+                // intval() caps an integer outside of the int range, where json_decode() gives a float
+                if ((string) $token !== $yytext && $yytext !== '-0') {
+                    $token = \floatval($yytext);
+                }
             }
             break;
         case 3:
@@ -479,63 +482,69 @@ class JsonParser
                 $token = array();
                 $token[$property] = $this->vstack[$len][1];
             } else {
+                $value = $this->vstack[$len][1];
+                $this->failOnInvalidPropertyName($property, $yylineno);
                 $token = new stdClass;
-                $token->$property = $this->vstack[$len][1];
+                $token->$property = $value;
             }
             break;
         case 17:
-            assert(\is_array($this->vstack[$len]));
+            $pair = $this->vstack[$len];
+            assert(\is_array($pair));
             if ($this->flags & self::PARSE_TO_ASSOC) {
                 assert(\is_array($this->vstack[$len-2]));
-                $token =& $this->vstack[$len-2];
-                $key = $this->vstack[$len][0];
-                if (($this->flags & self::DETECT_KEY_CONFLICTS) && isset($this->vstack[$len-2][$key])) {
+                // take the array off the stack so writing to it does not copy it
+                $token = $this->vstack[$len-2];
+                $this->vstack[$len-2] = null;
+                $key = $pair[0];
+                if (($this->flags & self::DETECT_KEY_CONFLICTS) && isset($token[$key])) {
                     $errStr = 'Parse error on line ' . ($yylineno+1) . ":\n";
                     $errStr .= $this->lexer->showPosition() . "\n";
-                    $errStr .= "Duplicate key: ".$this->vstack[$len][0];
-                    throw new DuplicateKeyException($errStr, $this->vstack[$len][0], array('line' => $yylineno+1));
+                    $errStr .= "Duplicate key: ".$pair[0];
+                    throw new DuplicateKeyException($errStr, $pair[0], array('line' => $yylineno+1));
                 }
-                if (($this->flags & self::ALLOW_DUPLICATE_KEYS) && isset($this->vstack[$len-2][$key])) {
+                if (($this->flags & self::ALLOW_DUPLICATE_KEYS) && isset($token[$key])) {
                     $duplicateCount = 1;
                     do {
                         $duplicateKey = $key . '.' . $duplicateCount++;
-                    } while (isset($this->vstack[$len-2][$duplicateKey]));
-                    $this->vstack[$len-2][$duplicateKey] = $this->vstack[$len][1];
-                } elseif (($this->flags & self::ALLOW_DUPLICATE_KEYS_TO_ARRAY) && isset($this->vstack[$len-2][$key])) {
-                    if (!isset($this->vstack[$len-2][$key]['__duplicates__']) || !is_array($this->vstack[$len-2][$key]['__duplicates__'])) {
-                        $this->vstack[$len-2][$key] = array('__duplicates__' => array($this->vstack[$len-2][$key]));
+                    } while (isset($token[$duplicateKey]));
+                    $token[$duplicateKey] = $pair[1];
+                } elseif (($this->flags & self::ALLOW_DUPLICATE_KEYS_TO_ARRAY) && isset($token[$key])) {
+                    if (!isset($token[$key]['__duplicates__']) || !is_array($token[$key]['__duplicates__'])) {
+                        $token[$key] = array('__duplicates__' => array($token[$key]));
                     }
-                    $this->vstack[$len-2][$key]['__duplicates__'][] = $this->vstack[$len][1];
+                    $token[$key]['__duplicates__'][] = $pair[1];
                 } else {
-                    $this->vstack[$len-2][$key] = $this->vstack[$len][1];
+                    $token[$key] = $pair[1];
                 }
             } else {
                 assert($this->vstack[$len-2] instanceof stdClass);
                 $token = $this->vstack[$len-2];
                 if (PHP_VERSION_ID < 70100) {
-                    $key = $this->vstack[$len][0] === '' ? '_empty_' : $this->vstack[$len][0];
+                    $key = $pair[0] === '' ? '_empty_' : $pair[0];
                 } else {
-                    $key = $this->vstack[$len][0];
+                    $key = $pair[0];
                 }
+                $this->failOnInvalidPropertyName($key, $yylineno);
                 if (($this->flags & self::DETECT_KEY_CONFLICTS) && isset($this->vstack[$len-2]->$key)) {
                     $errStr = 'Parse error on line ' . ($yylineno+1) . ":\n";
                     $errStr .= $this->lexer->showPosition() . "\n";
-                    $errStr .= "Duplicate key: ".$this->vstack[$len][0];
-                    throw new DuplicateKeyException($errStr, $this->vstack[$len][0], array('line' => $yylineno+1));
+                    $errStr .= "Duplicate key: ".$pair[0];
+                    throw new DuplicateKeyException($errStr, $pair[0], array('line' => $yylineno+1));
                 }
                 if (($this->flags & self::ALLOW_DUPLICATE_KEYS) && isset($this->vstack[$len-2]->$key)) {
                     $duplicateCount = 1;
                     do {
                         $duplicateKey = $key . '.' . $duplicateCount++;
                     } while (isset($this->vstack[$len-2]->$duplicateKey));
-                    $this->vstack[$len-2]->$duplicateKey = $this->vstack[$len][1];
+                    $this->vstack[$len-2]->$duplicateKey = $pair[1];
                 } elseif (($this->flags & self::ALLOW_DUPLICATE_KEYS_TO_ARRAY) && isset($this->vstack[$len-2]->$key)) {
                     if (!isset($this->vstack[$len-2]->$key->__duplicates__)) {
                         $this->vstack[$len-2]->$key = (object) array('__duplicates__' => array($this->vstack[$len-2]->$key));
                     }
-                    $this->vstack[$len-2]->$key->__duplicates__[] = $this->vstack[$len][1];
+                    $this->vstack[$len-2]->$key->__duplicates__[] = $pair[1];
                 } else {
-                    $this->vstack[$len-2]->$key = $this->vstack[$len][1];
+                    $this->vstack[$len-2]->$key = $pair[1];
                 }
             }
             break;
@@ -550,9 +559,15 @@ class JsonParser
             break;
         case 21:
             assert(\is_array($this->vstack[$len-2]));
-            $this->vstack[$len-2][] = $this->vstack[$len];
+            // take the array off the stack so appending to it does not copy it
             $token = $this->vstack[$len-2];
+            $this->vstack[$len-2] = null;
+            $token[] = $this->vstack[$len];
             break;
+        }
+
+        if ($token instanceof Undefined) {
+            $token = $this->vstack[\count($this->vstack) - $this->productions_[$yystate][1]]; // default to $$ = $1
         }
 
         return array($token, new Undefined());
@@ -582,7 +597,26 @@ class JsonParser
         case '\/':
             return "/";
         default:
-            return html_entity_decode('&#x'.ltrim(substr($match[0], 2), '0').';', ENT_QUOTES, 'UTF-8');
+            $codePoint = (int) hexdec(substr($match[0], 2, 4));
+            if (\strlen($match[0]) === 12) {
+                // surrogate pair
+                $codePoint = 0x10000 + (($codePoint - 0xD800) << 10) + ((int) hexdec(substr($match[0], 8, 4)) - 0xDC00);
+            } elseif ($codePoint >= 0xD800 && $codePoint <= 0xDFFF) {
+                // unpaired surrogate, which has no UTF-8 encoding
+                return html_entity_decode('&#x'.substr($match[0], 2).';', ENT_QUOTES, 'UTF-8');
+            }
+
+            if ($codePoint < 0x80) {
+                return \chr($codePoint);
+            }
+            if ($codePoint < 0x800) {
+                return \chr(0xC0 | ($codePoint >> 6)).\chr(0x80 | ($codePoint & 0x3F));
+            }
+            if ($codePoint < 0x10000) {
+                return \chr(0xE0 | ($codePoint >> 12)).\chr(0x80 | (($codePoint >> 6) & 0x3F)).\chr(0x80 | ($codePoint & 0x3F));
+            }
+
+            return \chr(0xF0 | ($codePoint >> 18)).\chr(0x80 | (($codePoint >> 12) & 0x3F)).\chr(0x80 | (($codePoint >> 6) & 0x3F)).\chr(0x80 | ($codePoint & 0x3F));
         }
     }
 
@@ -592,9 +626,30 @@ class JsonParser
      */
     private function popStack($n)
     {
-        $this->stack = \array_slice($this->stack, 0, - (2 * $n));
-        $this->vstack = \array_slice($this->vstack, 0, - $n);
-        $this->lstack = \array_slice($this->lstack, 0, - $n);
+        // pop in place, slicing copies the whole stack which is quadratic on deeply nested input
+        for ($i = 0; $i < $n; $i++) {
+            array_pop($this->stack);
+            array_pop($this->stack);
+            array_pop($this->vstack);
+            array_pop($this->lstack);
+        }
+    }
+
+    /**
+     * PHP objects cannot have a property name starting with NUL, json_decode() fails the same way
+     *
+     * @param string $key
+     * @param int    $yylineno
+     * @return void
+     */
+    private function failOnInvalidPropertyName($key, $yylineno)
+    {
+        if (isset($key[0]) && $key[0] === "\0") {
+            $errStr = 'Parse error on line ' . ($yylineno+1) . ":\n";
+            $errStr .= $this->lexer->showPosition() . "\n";
+            $errStr .= 'The decoded property name is invalid, it cannot start with \\u0000 unless parsing to associative arrays';
+            throw new ParsingException($errStr, array('line' => $yylineno+1));
+        }
     }
 
     /**

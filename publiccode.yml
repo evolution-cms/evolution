@@ -16,7 +16,7 @@ developmentStatus: stable
 softwareType: standalone/web
 
 softwareVersion: "3.5.13"
-releaseDate: "2026-12-17"
+releaseDate: "2026-12-21"
 
 isBasedOn:
   - "https://github.com/modxcms/evolution"

@@ -7,11 +7,6 @@ use Illuminate\Support\Carbon;
 use SessionHandlerInterface;
 use Symfony\Component\Finder\Finder;
 
-/**
- * Illuminate session storage with PHP 8.6 ID methods backported by Evolution CMS.
- *
- * The compatibility lifecycle maintains these methods while retaining Laravel 12 storage behavior.
- */
 class FileSessionHandler implements SessionHandlerInterface
 {
     /**

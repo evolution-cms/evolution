@@ -147,8 +147,11 @@ class JsonFormatter extends NormalizerFormatter
     {
         $oldNewline = $this->appendNewline;
         $this->appendNewline = false;
-        $formatted = array_map(fn (LogRecord $record) => $this->format($record), $records);
-        $this->appendNewline = $oldNewline;
+        try {
+            $formatted = array_map(fn (LogRecord $record) => $this->format($record), $records);
+        } finally {
+            $this->appendNewline = $oldNewline;
+        }
 
         return implode("\n", $formatted);
     }
@@ -161,6 +164,11 @@ class JsonFormatter extends NormalizerFormatter
     protected function normalize(mixed $data, int $depth = 0): mixed
     {
         if (is_null($data) || is_scalar($data)) {
+            if (\is_float($data) && !is_finite($data)) {
+                // INF and NAN can't be represented in JSON; json_encode() would turn them into 0
+                return parent::normalize($data, $depth);
+            }
+
             return $data;
         }
 
@@ -198,6 +206,11 @@ class JsonFormatter extends NormalizerFormatter
                 return $data;
             }
 
+            // json_encode() fails on enums without a backing value, use the case name like PsrLogMessageProcessor
+            if ($data instanceof \UnitEnum && !$data instanceof \BackedEnum) {
+                return $data->name;
+            }
+
             if ($data instanceof Stringable) {
                 try {
                     return $data->__toString();
@@ -207,7 +220,7 @@ class JsonFormatter extends NormalizerFormatter
             }
 
             if (\get_class($data) === '__PHP_Incomplete_Class') {
-                return new \ArrayObject($data);
+                return new \ArrayObject(get_object_vars($data));
             }
 
             return $data;

@@ -53,10 +53,15 @@ final class Describer
 
 	public function describe(mixed $var): \stdClass
 	{
-		// exposers are sorted from the most specific type to the most general; '' acts as the universal supertype
-		$isSubtypeOf = fn(string $type, string $parent): bool => $parent === ''
-			|| ((class_exists($type, false) || interface_exists($type, autoload: false)) && is_subclass_of($type, $parent));
-		uksort($this->objectExposers, fn($a, $b): int => $isSubtypeOf($b, $a) <=> $isSubtypeOf($a, $b));
+		// exposers are sorted from the most specific type to the most general: a subtype has more supertypes
+		// than its parent; '' acts as the universal supertype
+		$supertypes = fn(string $type): int => match (true) {
+			$type === '' => -1,
+			class_exists($type, false) || interface_exists($type, autoload: false)
+				=> count(class_parents($type, autoload: false) ?: []) + count(class_implements($type, autoload: false) ?: []),
+			default => 0,
+		};
+		uksort($this->objectExposers, fn($a, $b): int => $supertypes($b) <=> $supertypes($a));
 
 		try {
 			return (object) [
@@ -164,9 +169,7 @@ final class Describer
 			$refId = $this->getReferenceId($arr, $k);
 			$items[] = [
 				$this->describeVar($k, $depth + 1),
-				$this->isSensitive((string) $k, $v)
-					? new Value(Value::TypeText, self::hideValue($v))
-					: $this->describeVar($v, $depth + 1, $refId),
+				$this->describeSensitive((string) $k, $v) ?? $this->describeVar($v, $depth + 1, $refId),
 			] + ($refId ? [2 => $refId] : []);
 		}
 
@@ -199,16 +202,13 @@ final class Describer
 			$value->items = [];
 			$props = $this->exposeObject($obj, $value);
 			foreach ($props ?? [] as $k => $v) {
-				$described = $this->isSensitive((string) $k, $v, get_debug_type($obj)) // props come from user callbacks (__debugInfo, custom exposers)
-					? new Value(Value::TypeText, self::hideValue($v))
-					: null;
 				$this->addPropertyTo(
 					$value,
 					(string) $k,
 					$v,
 					Value::PropertyVirtual,
-					$this->getReferenceId($props ?? [], $k),
-					described: $described,
+					$this->getReferenceId($props, $k),
+					described: $this->describeSensitive((string) $k, $v, get_debug_type($obj)), // props come from user callbacks (__debugInfo, custom exposers)
 				);
 			}
 		}
@@ -270,11 +270,13 @@ final class Describer
 		}
 
 		$class ??= is_string($value->value) ? $value->value : null;
+		if ($type !== Value::PropertyVirtual) {
+			$described = $this->describeSensitive($k, $v, $class) ?? $described;
+		}
+
 		$value->items[] = [
 			$this->describeKey($k),
-			$type !== Value::PropertyVirtual && $this->isSensitive($k, $v, $class)
-				? new Value(Value::TypeText, self::hideValue($v))
-				: ($described ?? $this->describeVar($v, $value->depth + 1, $refId)),
+			$described ?? $this->describeVar($v, $value->depth + 1, $refId),
 			$type === Value::PropertyPrivate ? $class : $type,
 		] + ($refId ? [3 => $refId] : []);
 	}
@@ -298,22 +300,46 @@ final class Describer
 	}
 
 
+	/**
+	 * Returns the hidden form of a value whose key is sensitive, otherwise null.
+	 */
+	public function describeSensitive(string $key, mixed $val, ?string $class = null): ?Value
+	{
+		if (!$this->isSensitive($key, $val, $class)) {
+			return null;
+		} elseif ($val instanceof \SensitiveParameterValue) {
+			$val = $val->getValue();
+		}
+
+		return new Value(Value::TypeText, self::HiddenValue . ' (' . get_debug_type($val) . ')');
+	}
+
+
+	/**
+	 * Hides values of query parameters whose name or any [segment] of it is sensitive, in URL or query string.
+	 */
+	public function hideSensitiveQuery(string $url): string
+	{
+		return preg_replace_callback('#(?<=^|[?&])([^&=?/]+)=([^&]*)#', function (array $m): string {
+			$name = urldecode($m[1]);
+			$value = urldecode($m[2]);
+			foreach (array_unique([$name, ...preg_split('#[[\]]+#', $name, flags: PREG_SPLIT_NO_EMPTY)]) as $key) {
+				if ($this->isSensitive($key, $value)) {
+					return $m[1] . '=' . self::HiddenValue;
+				}
+			}
+
+			return $m[0];
+		}, $url);
+	}
+
+
 	private function isSensitive(string $key, mixed $val, ?string $class = null): bool
 	{
 		return $val instanceof \SensitiveParameterValue
 			|| ($this->scrubber !== null && ($this->scrubber)($key, $val, $class))
 			|| isset($this->keysToHide[strtolower($key)])
 			|| isset($this->keysToHide[strtolower($class . '::$' . $key)]);
-	}
-
-
-	private static function hideValue(mixed $val): string
-	{
-		if ($val instanceof \SensitiveParameterValue) {
-			$val = $val->getValue();
-		}
-
-		return self::HiddenValue . ' (' . get_debug_type($val) . ')';
 	}
 
 

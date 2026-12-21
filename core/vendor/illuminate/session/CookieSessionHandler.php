@@ -7,11 +7,6 @@ use Illuminate\Support\InteractsWithTime;
 use SessionHandlerInterface;
 use Symfony\Component\HttpFoundation\Request;
 
-/**
- * Illuminate session storage with PHP 8.6 ID methods backported by Evolution CMS.
- *
- * The compatibility lifecycle maintains these methods while retaining Laravel 12 storage behavior.
- */
 class CookieSessionHandler implements SessionHandlerInterface
 {
     use InteractsWithTime;

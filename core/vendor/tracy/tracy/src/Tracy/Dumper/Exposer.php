@@ -126,7 +126,7 @@ final class Exposer
 		$useValue->depth = $value->depth + 1;
 		foreach ($rc->getStaticVariables() as $name => $v) {
 			$uses[] = '$' . $name;
-			$describer->addPropertyTo($useValue, '$' . $name, $v);
+			$describer->addPropertyTo($useValue, '$' . $name, $v, described: $describer->describeSensitive($name, $v));
 		}
 
 		if ($uses) {
@@ -237,11 +237,22 @@ final class Exposer
 
 	public static function exposeUri(Uri\Rfc3986\Uri|Uri\WhatWg\Url $uri, Value $value, Describer $describer): void
 	{
-		$describer->addPropertyTo($value, 'uri', $uri instanceof Uri\WhatWg\Url ? $uri->toAsciiString() : $uri->toRawString());
+		$props = [];
 		foreach ($uri->__debugInfo() as $k => $v) {
 			if ($v !== null && $v !== '') {
-				$describer->addPropertyTo($value, $k, $v);
+				$props[$k] = [$v, $describer->describeSensitive($k, $v, $uri::class)];
 			}
+		}
+
+		if (isset($props['password'][1])) {
+			$uri = $uri instanceof Uri\WhatWg\Url
+				? $uri->withPassword(Describer::HiddenValue)
+				: $uri->withUserInfo($uri->getRawUsername() . ':' . Describer::HiddenValue);
+		}
+
+		$describer->addPropertyTo($value, 'uri', $uri instanceof Uri\WhatWg\Url ? $uri->toAsciiString() : $uri->toRawString());
+		foreach ($props as $k => [$v, $described]) {
+			$describer->addPropertyTo($value, $k, $v, described: $described);
 		}
 	}
 
@@ -334,7 +345,7 @@ final class Exposer
 	{
 		$rc = new \ReflectionClass($obj);
 		foreach ($rc->getProperties() as $prop) {
-			if ($prop->isStatic() || $prop->isLazy($obj) || !$prop->isInitialized($obj)) {
+			if ($prop->isStatic()) {
 				continue;
 			}
 
@@ -343,14 +354,30 @@ final class Exposer
 				$prop->isProtected() => Value::PropertyProtected,
 				default => Value::PropertyPublic,
 			};
-			$v = $prop->getValue($obj);
+			$class = $prop->class;
+
+			if ($prop->isVirtual()) {
+				$describer->addPropertyTo(
+					$value,
+					$prop->getName(),
+					null,
+					$type,
+					class: $class,
+					described: new Value(Value::TypeText, '{virtual}'),
+				);
+				continue;
+			} elseif ($prop->isLazy($obj) || !$prop->isInitialized($obj)) {
+				continue;
+			}
+
+			$v = $prop->getRawValue($obj); // does not call get hook
 			$describer->addPropertyTo(
 				$value,
 				$prop->getName(),
 				$v,
 				$type,
-				class: $prop->getDeclaringClass()->getName(),
-				described: $describer->describeEnumProperty($prop->getDeclaringClass()->getName(), $prop->getName(), $v),
+				class: $class,
+				described: $describer->describeEnumProperty($class, $prop->getName(), $v),
 			);
 		}
 
