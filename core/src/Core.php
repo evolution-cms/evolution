@@ -7519,6 +7519,17 @@ class Core extends AbstractLaravel implements Interfaces\CoreInterface
         return false;
     }
 
+    /**
+     * Get the application's fallback locale.
+     *
+     * The translator takes it when it is built (Illuminate\Translation\TranslationServiceProvider):
+     * a line missing in the current locale - a package that ships only some locales - is then read
+     * from this one instead of showing its key.
+     *
+     * @return string
+     */
     public function getFallbackLocale()
-    {}
+    {
+        return $this['config']->get('app.fallback_locale');
+    }
 }
