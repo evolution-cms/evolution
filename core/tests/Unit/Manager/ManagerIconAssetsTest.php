@@ -68,3 +68,25 @@ test('full and empty trash and open and closed folders retain distinct SVG shape
     expect($shapes['trash'])->not->toBe($shapes['trash-filled'])
         ->and($shapes['folder'])->not->toBe($shapes['folder-open']);
 });
+
+test('manager masks keep readable outlines without outlining filled icons', function () {
+    $css = file_get_contents(dirname(__DIR__, 4) . '/manager/media/style/common/icons/manager-icons.css');
+    foreach (['circle-plus', 'refresh', 'pencil', 'trash', 'trash-filled'] as $icon) {
+        expect(preg_match('/--evo-icon-' . $icon . ':url\("data:image\/svg\+xml,([^"\r\n]+)"\)/', $css, $match))->toBe(1);
+        $document = new DOMDocument();
+        expect($document->loadXML(rawurldecode($match[1] ?? '')))->toBeTrue();
+        $svg = $document->documentElement;
+        if ($icon === 'trash-filled') {
+            expect($svg->getAttribute('fill'))->toBe('currentColor')
+                ->and($svg->hasAttribute('stroke-width'))->toBeFalse();
+        } else {
+            expect($svg->getAttribute('stroke-width'))->toBe('2.2')
+                ->and($svg->getAttribute('stroke'))->toBe('currentColor')
+                ->and($svg->getAttribute('fill'))->toBe('none');
+        }
+        // The transparent canvas must not become an opaque square when the outline gets thicker.
+        $canvas = $svg->getElementsByTagName('path')->item(0);
+        expect($canvas->getAttribute('stroke'))->toBe('none')
+            ->and($canvas->getAttribute('fill'))->toBe('none');
+    }
+});

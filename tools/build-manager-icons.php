@@ -24,6 +24,8 @@ foreach ($icons as $icon) {
         throw new RuntimeException('Missing Tabler SVG: ' . $icon);
     }
     $svg = preg_replace('/\s+/', ' ', trim(file_get_contents($file)));
+    // Match the manager's inline outline icons. Filled SVGs have no stroke-width and stay unchanged.
+    $svg = str_replace('stroke-width="2"', 'stroke-width="2.2"', $svg);
     // A CSS mask uses alpha only, retaining the strokes and fills of the Blade SVG.
     $css .= '--evo-icon-' . $icon . ':url("data:image/svg+xml,' . rawurlencode($svg) . '");' . "\n";
 }
