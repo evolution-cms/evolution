@@ -9,3 +9,11 @@
 {core}src/Interfaces/ServiceInterface.php
 {core}vendor/illuminate/support/Traits/Conditionable.php
 {core}vendor/illuminate/support/Collection.php
+{core}vendor/illuminate/support/Arr.php
+{core}vendor/illuminate/support/Enumerable.php
+{core}vendor/illuminate/support/HigherOrderCollectionProxy.php
+{core}vendor/illuminate/support/LazyCollection.php
+{core}vendor/illuminate/support/Reflector.php
+{core}vendor/illuminate/support/Traits/EnumeratesValues.php
+{core}vendor/illuminate/support/Traits/Macroable.php
+{core}vendor/illuminate/support/Traits/ReflectsClosures.php
