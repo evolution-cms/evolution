@@ -15,7 +15,9 @@ test('added locales contain every English translation key', function (string $lo
         ['install/src/lang/%s.inc.php', '_lang'],
         ['manager/includes/lang/errormsg/%s.inc.php', '_lang'],
         ['manager/includes/lang/country/%s_country.inc.php', '_country_lang'],
-        ['manager/media/browser/mcpuk/lang/%s.php', 'lang'],
+        // KCFinder keys its lines by their English text, which en.php does not repeat:
+        // a translation adds keys there.
+        ['manager/media/browser/mcpuk/lang/%s.php', 'lang', true],
     ];
     $load = static function (string $file, ?string $variable): array {
         $_lang = $_Lang = $_country_lang = $lang = [];
@@ -23,9 +25,11 @@ test('added locales contain every English translation key', function (string $lo
 
         return $variable === null ? $result : $$variable;
     };
-    $check = static function (array $english, array $translated, string $context) use (&$check): void {
+    $check = static function (array $english, array $translated, string $context, bool $keyedBySource = false) use (&$check): void {
         expect(array_diff_key($english, $translated), $context)->toBe([]);
-        expect(array_diff_key($translated, $english), $context)->toBe([]);
+        if (!$keyedBySource) {
+            expect(array_diff_key($translated, $english), $context)->toBe([]);
+        }
         foreach ($english as $key => $value) {
             if (is_array($value)) {
                 expect($translated[$key], "$context/$key")->toBeArray();
@@ -46,14 +50,16 @@ test('added locales contain every English translation key', function (string $lo
             }
         }
     };
-    foreach ($paths as [$pattern, $variable]) {
+    foreach ($paths as $path) {
+        [$pattern, $variable] = $path;
+        $keyedBySource = $path[2] ?? false;
         $file = $root . '/' . sprintf($pattern, $locale);
         expect(is_file($file), $file)->toBeTrue();
         $english = $load($root . '/' . sprintf($pattern, 'en'), $variable);
         $translated = $load($file, $variable);
-        $check($english, $translated, $file);
+        $check($english, $translated, $file, $keyedBySource);
     }
-})->with(explode(' ', 'kk ky tg tk ka et hy'));
+})->with(explode(' ', 'kk ky tg tk ka et hy ja'));
 
 test('added locales declare their language and UTF-8 encoding', function (string $locale, string $territory) {
     if (!defined('MGR_DIR')) {
