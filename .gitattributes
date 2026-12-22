@@ -8,6 +8,7 @@
 /phpstan.neon export-ignore
 /publiccode.yml export-ignore
 /tools/build-manager-icons.php export-ignore
+/tools/evo-docker export-ignore
 /core/phpunit.xml export-ignore
 /core/tests export-ignore
 /core/custom/.env.docker.example export-ignore
