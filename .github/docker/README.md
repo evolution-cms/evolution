@@ -38,7 +38,8 @@ Open http://localhost:8080/ and the manager at http://localhost:8080/manager/
 ## Develop it: the checkout in Docker
 
 Requirements: Docker with Compose v2.20 or later, and bash. On Windows, use WSL2 and keep the
-checkout inside the WSL file system.
+checkout inside the WSL file system. Run it as the owner of the checkout, not as root. Rootless
+Docker and Podman map user ids differently and are not supported.
 
 ```bash
 git clone -b 3.5.x https://github.com/evolution-cms/evolution.git
@@ -82,16 +83,18 @@ All commands work without a terminal (scripts, CI, coding agents).
 ### Settings
 
 Copy [dev/.env.example](dev/.env.example) to `.github/docker/dev/.env` (ignored by git), or
-set the variables in the environment. The ones most often changed:
+set the variables in the environment, which takes precedence over `.env`, as in Compose. The
+ones most often changed:
 
 | Variable | Default | |
 |---|---|---|
 | `EVO_DB` | `mysql` | `mysql`, `mariadb` or `pgsql`. Changing it means installing again. |
 | `EVO_PHP` | `8.4` | PHP version of the runtime image. |
 | `EVO_HTTP_PORT` | `8080` | Site port on the host. |
-| `EVO_DB_PORT` | `33060` (`54320` for PostgreSQL) | Database port on the host, for a desktop client. |
-| `EVO_MYSQL_VERSION` | `9.7` | Also `EVO_MARIADB_VERSION` (`11.8`), `EVO_POSTGRES_VERSION` (`18.6`). |
-| `EVO_PROJECT` | `evo-dev` | Compose project name: give each checkout its own to run several at once (with other ports). |
+| `EVO_DB_PORT` | `33306` (`54320` for PostgreSQL) | Database port on the host, for a desktop client. |
+| `EVO_MYSQL_VERSION` | `9.7` | Also `EVO_MARIADB_VERSION` (`11.8`), `EVO_POSTGRES_VERSION` (`18.6`, 18 or later). |
+| `COMPOSE_PROFILES` | the value of `EVO_DB` | Services to start besides `web` and `scheduler`: the database, plus `mail` for Mailpit (`mysql,mail`). |
+| `COMPOSE_PROJECT_NAME` | `evo-dev` | Compose's own setting: give each checkout its own name (and other ports) to run several at once. |
 
 Database credentials: database `evo`, user `evo`, password `secret` (host `mysql`, `mariadb` or
 `pgsql` from inside the containers).
@@ -101,7 +104,10 @@ Database credentials: database `evo`, user `evo`, password `secret` (host `mysql
 The checkout stays owned by your user. The containers start as root only to give the `www-data`
 user your uid and gid (`EVO_UID` / `EVO_GID`, filled in by `tools/evo-docker` from `id -u` /
 `id -g`); Apache, the scheduler and every command then run as that user, never as root
-([dev/start.sh](dev/start.sh)). So the site can write its cache, storage and uploads, and you can
+([dev/start.sh](dev/start.sh)). This is what Laravel Sail does. The php image documents another
+way, [running as an arbitrary user](https://github.com/docker-library/docs/blob/master/php/content.md#running-as-an-arbitrary-user)
+(`user: "<uid>:<gid>"`); it leaves the user without a name or home, which Composer and git over
+SSH expect, so it is not used here. So the site can write its cache, storage and uploads, and you can
 edit and delete everything it writes.
 
 If you build your own setup on the same image, do the same. Two things that look right do not

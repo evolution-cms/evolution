@@ -1,5 +1,5 @@
 # Local development environment: the checkout itself is the site.
-# Run it through tools/evo-docker (see README.md next to this file), or:
+# Run it through tools/evo-docker (see ../README.md), or:
 #
 #   EVO_UID=$(id -u) EVO_GID=$(id -g) COMPOSE_PROFILES=mysql \
 #       docker compose -f .github/docker/dev/compose.yml up -d --build --wait
@@ -7,7 +7,8 @@
 # Settings come from the environment or from .env next to this file
 # (.env.example lists them). Not for production: a release is installed with
 # the installer, a ready-made demo is ghcr.io/evolution-cms/evolution.
-name: ${EVO_PROJECT:-evo-dev}
+# COMPOSE_PROJECT_NAME (or -p) overrides the name, to run several checkouts.
+name: evo-dev
 
 x-site: &site
   # The PHP + Apache runtime the CI and the published image are built on.
@@ -17,7 +18,7 @@ x-site: &site
     dockerfile: apache/Dockerfile
     args:
       PHP_VERSION: ${EVO_PHP:-8.4}
-  entrypoint: ["/usr/local/bin/evo-dev-start"]
+  entrypoint: ["sh", "/usr/local/bin/evo-dev-start"]
   environment:
     EVO_UID: ${EVO_UID:-1000}
     EVO_GID: ${EVO_GID:-1000}
@@ -46,6 +47,10 @@ services:
   scheduler:
     <<: *site
     command: ["scheduler"]
+    # The php:*-apache image stops with SIGWINCH, meant for Apache; the
+    # scheduler loop needs SIGTERM and an init to pass it on and reap.
+    init: true
+    stop_signal: SIGTERM
     depends_on:
       web: {condition: service_healthy}
 
@@ -58,7 +63,7 @@ services:
       MYSQL_USER: ${EVO_DB_USERNAME:-evo}
       MYSQL_PASSWORD: ${EVO_DB_PASSWORD:-secret}
     ports:
-      - "${EVO_BIND:-127.0.0.1}:${EVO_DB_PORT:-33060}:3306"
+      - "${EVO_BIND:-127.0.0.1}:${EVO_DB_PORT:-33306}:3306"
     volumes:
       - mysql:/var/lib/mysql
     healthcheck:
@@ -77,7 +82,7 @@ services:
       MARIADB_USER: ${EVO_DB_USERNAME:-evo}
       MARIADB_PASSWORD: ${EVO_DB_PASSWORD:-secret}
     ports:
-      - "${EVO_BIND:-127.0.0.1}:${EVO_DB_PORT:-33060}:3306"
+      - "${EVO_BIND:-127.0.0.1}:${EVO_DB_PORT:-33306}:3306"
     volumes:
       - mariadb:/var/lib/mysql
     healthcheck:
@@ -97,9 +102,10 @@ services:
     ports:
       - "${EVO_BIND:-127.0.0.1}:${EVO_DB_PORT:-54320}:5432"
     volumes:
+      # The layout of PostgreSQL 18 and later.
       - pgsql:/var/lib/postgresql
     healthcheck:
-      test: ["CMD-SHELL", "pg_isready -U ${EVO_DB_USERNAME:-evo} -d ${EVO_DB_DATABASE:-evo}"]
+      test: ["CMD-SHELL", "pg_isready -h 127.0.0.1 -U ${EVO_DB_USERNAME:-evo} -d ${EVO_DB_DATABASE:-evo}"]
       interval: 3s
       timeout: 5s
       retries: 40
@@ -109,7 +115,7 @@ services:
   # in the manager's mail settings and read it at http://localhost:8025.
   mailpit:
     profiles: [mail]
-    image: axllent/mailpit:${EVO_MAILPIT_VERSION:-latest}
+    image: axllent/mailpit:${EVO_MAILPIT_VERSION:-v1.35}
     ports:
       - "${EVO_BIND:-127.0.0.1}:${EVO_MAIL_PORT:-8025}:8025"
 

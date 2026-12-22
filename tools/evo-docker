@@ -1,17 +1,20 @@
 #!/usr/bin/env bash
 # Local development environment for Evolution CMS in Docker.
 # Usage: tools/evo-docker <command> [arguments]   (tools/evo-docker help)
-# Documentation: .github/docker/dev/README.md
+# Documentation: .github/docker/README.md
 set -euo pipefail
 
 root=$(cd "$(dirname "${BASH_SOURCE[0]}")/.." && pwd)
 dev="$root/.github/docker/dev"
 
+# Settings from .env, with the environment taking precedence, as in Compose.
 if [ -f "$dev/.env" ]; then
+    preset=$(export -p | grep -E '^declare -x (EVO_|COMPOSE_)' || true)
     set -a
     # shellcheck disable=SC1091
     . "$dev/.env"
     set +a
+    eval "$preset"
 fi
 export EVO_UID=${EVO_UID:-$(id -u)}
 export EVO_GID=${EVO_GID:-$(id -g)}
@@ -22,6 +25,15 @@ case "$EVO_DB" in
     mysql | mariadb | pgsql) ;;
     *) echo "EVO_DB must be mysql, mariadb or pgsql, not '$EVO_DB'." >&2; exit 1 ;;
 esac
+case ",$COMPOSE_PROFILES," in
+    *",$EVO_DB,"*) ;;
+    *) echo "COMPOSE_PROFILES ($COMPOSE_PROFILES) must include EVO_DB ($EVO_DB)." >&2; exit 1 ;;
+esac
+if [ "$EVO_UID" = 0 ] || [ "$EVO_GID" = 0 ]; then
+    echo "The site would run as root (EVO_UID / EVO_GID 0). Run as the owner of the checkout," >&2
+    echo "or set EVO_UID / EVO_GID to that owner's ids." >&2
+    exit 1
+fi
 
 compose() {
     docker compose -f "$dev/compose.yml" "$@"
@@ -83,7 +95,11 @@ command=${1:-help}
 
 case "$command" in
     up)
-        compose build --pull
+        # Fresh base images: a stale PHP fails the security advisories of composer install.
+        if ! compose build --pull; then
+            echo "Could not pull the base images; building from the local ones." >&2
+            compose build
+        fi
         compose up -d --wait "$@"
         echo "Site: http://localhost:${EVO_HTTP_PORT:-8080}/  Manager: http://localhost:${EVO_HTTP_PORT:-8080}/manager/"
         if [ ! -f "$root/core/.install" ]; then
@@ -117,6 +133,10 @@ case "$command" in
         if [ -z "$password" ]; then
             password=$(LC_ALL=C tr -dc 'A-Za-z0-9' < /dev/urandom 2> /dev/null | head -c 16 || true)
             generated=1
+        fi
+        if [ -z "$password" ]; then
+            echo "Could not generate a password; set EVO_ADMIN_PASSWORD." >&2
+            exit 1
         fi
         case "$EVO_DB" in
             mysql | mariadb) type=mysql ;;
@@ -176,8 +196,9 @@ case "$command" in
         ;;
     db)
         case "$EVO_DB" in
-            mysql) compose exec ${tty[@]+"${tty[@]}"} mysql mysql -u"${EVO_DB_USERNAME:-evo}" -p"${EVO_DB_PASSWORD:-secret}" "${EVO_DB_DATABASE:-evo}" "$@" ;;
-            mariadb) compose exec ${tty[@]+"${tty[@]}"} mariadb mariadb -u"${EVO_DB_USERNAME:-evo}" -p"${EVO_DB_PASSWORD:-secret}" "${EVO_DB_DATABASE:-evo}" "$@" ;;
+            # The password goes through the environment, not the command line.
+            mysql) compose exec ${tty[@]+"${tty[@]}"} -e MYSQL_PWD="${EVO_DB_PASSWORD:-secret}" mysql mysql -u"${EVO_DB_USERNAME:-evo}" "${EVO_DB_DATABASE:-evo}" "$@" ;;
+            mariadb) compose exec ${tty[@]+"${tty[@]}"} -e MYSQL_PWD="${EVO_DB_PASSWORD:-secret}" mariadb mariadb -u"${EVO_DB_USERNAME:-evo}" "${EVO_DB_DATABASE:-evo}" "$@" ;;
             pgsql) compose exec ${tty[@]+"${tty[@]}"} pgsql psql -U "${EVO_DB_USERNAME:-evo}" "${EVO_DB_DATABASE:-evo}" "$@" ;;
         esac
         ;;

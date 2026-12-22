@@ -31,6 +31,9 @@ fi
 chown "$uid:$gid" /home/www-data
 usermod -d /home/www-data www-data 2> /dev/null || true
 
+# setpriv changes the user but not HOME; give the site user its own.
+export HOME=/home/www-data
+
 as_site() {
     setpriv --reuid=www-data --regid=www-data --init-groups -- "$@"
 }
@@ -43,6 +46,8 @@ case "${1:-web}" in
         # by git either way).
         if [ -f "$app/ht.access" ] && [ ! -e "$app/.htaccess" ]; then
             as_site cp "$app/ht.access" "$app/.htaccess"
+        elif [ -f "$app/ht.access" ] && ! cmp -s "$app/ht.access" "$app/.htaccess"; then
+            echo "[evo-dev] .htaccess differs from ht.access; delete it to take the shipped rules again." >&2
         fi
         exec apache2-foreground
         ;;
