@@ -51,6 +51,8 @@ Most significant, though, is **Evolution CMS's** ability to empower you to quick
 ## Install
 You can use the single click installer: [Evolution CMS Installer](https://github.com/evolution-cms/installer)
 
+To try a build or to develop Evolution CMS in Docker, see [Running Evolution CMS in Docker](.github/docker/README.md).
+
 ### PHP compatibility
 
 Evolution CMS **3.5.x** requires **PHP 8.3 or later within PHP 8.x** (`^8.3` in [core/composer.json](core/composer.json)).
