@@ -74,7 +74,7 @@ All commands work without a terminal (scripts, CI, coding agents).
 
 | Service | What it is |
 |---|---|
-| `web` | PHP + Apache from [apache/Dockerfile](apache/Dockerfile), the runtime the CI and the published image use. The checkout is mounted at `/var/www/html`. |
+| `web` | PHP + Apache from [apache/Dockerfile](apache/Dockerfile), the runtime the CI and the published image use. The checkout is mounted at `/var/www/html`. On start it copies `ht.access` to `.htaccess` (friendly URLs, no access to `.git`, `core/` and the like) unless a `.htaccess` is already there. |
 | `scheduler` | The same image running `php core/artisan schedule:work` once the site is installed. |
 | `mysql` / `mariadb` / `pgsql` | The database chosen with `EVO_DB`; data in a named volume. |
 | `mailpit` | With `COMPOSE_PROFILES=<db>,mail`: catches the site's mail at http://localhost:8025 (SMTP host `mailpit`, port 1025). |

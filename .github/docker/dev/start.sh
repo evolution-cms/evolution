@@ -37,6 +37,13 @@ as_site() {
 
 case "${1:-web}" in
     web)
+        # The repository ships the Apache rules as ht.access: friendly URLs, and
+        # no access to dotfiles (.git), core/, dumps and logs. Put them in place
+        # as the published image does, keeping a .htaccess of your own (ignored
+        # by git either way).
+        if [ -f "$app/ht.access" ] && [ ! -e "$app/.htaccess" ]; then
+            as_site cp "$app/ht.access" "$app/.htaccess"
+        fi
         exec apache2-foreground
         ;;
     scheduler)
