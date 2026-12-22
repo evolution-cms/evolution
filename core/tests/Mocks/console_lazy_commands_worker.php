@@ -95,6 +95,45 @@ final class AliasCommand extends Command
     protected $signature = 'pkg:hello {user?}';
 }
 
+#[AsCommand(name: 'pkg:hello', aliases: ['list', 'help'])]
+final class BuiltInAliasCommand extends Command
+{
+}
+
+#[AsCommand(name: 'list')]
+final class BuiltInNameCommand extends Command
+{
+}
+
+/** Its property replaces the alias of the attribute, and may not take the name of another command either. */
+#[AsCommand(name: 'property:hello', aliases: ['replaced:hello'])]
+final class PropertyCommand extends Command
+{
+    protected $aliases = ['own:hello', 'eager:hello', 'list'];
+
+    protected $hidden = true;
+
+    public function handle(): int
+    {
+        return 3;
+    }
+}
+
+/** Hidden only once it is built, which the console does not wait for. */
+#[AsCommand(name: 'configured:hello')]
+final class ConfiguredCommand extends Command
+{
+    protected function configure(): void
+    {
+        $this->setHidden(true)->setAliases(['late-alias:hello']);
+    }
+
+    public function handle(): int
+    {
+        return 4;
+    }
+}
+
 #[AsCommand(name: 'broken:hello', description: 'Cannot be built')]
 final class BrokenCommand extends Command
 {
@@ -210,6 +249,7 @@ foreach (array_slice($argv, 2) as $name) {
     $result['run'][$name] = $run(['command' => $name]);
 }
 [$status, $list] = $run(['command' => 'list', '--raw' => true]);
+$run(['command' => 'list']);
 $built = LazyCommand::$built;
 $result = ($result ?? []) + ['list' => $status, 'commands' => [], 'built' => $built];
 $result['json'] = $run(['command' => 'list', '--format' => 'json'])[0];
@@ -218,5 +258,7 @@ foreach (explode("\n", $list) as $line) {
         $result['commands'][$m[1]] = $m[2];
     }
 }
+$result['builtByJson'] = LazyCommand::$built - $built;
+$result['builtIn'] = array_map(static fn (string $name) => $console->get($name)::class, ['list', 'help']);
 $result['eager'] = $console->has('eager:hello') ? $console->get('eager:hello')::class : null;
 echo json_encode($result);

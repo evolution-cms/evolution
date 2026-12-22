@@ -86,11 +86,15 @@ class Console extends Artisan
     /**
      * Add the commands named by #[AsCommand] under the names that are still free: their own names first, then
      * the aliases, so that an alias never takes the name of another command.
+     *
+     * Only what the class states is known without building it: #[AsCommand] and property defaults. Aliases
+     * and hiding set in configure() or a constructor do not count.
      */
     private function addLazyCommands(): void
     {
         $taken = array_fill_keys($this->loaderNames, true);
-        foreach ($this->addedCommands as $added) {
+        // Symfony adds "list" and "help" together with the first command, which may be one of those below
+        foreach ([...$this->getDefaultCommands(), ...$this->addedCommands] as $added) {
             $taken += array_fill_keys([$added->getName(), ...$added->getAliases()], true);
         }
 
@@ -110,8 +114,9 @@ class Console extends Artisan
         $taken += array_fill_keys(array_keys($commands), true);
 
         foreach ($commands as $name => [$command, $aliases, $description, $hidden]) {
-            $aliases = array_filter(is_string($command) ? $aliases : $command->getAliases(), static fn (string $alias): bool => !isset($taken[$alias]));
             try {
+                $aliases = is_string($command) ? $this->lazyAliases(new \ReflectionClass($command)) ?? $aliases : $command->getAliases();
+                $aliases = array_filter($aliases, static fn (string $alias): bool => !isset($taken[$alias]));
                 $this->addCommand(is_string($command)
                     ? $this->lazyCommand($command, (string) $name, $aliases, $description, $hidden)
                     : $command->setAliases($aliases));
@@ -163,17 +168,27 @@ class Console extends Artisan
         return $command;
     }
 
+    /**
+     * @return string[]|null aliases that replace those of #[AsCommand], as in the constructor of Laravel's command
+     */
+    private function lazyAliases(\ReflectionClass $class): ?array
+    {
+        if (!$class->isSubclassOf(Command::class)) {
+            return null;
+        }
+        $aliases = $this->defaultOf($class, 'aliases');
+
+        return $aliases === null ? null : (array) $aliases;
+    }
+
     private function lazyDescription(\ReflectionClass $class): string
     {
-        // #[Description] and #[Hidden] exist since Laravel 13
-        $attribute = $class->getAttributes('Illuminate\Console\Attributes\Description')[0] ?? null;
-
-        return (string) ($attribute?->newInstance()->description ?? $this->defaultOf($class, 'description'));
+        return (string) $this->defaultOf($class, 'description');
     }
 
     private function isLazyHidden(\ReflectionClass $class): bool
     {
-        return $class->getAttributes('Illuminate\Console\Attributes\Hidden') !== [] || $this->defaultOf($class, 'hidden') === true;
+        return $this->defaultOf($class, 'hidden') === true;
     }
 
     private function defaultOf(\ReflectionClass $class, string $property): mixed
