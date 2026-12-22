@@ -1,5 +1,8 @@
 <?php
 
+use Symfony\Component\Console\Command\HelpCommand;
+use Symfony\Component\Console\Command\ListCommand;
+
 /*
  * Laravel does not build a command that carries its name in #[AsCommand], it notes the name down. Nothing
  * in the console picked these names up, so such a command of a package did not exist in artisan.
@@ -22,6 +25,8 @@ test('a command named by #[AsCommand] is listed without being built, and runs', 
     $result = consoleWithCommands([$command]);
     expect($result['commands'])->toBe(['lazy:hello' => 'Says hello'])
         ->and($result['built'])->toBe(0)
+        // JSON describes the arguments and options too, so that list has to build them
+        ->and($result['builtByJson'])->toBe($command === 'LazyCommand' ? 1 : 0)
         ->and(consoleWithCommands([$command], 'lazy:hello')['run']['lazy:hello'])->toBe([0, 'hello from the attribute']);
 })->with(['by its class' => 'LazyCommand', 'as an object' => 'new LazyCommand']);
 
@@ -37,6 +42,31 @@ test('a command that is already there keeps its name', function (array $commands
     'and an alias claims it' => [['EagerCommand', 'AliasCommand']],
     'and an object goes by it' => [['EagerCommand', 'new RenamedCommand']],
 ]);
+
+test('list and help stay those of Symfony, even when no other command was added before', function (string $command) {
+    expect(consoleWithCommands([$command])['builtIn'])->toBe([ListCommand::class, HelpCommand::class]);
+})->with(['BuiltInAliasCommand', 'new BuiltInAliasCommand', 'BuiltInNameCommand', 'PropertyCommand']);
+
+test('aliases and hiding stated by properties count', function () {
+    $result = consoleWithCommands(['EagerCommand', 'PropertyCommand'], 'own:hello', 'eager:hello', 'replaced:hello');
+
+    expect(array_keys($result['commands']))->toBe(['eager:hello'])
+        ->and($result['run']['own:hello'][0])->toBe(3)
+        ->and($result['run']['eager:hello'][1])->toBe('hello from the core')
+        ->and($result['run']['replaced:hello'][0])->toContain('NotFoundException');
+});
+
+test('aliases and hiding set while a command is built do not count, the command runs', function () {
+    $result = consoleWithCommands(['ConfiguredCommand'], 'configured:hello', 'late-alias:hello');
+
+    expect(array_keys($result['commands']))->toBe(['configured:hello'])
+        ->and($result['run']['configured:hello'][0])->toBe(4)
+        ->and($result['run']['late-alias:hello'][0])->toContain('NotFoundException');
+});
+
+test('the alias attribute of Laravel 13 counts', function () {
+    expect(consoleWithCommands(['AliasesAttributeCommand'], 'thirteen:hello')['run']['thirteen:hello'][0])->toBe(6);
+});
 
 test('an alias does not take the name of another command of a package', function (array $commands) {
     expect(consoleWithCommands($commands, 'lazy:hello')['run']['lazy:hello'])->toBe([0, 'hello from the attribute']);
