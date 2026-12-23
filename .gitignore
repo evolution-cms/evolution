@@ -69,4 +69,5 @@ Desktop.ini
 !.gitignore
 !/.github
 !/.dockerignore
+!/.github/docker/dev/.env.example
 /tmp/
