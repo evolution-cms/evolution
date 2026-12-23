@@ -405,7 +405,7 @@ class CheckOutdated
         if (\EvolutionCMS\Support\ManagerLanguage::isName($lang) && file_exists( __DIR__ .  '/lang/'.$lang.'/core.inc.php')){
             include_once(__DIR__ .  '/lang/'.$lang.'/core.inc.php');
         } else {
-            include_once(__DIR__ .  '/lang/english/core.inc.php');
+            include_once(__DIR__ .  '/lang/en/core.inc.php');
         }
         $this->lang = $_lang;
         /*

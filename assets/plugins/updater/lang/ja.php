@@ -13,7 +13,7 @@
 //
 
 $_lang['pluginname'] = 'Updater';
-$_lang['system_update'] = 'システムアップデート';
+$_lang['system_update'] = 'CMSの新しいバージョンが利用可能です';
 $_lang['are_you_sure_update'] = 'システムアップデートを実行してよろしいですか？';
 $_lang["cms_outdated_msg"] = 'CMSが古いバージョンです。更新するにはサイト開発者に連絡してください。現在のバージョン';
 $_lang['bkp_before_msg'] = 'システムをアップグレードする前にバックアップを作成することを強くお勧めします。アップデートはご自身の責任で行ってください。';
@@ -25,7 +25,7 @@ $_lang['table_titleauthor'] = 'タイトル (作成者)';
 $_lang['error_curl'] = 'PHPでCURL機能を有効にする必要があります';
 $_lang['error_zip'] = 'PHPでZIPを有効にする必要があります';
 $_lang['error_openssl'] = 'あなたはPHPでOpenSSL機能を有効にする必要があります';
-$_lang['error_overwrite'] = 'EVOのファイルは上書きできません';
+$_lang['error_overwrite'] = 'Evolution CMS のファイルを上書きできません';
 $_lang['error_failedtogetfeed'] = 'フィードを取得できませんでした';
 
 $_lang['artisan_update'] = '更新するには、フォルダからコンソールコマンドを実行する必要があります <b>core</b>: <b>php artisan make:site update</b>';
