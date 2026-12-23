@@ -1,0 +1,125 @@
+# Local development environment: the checkout itself is the site.
+# Run it through tools/evo-docker (see ../README.md), or:
+#
+#   EVO_UID=$(id -u) EVO_GID=$(id -g) COMPOSE_PROFILES=mysql \
+#       docker compose -f .github/docker/dev/compose.yml up -d --build --wait
+#
+# Settings come from the environment or from .env next to this file
+# (.env.example lists them). Not for production: a release is installed with
+# the installer, a ready-made demo is ghcr.io/evolution-cms/evolution.
+# COMPOSE_PROJECT_NAME (or -p) overrides the name, to run several checkouts.
+name: evo-dev
+
+x-site: &site
+  # The PHP + Apache runtime the CI and the published image are built on.
+  image: evo-dev-apache:php${EVO_PHP:-8.4}
+  build:
+    context: ..
+    dockerfile: apache/Dockerfile
+    args:
+      PHP_VERSION: ${EVO_PHP:-8.4}
+  entrypoint: ["sh", "/usr/local/bin/evo-dev-start"]
+  environment:
+    EVO_UID: ${EVO_UID:-1000}
+    EVO_GID: ${EVO_GID:-1000}
+  volumes:
+    - ../../..:/var/www/html
+    - ./start.sh:/usr/local/bin/evo-dev-start:ro
+
+services:
+  web:
+    <<: *site
+    command: ["web"]
+    ports:
+      - "${EVO_BIND:-127.0.0.1}:${EVO_HTTP_PORT:-8080}:80"
+    healthcheck:
+      test: ["CMD", "php", "-r", "exit(@fsockopen('127.0.0.1', 80) ? 0 : 1);"]
+      interval: 3s
+      timeout: 3s
+      retries: 20
+    depends_on:
+      mysql: {condition: service_healthy, required: false}
+      mariadb: {condition: service_healthy, required: false}
+      pgsql: {condition: service_healthy, required: false}
+
+  # Runs `php core/artisan schedule:work` once the site is installed: the
+  # manager hands package installs, updates and backups to it.
+  scheduler:
+    <<: *site
+    command: ["scheduler"]
+    # The php:*-apache image stops with SIGWINCH, meant for Apache; the
+    # scheduler loop needs SIGTERM and an init to pass it on and reap.
+    init: true
+    stop_signal: SIGTERM
+    depends_on:
+      web: {condition: service_healthy}
+
+  mysql:
+    profiles: [mysql]
+    image: mysql:${EVO_MYSQL_VERSION:-9.7}
+    environment:
+      MYSQL_ROOT_PASSWORD: ${EVO_DB_PASSWORD:-secret}
+      MYSQL_DATABASE: ${EVO_DB_DATABASE:-evo}
+      MYSQL_USER: ${EVO_DB_USERNAME:-evo}
+      MYSQL_PASSWORD: ${EVO_DB_PASSWORD:-secret}
+    ports:
+      - "${EVO_BIND:-127.0.0.1}:${EVO_DB_PORT:-33306}:3306"
+    volumes:
+      - mysql:/var/lib/mysql
+    healthcheck:
+      test: ["CMD", "mysqladmin", "ping", "-h", "127.0.0.1", "-uroot", "-p${EVO_DB_PASSWORD:-secret}"]
+      interval: 3s
+      timeout: 5s
+      retries: 40
+      start_period: 30s
+
+  mariadb:
+    profiles: [mariadb]
+    image: mariadb:${EVO_MARIADB_VERSION:-11.8}
+    environment:
+      MARIADB_ROOT_PASSWORD: ${EVO_DB_PASSWORD:-secret}
+      MARIADB_DATABASE: ${EVO_DB_DATABASE:-evo}
+      MARIADB_USER: ${EVO_DB_USERNAME:-evo}
+      MARIADB_PASSWORD: ${EVO_DB_PASSWORD:-secret}
+    ports:
+      - "${EVO_BIND:-127.0.0.1}:${EVO_DB_PORT:-33306}:3306"
+    volumes:
+      - mariadb:/var/lib/mysql
+    healthcheck:
+      test: ["CMD", "healthcheck.sh", "--connect", "--innodb_initialized"]
+      interval: 3s
+      timeout: 5s
+      retries: 40
+      start_period: 30s
+
+  pgsql:
+    profiles: [pgsql]
+    image: postgres:${EVO_POSTGRES_VERSION:-18.6}
+    environment:
+      POSTGRES_DB: ${EVO_DB_DATABASE:-evo}
+      POSTGRES_USER: ${EVO_DB_USERNAME:-evo}
+      POSTGRES_PASSWORD: ${EVO_DB_PASSWORD:-secret}
+    ports:
+      - "${EVO_BIND:-127.0.0.1}:${EVO_DB_PORT:-54320}:5432"
+    volumes:
+      # The layout of PostgreSQL 18 and later.
+      - pgsql:/var/lib/postgresql
+    healthcheck:
+      test: ["CMD-SHELL", "pg_isready -h 127.0.0.1 -U ${EVO_DB_USERNAME:-evo} -d ${EVO_DB_DATABASE:-evo}"]
+      interval: 3s
+      timeout: 5s
+      retries: 40
+      start_period: 30s
+
+  # Catches the site's mail: set SMTP host `mailpit`, port 1025, no encryption
+  # in the manager's mail settings and read it at http://localhost:8025.
+  mailpit:
+    profiles: [mail]
+    image: axllent/mailpit:${EVO_MAILPIT_VERSION:-v1.35}
+    ports:
+      - "${EVO_BIND:-127.0.0.1}:${EVO_MAIL_PORT:-8025}:8025"
+
+volumes:
+  mysql:
+  mariadb:
+  pgsql:

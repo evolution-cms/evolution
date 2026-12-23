@@ -1,0 +1,216 @@
+#!/usr/bin/env bash
+# Local development environment for Evolution CMS in Docker.
+# Usage: tools/evo-docker <command> [arguments]   (tools/evo-docker help)
+# Documentation: .github/docker/README.md
+set -euo pipefail
+
+root=$(cd "$(dirname "${BASH_SOURCE[0]}")/.." && pwd)
+dev="$root/.github/docker/dev"
+
+# Settings from .env, with the environment taking precedence, as in Compose.
+if [ -f "$dev/.env" ]; then
+    preset=$(export -p | grep -E '^declare -x (EVO_|COMPOSE_)' || true)
+    set -a
+    # shellcheck disable=SC1091
+    . "$dev/.env"
+    set +a
+    eval "$preset"
+fi
+export EVO_UID=${EVO_UID:-$(id -u)}
+export EVO_GID=${EVO_GID:-$(id -g)}
+export EVO_DB=${EVO_DB:-mysql}
+export COMPOSE_PROFILES=${COMPOSE_PROFILES:-$EVO_DB}
+
+case "$EVO_DB" in
+    mysql | mariadb | pgsql) ;;
+    *) echo "EVO_DB must be mysql, mariadb or pgsql, not '$EVO_DB'." >&2; exit 1 ;;
+esac
+case ",$COMPOSE_PROFILES," in
+    *",$EVO_DB,"*) ;;
+    *) echo "COMPOSE_PROFILES ($COMPOSE_PROFILES) must include EVO_DB ($EVO_DB)." >&2; exit 1 ;;
+esac
+if [ "$EVO_UID" = 0 ] || [ "$EVO_GID" = 0 ]; then
+    echo "The site would run as root (EVO_UID / EVO_GID 0). Run as the owner of the checkout," >&2
+    echo "or set EVO_UID / EVO_GID to that owner's ids." >&2
+    exit 1
+fi
+
+compose() {
+    docker compose -f "$dev/compose.yml" "$@"
+}
+
+# Interactive only when both ends are a terminal, so the commands work in
+# scripts, CI and for agents as well.
+tty=()
+if [ ! -t 0 ] || [ ! -t 1 ]; then
+    tty=(-T)
+fi
+
+# Runs a command in the web container as the site user, from the given folder.
+site() {
+    local dir=$1
+    shift
+    compose exec ${tty[@]+"${tty[@]}"} -u www-data -w "/var/www/html/$dir" web "$@"
+}
+
+# composer analyze, and composer test on some branches, use the root vendor/
+# (PHPStan, Pest), which the site itself does not need.
+ensure_root_vendor() {
+    if [ ! -f "$root/vendor/autoload.php" ]; then
+        site . composer install --no-interaction
+    fi
+}
+
+require_running() {
+    if [ -z "$(compose ps -q --status running web 2> /dev/null)" ]; then
+        echo "The environment is not running. Start it with: tools/evo-docker up" >&2
+        exit 1
+    fi
+}
+
+usage() {
+    cat <<EOF
+Evolution CMS development environment (.github/docker/dev)
+
+  tools/evo-docker up              Build (pulling fresh base images) and start; waits until healthy
+  tools/evo-docker install         composer install, then install the site with the CLI installer
+  tools/evo-docker down [-v]       Stop; -v also deletes the database
+  tools/evo-docker ps | logs [-f]  State and logs of the containers
+
+  tools/evo-docker composer ...    Composer in core/ (e.g. composer install)
+  tools/evo-docker artisan ...     php core/artisan ...
+  tools/evo-docker php ...         PHP in the repository root
+  tools/evo-docker test [...]      composer test (Pest) in core/
+  tools/evo-docker analyze [...]   composer analyze (PHPStan) in the root
+  tools/evo-docker shell           Shell as the site user; root-shell for root
+  tools/evo-docker db              Database client
+
+Database: $EVO_DB (EVO_DB=mysql|mariadb|pgsql). Site: http://localhost:${EVO_HTTP_PORT:-8080}/
+Settings: .github/docker/dev/.env (see .env.example)
+EOF
+}
+
+command=${1:-help}
+[ $# -gt 0 ] && shift
+
+case "$command" in
+    up)
+        # Fresh base images: a stale PHP fails the security advisories of composer install.
+        if ! compose build --pull; then
+            echo "Could not pull the base images; building from the local ones." >&2
+            compose build
+        fi
+        compose up -d --wait "$@"
+        echo "Site: http://localhost:${EVO_HTTP_PORT:-8080}/  Manager: http://localhost:${EVO_HTTP_PORT:-8080}/manager/"
+        if [ ! -f "$root/core/.install" ]; then
+            echo "Not installed yet: tools/evo-docker install"
+        fi
+        ;;
+    down | ps | logs | restart | stop | pull)
+        compose "$command" "$@"
+        ;;
+    build)
+        compose build --pull "$@"
+        ;;
+    install)
+        require_running
+        for leftover in core/.install core/config/database/connections/default.php; do
+            if [ -f "$root/$leftover" ]; then
+                echo "$leftover exists: the site is installed, or an earlier install stopped halfway." >&2
+                echo "To install from scratch: tools/evo-docker down -v, delete core/.install, install.session.php" >&2
+                echo "and core/config/database/connections/default.php, then up and install again." >&2
+                exit 1
+            fi
+        done
+        # The packages of the lock file, development ones included. The
+        # installer's own Composer step (`composer update`, then --no-dev) is
+        # for release archives: here it would rewrite core/composer.lock, drop
+        # Pest and PHPStan, and on 3.5.x replace classes the installer is
+        # still running on.
+        site core composer install --no-interaction
+        password=${EVO_ADMIN_PASSWORD:-}
+        generated=
+        if [ -z "$password" ]; then
+            password=$(LC_ALL=C tr -dc 'A-Za-z0-9' < /dev/urandom 2> /dev/null | head -c 16 || true)
+            generated=1
+        fi
+        if [ -z "$password" ]; then
+            echo "Could not generate a password; set EVO_ADMIN_PASSWORD." >&2
+            exit 1
+        fi
+        case "$EVO_DB" in
+            mysql | mariadb) type=mysql ;;
+            pgsql) type=pgsql ;;
+        esac
+        site install php cli-install.php \
+            --typeInstall=1 \
+            --databaseType="$type" \
+            --databaseServer="$EVO_DB" \
+            --database="${EVO_DB_DATABASE:-evo}" \
+            --databaseUser="${EVO_DB_USERNAME:-evo}" \
+            --databasePassword="${EVO_DB_PASSWORD:-secret}" \
+            --tablePrefix="${EVO_TABLE_PREFIX:-evo_}" \
+            --cmsAdmin="${EVO_ADMIN:-admin}" \
+            --cmsAdminEmail="${EVO_ADMIN_EMAIL:-admin@example.com}" \
+            --cmsPassword="$password" \
+            --language="${EVO_LANGUAGE:-en}" \
+            --removeInstall=n \
+            --skipComposer=y
+        echo
+        echo "Manager: http://localhost:${EVO_HTTP_PORT:-8080}/manager/  user: ${EVO_ADMIN:-admin}"
+        if [ -n "$generated" ]; then
+            echo "Password (generated, shown once): $password"
+        fi
+        ;;
+    composer)
+        require_running
+        site core composer "$@"
+        ;;
+    artisan)
+        require_running
+        site core php artisan "$@"
+        ;;
+    php)
+        require_running
+        site . php "$@"
+        ;;
+    test | pest)
+        require_running
+        if [ ! -f "$root/core/vendor/bin/pest" ]; then
+            ensure_root_vendor
+        fi
+        site core composer test -- "$@"
+        ;;
+    analyze)
+        require_running
+        ensure_root_vendor
+        site . composer analyze -- "$@"
+        ;;
+    shell | bash)
+        require_running
+        site . bash "$@"
+        ;;
+    root-shell)
+        require_running
+        compose exec ${tty[@]+"${tty[@]}"} web bash "$@"
+        ;;
+    db)
+        case "$EVO_DB" in
+            # The password goes through the environment, not the command line.
+            mysql) compose exec ${tty[@]+"${tty[@]}"} -e MYSQL_PWD="${EVO_DB_PASSWORD:-secret}" mysql mysql -u"${EVO_DB_USERNAME:-evo}" "${EVO_DB_DATABASE:-evo}" "$@" ;;
+            mariadb) compose exec ${tty[@]+"${tty[@]}"} -e MYSQL_PWD="${EVO_DB_PASSWORD:-secret}" mariadb mariadb -u"${EVO_DB_USERNAME:-evo}" "${EVO_DB_DATABASE:-evo}" "$@" ;;
+            pgsql) compose exec ${tty[@]+"${tty[@]}"} pgsql psql -U "${EVO_DB_USERNAME:-evo}" "${EVO_DB_DATABASE:-evo}" "$@" ;;
+        esac
+        ;;
+    compose)
+        compose "$@"
+        ;;
+    help | -h | --help)
+        usage
+        ;;
+    *)
+        echo "Unknown command: $command" >&2
+        usage >&2
+        exit 1
+        ;;
+esac
