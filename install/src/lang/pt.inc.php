@@ -187,6 +187,7 @@ $_lang = [
   'status_failed_database_collation_does_not_match' => 'falhou - a collation do banco de dados não corresponde (o padrão do servidor é %1$s). Recomendado: altere a collation do banco de dados no painel de hospedagem/phpMyAdmin para corresponder à collation UTF-8 selecionada e execute esta verificação novamente. Se SET NAMES for suportado, você pode continuar; não altere para %1$s apenas para passar nesta verificação.',
   'missing_recommended_extension' => '[+missing_extension+] extension for PHP is not installed!',
   'status_failed_table_prefix_already_in_use' => 'falhou - o table prefix já está em uso!',
+  'status_database_collation_warning' => 'A base de dados usa %1$s por predefinição. A ligação usa %2$s. Pode continuar.',
   'status_passed' => 'sucesso - Base de Dados selecionada',
   'status_passed_database_created' => 'sucesso - Base de Dados criada',
   'status_passed_server' => 'sucesso - collations agora disponíveis',

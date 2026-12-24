@@ -187,6 +187,7 @@ $_lang = [
   'status_failed_database_collation_does_not_match' => 'неуспешно - несъответствие в колацията на базата данни (стандартната колация на сървъра е %1$s). Препоръчително: променете колацията на базата данни в контролния панел/phpMyAdmin, за да съответства на избраната UTF-8 колация, и стартирайте проверката отново. Ако SET NAMES се поддържа, можете да продължите; не избирайте %1$s само за да премине проверката.',
   'missing_recommended_extension' => '[+missing_extension+] extension for PHP is not installed!',
   'status_failed_table_prefix_already_in_use' => 'Неуспешно - префикса на таблицата вече се използва!',
+  'status_database_collation_warning' => 'По подразбиране базата данни използва %1$s, а връзката използва %2$s. Можете да продължите.',
   'status_passed' => 'Успешно - БД е избрана',
   'status_passed_database_created' => 'преминато - базата данни е създадена',
   'status_passed_server' => 'Успешно - колациите са достъпни',

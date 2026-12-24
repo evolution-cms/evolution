@@ -172,6 +172,26 @@
     // Initial toggle on load
     toggleServerCredentials();
 
+    var databaseTest = 0;
+    var databaseStatus = document.getElementById('databasestatus');
+    var nextLink = document.getElementById('nextlink');
+
+    function databaseTestPassed() {
+        return databaseStatus.querySelector('#database_pass') && !databaseStatus.querySelector('#database_fail');
+    }
+
+    function resetDatabaseTest() {
+        databaseTest++;
+        databaseStatus.textContent = '';
+        nextLink.style.display = 'none';
+    }
+
+    form.addEventListener('input', function(e) {
+        if (e.target.matches('#database_type, #databasehost, #databaseloginname, #databaseloginpassword, #database_name, #tableprefix, #database_collation')) {
+            resetDatabaseTest();
+        }
+    });
+
     // get collation from the database server
     document.getElementById('servertest').addEventListener('click', function(e) {
         e.preventDefault();
@@ -191,6 +211,7 @@
             }
         }
 
+        resetDatabaseTest();
         var url = 'index.php?s=1&action=connection/collation';
 
         new Ajax(url, {
@@ -217,6 +238,8 @@
             return false;
         }
 
+        resetDatabaseTest();
+        var request = databaseTest;
         var url = 'index.php?s=1&action=connection/databasetest';
 
         new Ajax(url, {
@@ -232,12 +255,14 @@
                 language: language,
                 installMode: installMode
             },
-            success: setDefaults
+            success: function(response) {
+                if (request === databaseTest) {
+                    setDefaults(response);
+                }
+            }
         });
-
-        document.getElementById('nextlink').style.display = 'inline-block';
     });
-    document.getElementById('nextlink').style.display = 'none';
+    resetDatabaseTest();
 
     document.getElementById('setCollation').style.backgroundColor = '#ffff00';
     document.getElementById('setCollation').style.display = 'none';
@@ -259,13 +284,7 @@
             form.tableprefix.focus();
             return false;
         }
-        var dbs = document.getElementById('databasestatus');
-        var dbsv = dbs.innerHTML;
-        if (dbsv.length === 0 || dbsv === '&nbsp;') {
-            alert('[%alert_database_test_connection%]');
-            return false;
-        }
-        if (dbsv.indexOf('failed') >= 0) {
+        if (!databaseTestPassed()) {
             alert('[%alert_database_test_connection_failed%]');
             return false;
         }
@@ -290,6 +309,7 @@
     function testServer()
     {
         if (arguments[0]) {
+            resetDatabaseTest();
             document.getElementById('collation').innerHTML = arguments[0];
         }
         // get the server test status as soon as collation received
@@ -308,12 +328,14 @@
         });
     }
 
-    function setDefaults()
+    function setDefaults(response)
     {
-        if (arguments[0]) {
-            document.getElementById('databasestatus').innerHTML = arguments[0];
+        databaseStatus.innerHTML = response;
+        if (!databaseTestPassed()) {
+            return;
         }
-        if (document.getElementById('database_pass') !== null && document.getElementById('AUH')) {
+        nextLink.style.display = 'inline-block';
+        if (document.getElementById('AUH')) {
             document.getElementById('AUH').style.display = 'block';
             document.getElementById('AUHMask').style.opacity = '1';
             window.setTimeout(function() {
