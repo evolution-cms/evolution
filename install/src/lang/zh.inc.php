@@ -182,6 +182,7 @@ $_lang = [
   'status_failed_database_collation_does_not_match' => '失败 - 数据库排序规则不匹配（服务器默认值为 %1$s）。建议：在主机控制面板/phpMyAdmin 中将数据库排序规则改为所选的 UTF-8 排序规则，然后重新运行此检查。如果支持 SET NAMES，可以继续；不要仅为了通过此检查而切换到 %1$s。',
   'missing_recommended_extension' => '[+missing_extension+] extension for PHP is not installed!',
   'status_failed_table_prefix_already_in_use' => 'failed - table prefix already in use!',
+  'status_database_collation_warning' => '数据库的默认排序规则为 %1$s，连接使用 %2$s。可以继续安装。',
   'status_passed' => 'passed - database selected',
   'status_passed_database_created' => 'passed - database created',
   'status_passed_server' => 'passed - collations now available',

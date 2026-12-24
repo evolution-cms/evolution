@@ -182,6 +182,7 @@ $_lang = [
   'status_failed_database_collation_does_not_match' => 'fallita - la collation del database non corrisponde (il valore predefinito del server è %1$s). Consigliato: cambiare la collation del database nel pannello hosting/phpMyAdmin in modo che corrisponda alla collation UTF-8 selezionata, quindi rieseguire il controllo. Se SET NAMES è supportato, è possibile continuare; non passare a %1$s solo per superare questo controllo.',
   'missing_recommended_extension' => '[+missing_extension+] extension for PHP is not installed!',
   'status_failed_table_prefix_already_in_use' => 'fallita - il prefisso scelto per le tabelle &eacute; gi&agrave; in uso!',
+  'status_database_collation_warning' => 'Il database usa %1$s per impostazione predefinita. La connessione usa %2$s. Puoi continuare.',
   'status_passed' => 'successo - il database &eacute; stato selezionato',
   'status_passed_database_created' => 'successo - il database &eacute; stato creato',
   'status_passed_server' => 'successo - la collation del database &eacute; disponibile',

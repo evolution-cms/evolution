@@ -188,6 +188,7 @@ $_lang = [
   'status_failed_database_collation_does_not_match' => 'başartmady - maglumat binýadynyň deňeşdirme düzgüni gabat gelenok (serweriň deslapkysy %1$s). Maslahat: hosting dolandyryş panelinde/phpMyAdmin-de maglumat binýadynyň deňeşdirme düzgünini saýlanan UTF-8 düzgünine gabat getiriň, soň bu barlagy gaýtadan işlediň. SET NAMES goldanylýan bolsa, dowam edip bilersiňiz; diňe bu barlagdan geçmek üçin %1$s düzgünine geçmäň.',
   'missing_recommended_extension' => 'PHP üçin [+missing_extension+] giňeltmesi gurnalmadyk!',
   'status_failed_table_prefix_already_in_use' => 'başartmady - tablisa prefiksi eýýäm ulanylýar!',
+  'status_database_collation_warning' => 'Maglumat bazasy deslapky ýagdaýda %1$s, birikme bolsa %2$s ulanýar. Dowam edip bilersiňiz.',
   'status_passed' => 'geçdi - maglumat binýady saýlandy',
   'status_passed_database_created' => 'geçdi - maglumat binýady döredildi',
   'status_passed_server' => 'geçdi - deňeşdirme düzgünleri indi elýeterli',

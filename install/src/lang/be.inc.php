@@ -182,6 +182,7 @@ $_lang = [
   'status_failed_database_collation_does_not_match' => 'failed - database collation mismatch (server default is %1$s). Recommended: change the database collation in your hosting panel/phpMyAdmin to match the selected UTF-8 collation, then rerun this check. If SET NAMES is supported, you may proceed; do not switch to %1$s only to pass this check.',
   'missing_recommended_extension' => '[+missing_extension+] extension for PHP is not installed!',
   'status_failed_table_prefix_already_in_use' => 'failed - table prefix already in use!',
+  'status_database_collation_warning' => 'У базе даных па змаўчанні выкарыстоўваецца %1$s, а для злучэння — %2$s. Можна працягваць.',
   'status_passed' => 'passed - database selected',
   'status_passed_database_created' => 'passed - database created',
   'status_passed_server' => 'passed - collations now available',

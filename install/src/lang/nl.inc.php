@@ -182,6 +182,7 @@ $_lang = [
   'status_failed_database_collation_does_not_match' => 'mislukt - databasecollatie komt niet overeen (serverstandaard is %1$s). Aanbevolen: wijzig de databasecollatie in het hostingpaneel/phpMyAdmin zodat deze overeenkomt met de gekozen UTF-8-collatie en voer deze controle opnieuw uit. Als SET NAMES wordt ondersteund, kunt u doorgaan; schakel niet alleen voor deze controle over naar %1$s.',
   'missing_recommended_extension' => '[+missing_extension+] extension for PHP is not installed!',
   'status_failed_table_prefix_already_in_use' => 'mislukt - tabel prefix is al in gebruik!',
+  'status_database_collation_warning' => 'De database gebruikt standaard %1$s. De verbinding gebruikt %2$s. U kunt doorgaan.',
   'status_passed' => 'gelukt - database geselecteerd',
   'status_passed_database_created' => 'gelukt - database is aangemaakt',
   'status_passed_server' => 'gelukt - coalitie nu beschikbaar',

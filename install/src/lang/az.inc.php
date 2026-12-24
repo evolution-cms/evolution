@@ -182,6 +182,7 @@ $_lang = [
   'status_failed_database_collation_does_not_match' => 'uğursuz - verilənlər bazası kollasiyası uyğun deyil (server standartı: %1$s). Tövsiyə olunur: verilənlər bazasının kollasiyasını seçilmiş UTF-8 kollasiyasına uyğunlaşdırın və yoxlamanı yenidən başladın. SET NAMES dəstəklənirsə, davam edə bilərsiniz; yalnız yoxlamadan keçmək üçün %1$s seçməyin.',
   'missing_recommended_extension' => 'PHP üçün [+missing_extension+] uzantısı quraşdırılmayıb!',
   'status_failed_table_prefix_already_in_use' => 'uğursuz - cədvəl prefiksi artıq istifadə olunur!',
+  'status_database_collation_warning' => 'Verilənlər bazasında standart olaraq %1$s, bağlantıda isə %2$s istifadə olunur. Davam edə bilərsiniz.',
   'status_passed' => 'keçdi - verilənlər bazası seçildi',
   'status_passed_database_created' => 'keçdi - verilənlər bazası yaradıldı',
   'status_passed_server' => 'keçdi - qarışdırmalar indi mövcuddur',
