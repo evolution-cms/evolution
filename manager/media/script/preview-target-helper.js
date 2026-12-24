@@ -55,7 +55,32 @@
         return { mode: sameOrigin ? 'sandbox' : 'window', url: url.href };
     }
 
+    // The frontend sends a sandbox policy on document previews. A weblink can point to
+    // any page, so an internal link still needs an isolated frame in its own tab.
+    function openPreview(preview, isReference, browser) {
+        if (preview.mode === 'reject') {
+            return false;
+        }
+        if (!isReference || preview.mode === 'window') {
+            browser.open(preview.url, '_blank', 'noopener,noreferrer');
+            return true;
+        }
+
+        var tab = browser.open('about:blank', '_blank');
+        if (tab) {
+            tab.opener = null;
+            var frame = tab.document.createElement('iframe');
+            frame.sandbox = 'allow-scripts allow-forms allow-popups';
+            frame.referrerPolicy = 'no-referrer';
+            frame.style.cssText = 'position:fixed;inset:0;width:100%;height:100%;border:0';
+            frame.src = preview.url;
+            tab.document.body.appendChild(frame);
+        }
+        return true;
+    }
+
     return {
+        openPreview: openPreview,
         resolve: resolve
     };
 }));
