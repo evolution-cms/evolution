@@ -55,7 +55,33 @@
         return { mode: sameOrigin ? 'sandbox' : 'window', url: url.href };
     }
 
+    // Keep the sandbox on the frame so it survives redirects and custom front controllers.
+    function openPreview(preview, browser, title) {
+        if (preview.mode === 'window') {
+            browser.open(preview.url, '_blank', 'noopener,noreferrer');
+            return true;
+        }
+        if (preview.mode !== 'sandbox') {
+            return false;
+        }
+
+        var tab = browser.open('about:blank', '_blank');
+        if (tab) {
+            tab.opener = null;
+            tab.document.title = title;
+            var frame = tab.document.createElement('iframe');
+            frame.title = title;
+            frame.sandbox = 'allow-scripts allow-forms allow-popups';
+            frame.referrerPolicy = 'no-referrer';
+            frame.style.cssText = 'position:fixed;inset:0;width:100%;height:100%;border:0';
+            frame.src = preview.url;
+            tab.document.body.appendChild(frame);
+        }
+        return true;
+    }
+
     return {
+        openPreview: openPreview,
         resolve: resolve
     };
 }));
