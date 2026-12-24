@@ -131,41 +131,71 @@ test('unsupported schemes and unparsable targets are rejected', () => {
     assert.equal(helper.resolve('page', 'not a url').mode, 'reject');
 });
 
-test('the editor opens the frontend URL in a fresh tab without an opener or referrer', () => {
-    const url = SITE + 'index.php?id=2&z=manprev';
-    const calls = [];
-    const browser = { open: (...args) => calls.push(args) };
-    helper.openPreview(sandboxed(url), false, browser);
-    helper.openPreview(sandboxed(url), false, browser);
-    helper.openPreview(sandboxed('https://external.example/page'), true, browser);
-    assert.deepEqual(calls, [
-        [url, '_blank', 'noopener,noreferrer'],
-        [url, '_blank', 'noopener,noreferrer'],
-        ['https://external.example/page', '_blank', 'noopener,noreferrer'],
-    ]);
-    assert.equal(helper.openPreview(sandboxed('javascript:void(0)'), true, browser), false);
-    assert.equal(calls.length, 3);
-});
-
-test('internal weblinks stay isolated even when the target does not send a sandbox policy', () => {
-    let frame;
-    const tab = {
-        opener: {},
-        document: {
-            createElement: tag => ({ tag, style: {} }),
-            body: { appendChild(el) { frame = el; } },
+function previewBrowser() {
+    const tabs = [];
+    return {
+        tabs,
+        open(url, target, features) {
+            const tab = {
+                url, target, features, opener: this,
+                document: {
+                    createElement: tag => ({ tag, style: {} }),
+                    body: {
+                        appendChild(frame) {
+                            // The opener must be detached and restrictions in place before navigation.
+                            assert.equal(tab.opener, null);
+                            assert.equal(frame.sandbox, 'allow-scripts allow-forms allow-popups');
+                            assert.equal(frame.referrerPolicy, 'no-referrer');
+                            tab.frame = frame;
+                        },
+                    },
+                },
+            };
+            tabs.push(tab);
+            return tab;
         },
     };
-    const preview = sandboxed('/projects');
-    helper.openPreview(preview, true, { open: (url, target) => {
-        assert.equal(url, 'about:blank');
-        assert.equal(target, '_blank');
-        return tab;
-    } });
-    assert.equal(tab.opener, null);
-    assert.equal(frame.tag, 'iframe');
-    assert.equal(frame.src, SITE + 'projects');
-    assert.equal(frame.sandbox, 'allow-scripts allow-forms allow-popups');
-    assert.equal(frame.referrerPolicy, 'no-referrer');
-    assert.doesNotThrow(() => helper.openPreview(preview, true, { open: () => null }));
+}
+
+test('each document or internal link opens in an isolated frame in a fresh tab', () => {
+    const browser = previewBrowser();
+    const cases = [
+        [SITE + 'index.php?id=2&z=manprev', SITE, MANAGER],
+        [SUB_SITE + 'index.php?id=2&z=manprev', SUB_SITE, SUB_MANAGER],
+        ['index.php?id=2&z=manprev', '/', MANAGER],
+        ['12', SUB_SITE, SUB_MANAGER],
+        ['/projects', SITE, MANAGER],
+        ['https://admin.example.com/page', SITE, 'https://admin.example.com/manager/'],
+        [SITE + 'index.php?id=2&z=manprev', SITE, 'https://admin.example.com/manager/'],
+    ];
+
+    for (const args of cases) {
+        const preview = helper.resolve(...args);
+        assert.equal(helper.openPreview(preview, browser, 'Preview'), true);
+        const tab = browser.tabs[browser.tabs.length - 1];
+        assert.equal(tab.url, 'about:blank');
+        assert.equal(tab.target, '_blank');
+        assert.equal(tab.document.title, 'Preview');
+        assert.equal(tab.frame.tag, 'iframe');
+        assert.equal(tab.frame.src, preview.url);
+    }
+    assert.equal(browser.tabs.length, cases.length);
+});
+
+test('only external HTTP(S) links open directly and rejected targets open nothing', () => {
+    const browser = previewBrowser();
+    const url = 'https://external.example/page';
+    assert.equal(helper.openPreview(sandboxed(url), browser, 'Preview'), true);
+    assert.equal(browser.tabs[0].url, url);
+    assert.equal(browser.tabs[0].target, '_blank');
+    assert.equal(browser.tabs[0].features, 'noopener,noreferrer');
+    assert.equal(helper.openPreview(sandboxed('javascript:void(0)'), browser, 'Preview'), false);
+    assert.equal(browser.tabs.length, 1);
+});
+
+test('a blocked preview tab never falls back to the raw document URL', () => {
+    const calls = [];
+    const browser = { open(url) { calls.push(url); return null; } };
+    helper.openPreview(sandboxed('12'), browser, 'Preview');
+    assert.deepEqual(calls, ['about:blank']);
 });

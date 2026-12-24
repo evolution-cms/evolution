@@ -20,16 +20,13 @@ it('sandboxes the resource preview iframe without allow-same-origin', function (
         ->and($tokens)->toContain('allow-scripts');
 });
 
-it('opens the frontend in a new tab and isolates the preview response', function () {
-    $root = dirname(__DIR__, 4);
-    $source = file_get_contents($root . '/manager/actions/mutate_content.dynamic.php');
-    $frontend = file_get_contents($root . '/index.php');
+it('routes the editor preview through the same origin check for documents and weblinks', function () {
+    $source = file_get_contents(dirname(__DIR__, 4) . '/manager/actions/mutate_content.dynamic.php');
 
     expect($source)->toContain("media/script/preview-target-helper.js')")
-        ->and($source)->toContain('evoPreviewTargetHelper.openPreview(preview, isReference, window)')
-        ->and($source)->not->toContain('evoPreviewOverlay', 'openSandboxedPreview');
-    expect($frontend)->toContain("if ((\$_GET['z'] ?? '') === 'manprev') {")
-        ->and($frontend)->toContain("header('Content-Security-Policy: sandbox allow-scripts allow-forms allow-popups', false);");
+        ->and($source)->toContain('var preview = evoPreviewTargetHelper.resolve(target, site, window.location.href);')
+        ->and($source)->toContain('evoPreviewTargetHelper.openPreview(preview, window,')
+        ->and($source)->not->toContain('evoPreviewOverlay', 'openSandboxedPreview', 'window.open(preview.url');
 });
 
 /*
