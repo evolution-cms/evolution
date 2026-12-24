@@ -193,6 +193,7 @@ $_lang = [
   'status_failed_database_collation_does_not_match' => 'сәтсіз — дерекқордың салыстыру тәртібі сәйкес емес (сервердің әдепкі мәні %1$s). Ұсыныс: хостинг панелінде/phpMyAdmin ішінде дерекқордың салыстыру тәртібін таңдалған UTF-8 тәртібіне өзгертіп, тексеруді қайталаңыз. SET NAMES қолдау тапса, жалғастыра аласыз; тек тексеруден өту үшін %1$s мәніне ауыспаңыз.',
   'missing_recommended_extension' => 'PHP үшін [+missing_extension+] кеңейтімі орнатылмаған!',
   'status_failed_table_prefix_already_in_use' => 'сәтсіз — кесте префиксі қолданылып жатыр!',
+  'status_database_collation_warning' => 'Дерекқор әдепкі бойынша %1$s, ал қосылым %2$s пайдаланады. Жалғастыра аласыз.',
   'status_passed' => 'сәтті — дерекқор таңдалды',
   'status_passed_database_created' => 'сәтті — дерекқор жасалды',
   'status_passed_server' => 'сәтті — салыстыру тәртіптері енді қолжетімді',

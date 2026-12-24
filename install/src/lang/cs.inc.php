@@ -187,6 +187,7 @@ $_lang = [
   'status_failed_database_collation_does_not_match' => 'nezdařilo se - nesoulad porovnání databáze (výchozí hodnota serveru je %1$s). Doporučeno: změňte porovnání databáze v hostingu/phpMyAdmin tak, aby odpovídalo vybranému porovnání UTF-8, a spusťte kontrolu znovu. Pokud je podporováno SET NAMES, můžete pokračovat; nepřepínejte na %1$s jen kvůli úspěšné kontrole.',
   'missing_recommended_extension' => '[+missing_extension+] extension for PHP is not installed!',
   'status_failed_table_prefix_already_in_use' => 'nezdařilo se - zvolený prefix tabulek se již používá!',
+  'status_database_collation_warning' => 'Výchozí řazení databáze je %1$s. Připojení používá %2$s. Můžete pokračovat.',
   'status_passed' => 'v pořádku - databáze vybrána',
   'status_passed_database_created' => 'v pořádku - databáze vytvořena',
   'status_passed_server' => 'v pořádku - porovnání je dostupné',

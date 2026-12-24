@@ -187,6 +187,7 @@ $_lang = [
   'status_failed_database_collation_does_not_match' => 'ناموفق - تطبیق پایگاه داده همخوانی ندارد (پیش‌فرض سرور %1$s است). پیشنهاد: تطبیق پایگاه داده را در کنترل‌پنل هاست/phpMyAdmin با تطبیق UTF-8 انتخاب‌شده هماهنگ کنید و دوباره بررسی را اجرا کنید. اگر SET NAMES پشتیبانی می‌شود، می‌توانید ادامه دهید؛ فقط برای عبور از این بررسی به %1$s تغییر ندهید.',
   'missing_recommended_extension' => '[+missing_extension+] extension for PHP is not installed!',
   'status_failed_table_prefix_already_in_use' => 'ناموفق - پیشوند جدول هایی که انتخاب کردید پیش از این موجود می باشد',
+  'status_database_collation_warning' => 'مقدار پیش‌فرض پایگاه داده %1$s است. اتصال از %2$s استفاده می‌کند. می‌توانید ادامه دهید.',
   'status_passed' => 'موفقیت آمیز - پایگاه دادهی انتخاب شد!',
   'status_passed_database_created' => 'موفقیت آمیز - پایگاه داده ایجاد شد',
   'status_passed_server' => 'موفقیت آمیز - تطبیق ها تهیه شد!',

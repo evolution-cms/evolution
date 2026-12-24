@@ -187,6 +187,7 @@ $_lang = [
   'status_failed_database_collation_does_not_match' => 'misslyckades - databaskollationen stämmer inte (serverns standard är %1$s). Rekommenderat: ändra databasens kollation i hostingpanelen/phpMyAdmin så att den matchar vald UTF-8-kollation och kör kontrollen igen. Om SET NAMES stöds kan du fortsätta; byt inte till %1$s bara för att klara denna kontroll.',
   'missing_recommended_extension' => '[+missing_extension+] extension for PHP is not installed!',
   'status_failed_table_prefix_already_in_use' => 'misslyckades - tabellprefixet används redan!',
+  'status_database_collation_warning' => 'Databasen använder %1$s som standard. Anslutningen använder %2$s. Du kan fortsätta.',
   'status_passed' => 'godkänd - databasen valdes',
   'status_passed_database_created' => 'godkänd - databas skapades',
   'status_passed_server' => 'godkänd - kollationeringar finns nu tillgängliga',

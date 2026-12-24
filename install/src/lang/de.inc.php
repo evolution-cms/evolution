@@ -187,6 +187,7 @@ $_lang = [
   'status_failed_database_collation_does_not_match' => 'fehlgeschlagen - Datenbank-Kollation stimmt nicht überein (Server-Standard ist %1$s). Empfohlen: ändern Sie die Datenbank-Kollation im Hosting-Panel/phpMyAdmin auf die gewählte UTF-8-Kollation und führen Sie die Prüfung erneut aus. Wenn SET NAMES unterstützt wird, können Sie fortfahren; wechseln Sie nicht nur für diese Prüfung zu %1$s.',
   'missing_recommended_extension' => '[+missing_extension+] extension for PHP is not installed!',
   'status_failed_table_prefix_already_in_use' => 'fehlgeschlagen – Tabellen-Präfix bereits verwendet!',
+  'status_database_collation_warning' => 'Die Datenbank verwendet standardmäßig %1$s, die Verbindung verwendet %2$s. Sie können fortfahren.',
   'status_passed' => 'In Ordnung – Datenbank ausgewählt',
   'status_passed_database_created' => 'In Ordnung – Datenbank erstellt',
   'status_passed_server' => 'In Ordung – Kollationen sind nun auswählbar',

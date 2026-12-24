@@ -41,13 +41,15 @@ try {
             $sql = 'SHOW COLLATION';
             $_ = [];
             foreach ($dbh->query($sql) as $row) {
-                $_[$row[0]] = '';
+                // MariaDB lists shared UCA 14 collations without the charset prefix the installer needs.
+                $name = str_starts_with($row[0], 'uca1400_') ? 'utf8mb4_' . $row[0] : $row[0];
+                $_[$name] = '';
             }
 
             $database_actual_collation = '';
             if (!empty($database_name)) {
                 try {
-                    $dbh_database = new PDO($dsn, $uid, $pwd);
+                    $dbh_database = new PDO(databaseDsn($driver, $host, $database_name), $uid, $pwd);
                     $result = $dbh_database->query("SHOW VARIABLES LIKE 'collation_database'");
                     if ($result && $result->errorCode() == 0) {
                         $data = $result->fetch();
