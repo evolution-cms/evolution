@@ -459,7 +459,6 @@ $managerTitle = evo()->getConfig('site_name') . ' - (Evolution CMS Manager)';
         <script>
             if (/iPhone|iPad|iPod/i.test(navigator.userAgent)) {
                 document.getElementById('mainframe').setAttribute('scrolling', 'no');
-                document.getElementsByClassName("tabframes").setAttribute("scrolling", "no");
             }
         </script>
         <div id="mainloader"><div class="evo__logo">EVO</div></div>
