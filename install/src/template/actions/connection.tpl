@@ -172,7 +172,9 @@
     // Initial toggle on load
     toggleServerCredentials();
 
-    var databaseTest = 0;
+    // A new check or an edit supersedes all pending requests, including the
+    // collation lookup and the server test it starts.
+    var connectionCheck = 0;
     var databaseStatus = document.getElementById('databasestatus');
     var nextLink = document.getElementById('nextlink');
 
@@ -181,7 +183,7 @@
     }
 
     function resetDatabaseTest() {
-        databaseTest++;
+        connectionCheck++;
         databaseStatus.textContent = '';
         nextLink.style.display = 'none';
     }
@@ -239,7 +241,6 @@
         }
 
         resetDatabaseTest();
-        var request = databaseTest;
         var url = 'index.php?s=1&action=connection/databasetest';
 
         new Ajax(url, {
@@ -255,11 +256,7 @@
                 language: language,
                 installMode: installMode
             },
-            success: function(response) {
-                if (request === databaseTest) {
-                    setDefaults(response);
-                }
-            }
+            success: setDefaults
         });
     });
     resetDatabaseTest();
@@ -309,7 +306,6 @@
     function testServer()
     {
         if (arguments[0]) {
-            resetDatabaseTest();
             document.getElementById('collation').innerHTML = arguments[0];
         }
         // get the server test status as soon as collation received
@@ -388,12 +384,13 @@
                     data.data = objToQueryString(data.data);
                 }
 
+                var check = connectionCheck;
                 var xhr = new XMLHttpRequest();
                 xhr.open('post', url, true);
                 xhr.setRequestHeader('Content-Type', 'application/x-www-form-urlencoded; charset=UTF-8');
                 xhr.setRequestHeader('X-REQUESTED-WITH', 'XMLHttpRequest');
                 xhr.onreadystatechange = function() {
-                    if (this.readyState === 4) {
+                    if (this.readyState === 4 && check === connectionCheck) {
                         if (typeof data.update !== 'undefined') {
                             data.update.innerHTML = this.response;
                         }
