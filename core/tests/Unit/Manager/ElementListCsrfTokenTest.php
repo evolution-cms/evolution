@@ -60,3 +60,35 @@ it('renders session tokens on every mutating element list link', function (strin
     'TVs' => ['tv', EvolutionCMS\Models\SiteTmplvar::class, 4],
     'modules' => ['module', EvolutionCMS\Models\SiteModule::class, 11],
 ]);
+
+it('renders the session token on the plugin purge link but not on new or sort', function () {
+    $source = file_get_contents(dirname(__DIR__, 4) . '/manager/views/page/resources/plugins.blade.php');
+    preg_match_all('/href="({{[^"]*->makeUrl\([^"]*}})"/', $source, $matches);
+
+    $compiler = new BladeCompiler(new Filesystem(), sys_get_temp_dir());
+    $originalSession = $_SESSION ?? null;
+    $token = str_repeat('p', 40);
+    $_SESSION = ['_token' => $token];
+    $links = [];
+
+    try {
+        foreach ($matches[1] as $fragment) {
+            ob_start();
+            try {
+                eval('?>' . $compiler->compileString($fragment));
+                $url = html_entity_decode(ob_get_contents(), ENT_QUOTES, 'UTF-8');
+            } finally {
+                ob_end_clean();
+            }
+
+            parse_str((string) parse_url($url, PHP_URL_QUERY), $query);
+            $links[$query['a']] = $query;
+        }
+
+        expect($links[119]['_token'] ?? null)->toBe($token);
+        expect($links[101])->not->toHaveKey('_token');
+        expect($links[100])->not->toHaveKey('_token');
+    } finally {
+        $_SESSION = $originalSession;
+    }
+});
