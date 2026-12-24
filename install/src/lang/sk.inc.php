@@ -182,6 +182,7 @@ $_lang = [
   'status_failed_database_collation_does_not_match' => 'chyba - porovnávanie databázy sa nezhoduje (predvolené na serveri: %1$s). Odporúčanie: zmeňte porovnávanie databázy v paneli hostingu/phpMyAdmin tak, aby zodpovedalo vybranému UTF-8 porovnávaniu, a zopakujte kontrolu. Ak je podporované SET NAMES, môžete pokračovať; neprepínajte na %1$s len kvôli prejdeniu tejto kontroly.',
   'missing_recommended_extension' => 'rozšírenie [+missing_extension+] pre PHP nie je nainštalované',
   'status_failed_table_prefix_already_in_use' => 'chyba - predpona tabuliek sa už používa!',
+  'status_database_collation_warning' => 'Predvolené zoradenie databázy je %1$s. Pripojenie používa %2$s. Môžete pokračovať.',
   'status_passed' => 'úspech - databáza vybraná',
   'status_passed_database_created' => 'úspech - databáza vytvorená',
   'status_passed_server' => 'úspech - porovnávanie databázy je dostupné',

@@ -182,6 +182,7 @@ $_lang = [
   'status_failed_database_collation_does_not_match' => 'échec - la collation de la base ne correspond pas (la valeur par défaut du serveur est %1$s). Recommandé : changez la collation de la base dans votre panneau d’hébergement/phpMyAdmin pour la faire correspondre à la collation UTF-8 choisie, puis relancez ce test. Si SET NAMES est pris en charge, vous pouvez continuer ; ne passez pas à %1$s uniquement pour valider ce test.',
   'missing_recommended_extension' => '[+missing_extension+] extension for PHP is not installed!',
   'status_failed_table_prefix_already_in_use' => 'échec - préfixe de table déjà utilisé!',
+  'status_database_collation_warning' => 'La base de données utilise %1$s par défaut. La connexion utilise %2$s. Vous pouvez continuer.',
   'status_passed' => 'succès - base sélectionnée',
   'status_passed_database_created' => 'succès - base créée',
   'status_passed_server' => 'succès - collations maintenant disponibles',

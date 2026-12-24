@@ -182,6 +182,7 @@ $_lang = [
   'status_failed_database_collation_does_not_match' => 'נכשל - התאמת מסד הנתונים אינה תואמת (ברירת המחדל של השרת היא %1$s). מומלץ: שנו את התאמת מסד הנתונים בלוח האחסון/phpMyAdmin כך שתתאים להתאמת UTF-8 שנבחרה, והריצו את הבדיקה שוב. אם SET NAMES נתמך, ניתן להמשיך; אל תעברו ל-%1$s רק כדי לעבור את הבדיקה.',
   'missing_recommended_extension' => '[+missing_extension+] extension for PHP is not installed!',
   'status_failed_table_prefix_already_in_use' => 'נכשל - קידומת טבלה בשימוש כבר!',
+  'status_database_collation_warning' => 'ברירת המחדל של מסד הנתונים היא %1$s. החיבור משתמש ב־%2$s. ניתן להמשיך.',
   'status_passed' => 'עבר - מסד נתונים נבחר',
   'status_passed_database_created' => 'עבר - יצירת מסד נתונים',
   'status_passed_server' => 'עבר - אוסף נתונים זמין',

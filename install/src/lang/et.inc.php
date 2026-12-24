@@ -188,6 +188,7 @@ $_lang = [
   'status_failed_database_collation_does_not_match' => 'ebaõnnestus - andmebaasi võrdlusreeglistik ei ühti (serveri vaikeväärtus on %1$s). Soovitus: muutke majutuse juhtpaneelis või phpMyAdminis andmebaasi võrdlusreeglistik valitud UTF-8 võrdlusreeglistikuga vastavaks ning korrake kontrolli. Kui SET NAMES on toetatud, võite jätkata; ärge valige %1$s ainult selle kontrolli läbimiseks.',
   'missing_recommended_extension' => 'PHP laiendus [+missing_extension+] pole paigaldatud!',
   'status_failed_table_prefix_already_in_use' => 'ebaõnnestus - tabelite eesliide on juba kasutusel!',
+  'status_database_collation_warning' => 'Andmebaasi vaikeväärtus on %1$s. Ühendus kasutab väärtust %2$s. Võite jätkata.',
   'status_passed' => 'õnnestus - andmebaas valitud',
   'status_passed_database_created' => 'õnnestus - andmebaas loodud',
   'status_passed_server' => 'õnnestus - võrdlusreeglistikud on nüüd saadaval',

@@ -182,6 +182,7 @@ $_lang = [
   'status_failed_database_collation_does_not_match' => 'falló - la colación de la base de datos no coincide (el valor predeterminado del servidor es %1$s). Recomendado: cambie la colación de la base de datos en el panel de hosting/phpMyAdmin para que coincida con la colación UTF-8 seleccionada y vuelva a ejecutar esta comprobación. Si SET NAMES está soportado, puede continuar; no cambie a %1$s solo para pasar esta comprobación.',
   'missing_recommended_extension' => '[+missing_extension+] extension for PHP is not installed!',
   'status_failed_table_prefix_already_in_use' => 'falló - el prefijo de tabla ya existe',
+  'status_database_collation_warning' => 'La base de datos usa %1$s de forma predeterminada. La conexión usa %2$s. Puede continuar.',
   'status_passed' => 'pasó - base de datos seleccionada',
   'status_passed_database_created' => 'pasó - base de datos creada',
   'status_passed_server' => 'pasó - compaginaciones ahora disponibles',

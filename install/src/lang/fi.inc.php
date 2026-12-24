@@ -182,6 +182,7 @@ $_lang = [
   'status_failed_database_collation_does_not_match' => 'epäonnistui - tietokannan lajittelu ei täsmää (palvelimen oletus on %1$s). Suositus: muuta tietokannan lajittelu hosting-paneelissa/phpMyAdminissa vastaamaan valittua UTF-8-lajittelua ja suorita tarkistus uudelleen. Jos SET NAMES on tuettu, voit jatkaa; älä vaihda arvoon %1$s vain tämän tarkistuksen läpäisemiseksi.',
   'missing_recommended_extension' => '[+missing_extension+] extension for PHP is not installed!',
   'status_failed_table_prefix_already_in_use' => 'epäonnistui - tietokannan taulujen etuliite on jo käytössä!',
+  'status_database_collation_warning' => 'Tietokannan oletusarvo on %1$s. Yhteys käyttää arvoa %2$s. Voit jatkaa.',
   'status_passed' => 'onnistui - tietokanta valittu',
   'status_passed_database_created' => 'onnistui - tietokanta luotu',
   'status_passed_server' => 'onnistui - merkistöt ovat nyt käytettävissä',

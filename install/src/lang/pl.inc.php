@@ -182,6 +182,7 @@ $_lang = [
   'status_failed_database_collation_does_not_match' => 'BŁĄD! - system porównań bazy danych jest niezgodny (domyślna wartość serwera to %1$s). Zalecane: zmień system porównań bazy danych w panelu hostingu/phpMyAdmin tak, aby odpowiadał wybranemu systemowi UTF-8, i uruchom test ponownie. Jeśli SET NAMES jest obsługiwane, możesz kontynuować; nie przełączaj na %1$s tylko po to, aby przejść ten test.',
   'missing_recommended_extension' => 'rozszerzenie [+missing_extension+] dla PHP nie jest zainstalowane!',
   'status_failed_table_prefix_already_in_use' => 'BŁĄD! - wybrany prefiks tabeli jest już wykorzystywany!',
+  'status_database_collation_warning' => 'Domyślne ustawienie bazy danych to %1$s. Połączenie używa %2$s. Możesz kontynuować.',
   'status_passed' => 'OK - baza danych została wybrana',
   'status_passed_database_created' => 'OK - baza danych utworzona',
   'status_passed_server' => 'OK - system porównań dostępny',

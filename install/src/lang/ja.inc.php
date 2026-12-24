@@ -182,6 +182,7 @@ $_lang = [
   'status_failed_database_collation_does_not_match' => '問題があります - データベースの照合順序が一致していません（サーバーのデフォルトは %1$s です）。推奨: ホスティングパネルまたは phpMyAdmin でデータベースの照合順序を選択した UTF-8 照合順序に合わせ、もう一度確認してください。SET NAMES がサポートされている場合は続行できますが、この確認を通すためだけに %1$s へ変更しないでください。',
   'missing_recommended_extension' => 'PHP用の[+missing_extension+]拡張モジュールがインストールされていません。',
   'status_failed_table_prefix_already_in_use' => '接続できません - このTableプリフィクスはすでに使われています。異なるTableプリフィクスを指定するか、phpMyAdminなどを利用し関連Tableを削除してください。',
+  'status_database_collation_warning' => 'データベースの既定の照合順序は %1$s です。接続には %2$s を使用します。このまま続行できます。',
   'status_passed' => '問題ありません',
   'status_passed_database_created' => 'データベースを作成できます',
   'status_passed_server' => '接続できます',
