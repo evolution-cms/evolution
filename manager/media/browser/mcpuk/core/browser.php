@@ -639,7 +639,13 @@ class browser extends uploader
         }
         // a client that does not send on_conflict keeps getting a numbered name
         $onConflict = $this->post['on_conflict'] ?? 'rename';
-        $response = $this->moveUploadFile($this->file, $dir, is_string($onConflict) ? $onConflict : 'ask');
+        $approved = $this->post['approved'] ?? '';
+        $response = $this->moveUploadFile(
+            $this->file,
+            $dir,
+            is_string($onConflict) ? $onConflict : 'ask',
+            is_string($approved) ? $approved : ''
+        );
 
         return json_encode($response);
     }
@@ -1243,7 +1249,7 @@ class browser extends uploader
      *        replaces the existing one, anything else writes nothing and answers with `conflict`
      * @return array
      */
-    protected function moveUploadFile($file, $dir, $onConflict = 'rename')
+    protected function moveUploadFile($file, $dir, $onConflict = 'rename', $approved = '')
     {
         $response = ['success' => false, 'message' => $this->label('Unknown error.')];
         $message = $this->checkUploadedFile($file);
@@ -1277,7 +1283,7 @@ class browser extends uploader
                 return $response;
             }
             if ($this->isTaken("$dir/$filename")) {
-                return $this->resolveUploadConflict($file, $dir, $filename, $onConflict);
+                return $this->resolveUploadConflict($file, $dir, $filename, $onConflict, $approved);
             }
         }
         $target = "$dir/" . file::getInexistantFilename($filename, $dir);
@@ -1290,13 +1296,64 @@ class browser extends uploader
             return $response;
         }
 
-        if (!$this->storeUpload($file['tmp_name'], $target)) {
+        // under the lock two uploads of one free name cannot both find it free
+        $lock = $this->lockUploads();
+        $stored = $this->storeUpload($file['tmp_name'], $target);
+        $this->unlockUploads($lock);
+        if (!$stored) {
             $response['message'] = $this->label("Cannot move uploaded file to target folder.");
 
             return $response;
         }
 
         return $this->uploadDone($dir, $target);
+    }
+
+    /**
+     * Makes this site's uploads take turns while they check a name and write to it.
+     *
+     * @return resource|false
+     */
+    protected function lockUploads()
+    {
+        $lock = @fopen(EVO_STORAGE_PATH . 'bootstrap/media-browser-upload.lock', 'c');
+        if ($lock && !flock($lock, LOCK_EX)) {
+            fclose($lock);
+            $lock = false;
+        }
+
+        return $lock;
+    }
+
+    /**
+     * @param resource|false $lock
+     */
+    protected function unlockUploads($lock)
+    {
+        if ($lock) {
+            flock($lock, LOCK_UN);
+            fclose($lock);
+        }
+    }
+
+    /**
+     * Names one file in one state: its real path and its contents. The question about a taken
+     * name carries it and the answer brings it back, so consent to replace a file is never spent
+     * on another file, or on a version the user was not asked about.
+     *
+     * @param string $target
+     * @return string '' when there is no such file, or it is a link
+     */
+    protected function fileRevision($target)
+    {
+        clearstatcache();
+        $dir = realpath(dirname($target));
+        if ($dir === false || fileManagerIsLink($target) || !is_file($target)) {
+            return '';
+        }
+        $contents = @hash_file('sha256', $target);
+
+        return $contents === false ? '' : hash('sha256', $dir . '/' . basename($target) . "\0" . $contents);
     }
 
     /**
@@ -1326,16 +1383,17 @@ class browser extends uploader
     }
 
     /**
-     * An upload whose name is taken: replaces the existing file when asked to and allowed,
-     * otherwise writes nothing and says what the user can choose.
+     * An upload whose name is taken: replaces the existing file when that is allowed and $approved
+     * is its current revision, otherwise writes nothing and says what the user can choose.
      *
      * @param array $file
      * @param string $dir
      * @param string $filename
      * @param string $onConflict
+     * @param string $approved
      * @return array
      */
-    protected function resolveUploadConflict($file, $dir, $filename, $onConflict)
+    protected function resolveUploadConflict($file, $dir, $filename, $onConflict, $approved)
     {
         $target = "$dir/$filename";
         // the stored letter case: on a case-insensitive disk Photo.png and photo.png are one file
@@ -1345,13 +1403,7 @@ class browser extends uploader
         if ($onConflict !== 'overwrite') {
             @unlink($file['tmp_name']);
 
-            return [
-                'success' => false,
-                'conflict' => true,
-                'name' => basename($target),
-                'overwrite' => $mayReplace,
-                'message' => $this->label("A file or folder with that name already exists.")
-            ];
+            return $this->uploadConflict($target, $mayReplace);
         }
 
         $response = ['success' => false, 'message' => $this->label("Cannot move uploaded file to target folder.")];
@@ -1369,10 +1421,16 @@ class browser extends uploader
         if (!$this->storeUpload($file['tmp_name'], $part)) {
             return $response;
         }
-        if (!@rename($part, $target)) {
+        // compared last, after the plugins and with other uploads waiting; no lock, no replacement
+        $lock = $this->lockUploads();
+        $current = $lock ? $this->fileRevision($target) : '';
+        $unchanged = $current !== '' && hash_equals($current, $approved);
+        $replaced = $unchanged && @rename($part, $target);
+        $this->unlockUploads($lock);
+        if (!$replaced) {
             @unlink($part);
 
-            return $response;
+            return $lock && !$unchanged ? $this->uploadConflict($target, $this->mayReplaceFile($target)) : $response;
         }
 
         // the file keeps its file groups; its old thumbnail goes even if no new one can be made
@@ -1382,6 +1440,27 @@ class browser extends uploader
         }
 
         return $this->uploadDone($dir, $target);
+    }
+
+    /**
+     * The question about a taken name.
+     *
+     * @param string $target
+     * @param bool $mayReplace
+     * @return array
+     */
+    protected function uploadConflict($target, $mayReplace)
+    {
+        $revision = $mayReplace ? $this->fileRevision($target) : '';
+
+        return [
+            'success' => false,
+            'conflict' => true,
+            'name' => basename($target),
+            'overwrite' => $revision !== '',
+            'revision' => $revision,
+            'message' => $this->label("A file or folder with that name already exists.")
+        ];
     }
 
     /**
