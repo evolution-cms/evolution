@@ -29,7 +29,7 @@ trait ManagerActions
 
         if ($parameters !== null && in_array($type, [
             'actions.save', 'actions.enable', 'actions.disable',
-            'actions.delete', 'actions.duplicate', 'actions.run',
+            'actions.delete', 'actions.duplicate', 'actions.run', 'actions.purge',
         ], true)) {
             $parameters['_token'] = csrf_token();
         }
