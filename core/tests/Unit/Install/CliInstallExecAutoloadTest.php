@@ -54,3 +54,19 @@ it('reports a failed composer update instead of passing over it', function () us
         ->and(strpos($installer, 'if ((int) $exitCode !== 0) {', $call))->toBeGreaterThan($call)
         ->and($installer)->toContain('the dependencies shipped with the archive are kept');
 });
+
+it('keeps the Composer autoloader out of a new install until composer has run', function () use ($root) {
+    // installBackupCapabilityWarning() requires core/vendor/autoload.php for MySQL. Called
+    // before composerUpdate(), it left the shipped classmap registered while the update
+    // replaced packages, and the install stopped on a class only the new versions have (#2778).
+    $installer = (string) file_get_contents($root . '/install/cli-install.php');
+    $start = strpos($installer, 'public function install()');
+    $end = strpos($installer, "\n    }\n", (int) $start);
+    $body = substr($installer, (int) $start, (int) $end - (int) $start);
+    $composer = strpos($body, '$this->composerUpdate();');
+
+    expect($start)->not->toBeFalse()
+        ->and($composer)->not->toBeFalse()
+        ->and(strpos($body, 'installBackupCapabilityWarning('))->toBeGreaterThan($composer)
+        ->and(strpos($body, 'MySqlBackupClient::'))->toBeGreaterThan($composer);
+});
