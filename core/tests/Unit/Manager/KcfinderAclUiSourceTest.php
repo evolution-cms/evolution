@@ -61,7 +61,8 @@ final class KcfinderAclUiSourceTest extends TestCase
         self::assertStringContainsString('new FormData()', $source);
         self::assertStringContainsString('new XMLHttpRequest()', $source);
         self::assertStringContainsString("data.append('file', blob, file.name);", $source);
-        self::assertStringContainsString("data.append('dir', browser.dir);", $source);
+        self::assertStringContainsString("data.append('dir', dir);", $source);
+        self::assertStringContainsString("dir = browser.dir,", $source);
         self::assertStringContainsString("browser.baseGetData('upload')", $source);
         self::assertStringContainsString('window.createImageBitmap', $source);
         self::assertStringContainsString('canvas.toBlob', $source);

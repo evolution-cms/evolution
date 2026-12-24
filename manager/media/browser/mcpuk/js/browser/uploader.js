@@ -332,33 +332,39 @@ browser.resizeImageForUpload = function(file) {
 };
 
 /**
- * Uploads one file. When its name is taken the server writes nothing, the user is asked, and the
- * same data is sent again with the answer; resolves with null when they cancel.
+ * Uploads one file to `dir`. When its name is taken the server writes nothing, the user is asked,
+ * and the same data is sent again with the answer and the revision of the file they were asked
+ * about; if that file changed meanwhile, the server asks again. Resolves with null on cancel.
  */
-browser.uploadFile = function(file, index, count) {
+browser.uploadFile = function(file, dir, index, count) {
     return browser.resizeImageForUpload(file).then(function(blob) {
-        return browser.sendUpload(file, blob, index, count, 'ask').then(function(response) {
-            if (!response || !response.conflict) {
-                return response;
-            }
+        function send(onConflict, approved) {
+            return browser.sendUpload(file, blob, dir, index, count, onConflict, approved).then(function(response) {
+                if (!response || !response.conflict) {
+                    return response;
+                }
 
-            return new Promise(function(resolve) {
-                browser.askUploadConflict(response.name, response.overwrite, resolve);
-            }).then(function(answer) {
-                return answer === 'cancel' ? null : browser.sendUpload(file, blob, index, count, answer);
+                return new Promise(function(resolve) {
+                    browser.askUploadConflict(response.name, response.overwrite, resolve);
+                }).then(function(answer) {
+                    return answer === 'cancel' ? null : send(answer, answer === 'overwrite' ? response.revision : '');
+                });
             });
-        });
+        }
+
+        return send('ask', '');
     });
 };
 
-browser.sendUpload = function(file, blob, index, count, onConflict) {
+browser.sendUpload = function(file, blob, dir, index, count, onConflict, approved) {
     return new Promise(function(resolve, reject) {
         var xhr = new XMLHttpRequest(),
             data = new FormData();
 
         data.append('file', blob, file.name);
-        data.append('dir', browser.dir);
+        data.append('dir', dir);
         data.append('on_conflict', onConflict);
+        data.append('approved', approved);
         xhr.open('POST', browser.baseGetData('upload'), true);
         xhr.upload.addEventListener('progress', function(evt) {
             var loaded = evt.lengthComputable ? evt.loaded : file.size,
@@ -418,6 +424,7 @@ browser.uploadFiles = function(files) {
     if (!files.length) return;
 
     var errors = [],
+        dir = browser.dir, // the folder open now, whatever is opened before the last file is sent
         index = 0;
 
     $('#loading').show();
@@ -442,7 +449,7 @@ browser.uploadFiles = function(files) {
         }));
 
         Promise.resolve().then(function() {
-            return browser.uploadFile(file, index, files.length);
+            return browser.uploadFile(file, dir, index, files.length);
         }).then(function(response) {
             if (response === null) {
                 return; // the user cancelled this file; the rest go on

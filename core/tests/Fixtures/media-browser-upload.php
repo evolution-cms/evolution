@@ -3,8 +3,9 @@
 /**
  * Uploads one file through act_upload() of the media browser, built as a web request builds it.
  *
- * argv: site root, base64 JSON {db, groups, role, denied, dir, name, content, onConflict, rename}
- * (`denied`: permissions the manager lacks; `rename`: the name a plugin gives the upload)
+ * argv: site root, base64 JSON {db, groups, role, denied, dir, name, content, onConflict, approved, rename, write}
+ * (`denied`: permissions the manager lacks; `rename`: the name a plugin gives the upload,
+ * `write`: {path: contents} a plugin stores before the upload is; null deletes)
  * Prints JSON {response, events, rows, log, tmpLeft}
  */
 
@@ -17,6 +18,7 @@ define('EVO_BASE_URL', '/');
 define('EVO_SITE_URL', 'http://example.test/');
 define('EVO_MANAGER_PATH', $site . '/manager/');
 define('EVO_CORE_PATH', $site . '/core/');
+define('EVO_STORAGE_PATH', $site . '/core/storage/');
 define('IN_MANAGER_MODE', true);
 define('IN_INSTALL_MODE', false);
 define('EVO_API_MODE', false);
@@ -62,6 +64,11 @@ class DocumentParser
         $this->events[] = $name . ':' . ($params['filename'] ?? $params['file']['name'] ?? '');
         if ($name === 'OnBeforeFileBrowserUpload' && isset($this->options['rename'])) {
             $params['file']['name'] = $this->options['rename'];
+        }
+        if ($name === 'OnBeforeFileBrowserUpload') {
+            foreach ($this->options['write'] ?? [] as $path => $contents) {
+                $contents === null ? unlink($path) : file_put_contents($path, $contents);
+            }
         }
 
         return [];
@@ -126,6 +133,9 @@ $_GET = ['type' => 'files', 'act' => 'upload'];
 $_POST = ['dir' => $options['dir']];
 if (isset($options['onConflict'])) {
     $_POST['on_conflict'] = $options['onConflict'];
+}
+if (isset($options['approved'])) {
+    $_POST['approved'] = $options['approved'];
 }
 $_FILES = ['file' => ['name' => $options['name'], 'tmp_name' => $tmp, 'error' => 0, 'size' => strlen($options['content'])]];
 $_COOKIE = [];
