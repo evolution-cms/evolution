@@ -70,7 +70,8 @@ class InstallEvo
      */
     protected function runComposerUpdate(string $cmd): bool
     {
-        // This runs before the core bootstraps, so nothing has registered the Composer autoloader yet.
+        // This runs before the core bootstraps, and install() keeps core/vendor/autoload.php
+        // out until it has run, so nothing has registered the Composer autoloader yet.
         if (!loadExecWithFallback()) {
             warning('⚠ The exec-with-fallback package is missing. Run "composer update" manually.');
             return false;
@@ -422,16 +423,19 @@ class InstallEvo
         $this->checkConnectToDatabaseWithBase();
         $this->checkTablePrefix();
         $this->checkIssetTablePrefix();
-        $backupWarning = installBackupCapabilityWarning($this->dbh, $this->databaseServer, $this->database,
-            $this->databaseUser, $this->databasePassword, $this->tablePrefix);
-        if ($backupWarning !== null) {
-            warning(MySqlBackupClient::message($backupWarning));
-        }
         $this->checkCmsAdmin();
         $this->checkCmsAdminEmail();
         $this->checkCmsPassword();
         $this->checkLanguage();
         $this->composerUpdate();
+        // Only now: the check loads core/vendor/autoload.php, and a process that has
+        // registered the classmap before composerUpdate() keeps it while the update
+        // replaces packages, then fails on a class only the new versions have.
+        $backupWarning = installBackupCapabilityWarning($this->dbh, $this->databaseServer, $this->database,
+            $this->databaseUser, $this->databasePassword, $this->tablePrefix);
+        if ($backupWarning !== null) {
+            warning(MySqlBackupClient::message($backupWarning));
+        }
         $this->realInstall();
         $this->printSiteUrlHint();
         $this->checkRemoveInstall();
