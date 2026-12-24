@@ -20,25 +20,13 @@ it('sandboxes the resource preview iframe without allow-same-origin', function (
         ->and($tokens)->toContain('allow-scripts');
 });
 
-/*
-| The editor's "Preview" button used to window.open() the raw same-origin front-end URL in a new
-| window, where an editor's inline content ran with the previewing manager's session. It now opens
-| same-origin content in the same opaque-origin sandbox the info page uses; only external reference
-| targets still open a plain window. Whether a target is same-origin is decided on the parsed URL by
-| manager/media/script/preview-target-helper.js, whose cases (relative and absolute same-origin
-| links, a subdirectory installation, external links, rejected schemes) live in
-| manager/media/script/tests/preview-target-helper.test.js. These pin the button to the helper.
-*/
-
-it('routes the editor preview through the origin helper, not a text prefix', function () {
+it('routes the editor preview through the same origin check for documents and weblinks', function () {
     $source = file_get_contents(dirname(__DIR__, 4) . '/manager/actions/mutate_content.dynamic.php');
 
     expect($source)->toContain("media/script/preview-target-helper.js')")
         ->and($source)->toContain('var preview = evoPreviewTargetHelper.resolve(target, site, window.location.href);')
-        ->and($source)->toContain("if (preview.mode === 'sandbox') {\n            openSandboxedPreview(preview.url);")
-        ->and($source)->toContain("window.open(preview.url, 'previeWin', 'noopener,noreferrer');")
-        ->and($source)->not->toContain('lastIndexOf(site')
-        ->and($source)->not->toContain('window.open(previewUrl');
+        ->and($source)->toContain('evoPreviewTargetHelper.openPreview(preview, window,')
+        ->and($source)->not->toContain('evoPreviewOverlay', 'openSandboxedPreview', 'window.open(preview.url');
 });
 
 /*
@@ -67,41 +55,4 @@ it('opens only http(s) targets and sandboxes every same-origin one', function ()
     $output = evoRunCommand(escapeshellarg($node) . ' --test ' . escapeshellarg($test) . ' 2>&1', $exitCode);
 
     expect($exitCode)->toBe(0, $output);
-});
-
-it('sandboxes the editor preview iframe without allow-same-origin or allow-top-navigation', function () {
-    $source = file_get_contents(dirname(__DIR__, 4) . '/manager/actions/mutate_content.dynamic.php');
-
-    expect($source)->toMatch('/<iframe[^>]*id="evoPreviewFrame"[^>]*sandbox="([^"]*)"/');
-
-    preg_match('/<iframe[^>]*id="evoPreviewFrame"[^>]*sandbox="([^"]*)"/', $source, $matches);
-    $tokens = explode(' ', trim($matches[1]));
-
-    expect($tokens)->toContain('allow-scripts')
-        ->and($tokens)->not->toContain('allow-same-origin')
-        ->and($tokens)->not->toContain('allow-top-navigation')
-        ->and($tokens)->not->toContain('allow-top-navigation-by-user-activation')
-        ->and($tokens)->not->toContain('allow-popups-to-escape-sandbox');
-});
-
-/*
-| The theme styles every button:not(.btn), padding included. Without a reset the 1em side padding
-| made the 36px close button 44px wide and pushed its cross into the bottom right corner.
-*/
-
-it('keeps the theme button padding off the round close button of the editor preview', function () {
-    $source = file_get_contents(dirname(__DIR__, 4) . '/manager/actions/mutate_content.dynamic.php');
-
-    expect(preg_match('/#evoPreviewOverlay \.evo-preview-close\{([^}]*)\}/', $source, $matches))->toBe(1);
-
-    expect(explode(';', $matches[1]))->toContain('padding:0')
-        ->toContain('box-sizing:border-box')
-        ->toContain('width:36px')
-        ->toContain('height:36px')
-        ->toContain('display:flex')
-        ->toContain('align-items:center')
-        ->toContain('justify-content:center');
-
-    // a font glyph sits off the middle of its line box, so the cross is drawn
-    expect($source)->toMatch('/class="evo-preview-close"[^\n]*><svg [^>]*aria-hidden="true"[^\n]*<\/svg><\/button>/');
 });
