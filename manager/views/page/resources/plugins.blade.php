@@ -24,7 +24,7 @@
                         <span>{{ ManagerTheme::getLexicon('plugin_priority') }}</span>
                     </a>
                     @if(!empty($checkOldPlugins))
-                        <a onclick="return confirm('{{ ManagerTheme::getLexicon('purge_plugin_confirm') }}')" class="btn btn-danger" href="{{ (new EvolutionCMS\Models\SitePlugin)->makeUrl('actions.purge') }}">
+                        <a onclick="return confirm('{{ ManagerTheme::getLexicon('purge_plugin_confirm') }}')" class="btn btn-danger" href="{{ (new EvolutionCMS\Models\SitePlugin)->makeUrl('actions.purge', false, ['_token' => csrf_token()]) }}">
                             {{ ManagerTheme::getLexicon('purge_plugin') }}
                         </a>
                     @endif
