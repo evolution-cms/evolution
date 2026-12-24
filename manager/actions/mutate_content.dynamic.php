@@ -272,8 +272,7 @@ $publishedOnDisplay = $publishedOn === 0 ? ManagerTheme::getLexicon('not_set') :
         view: function() {
           var site = <?= js_json(EVO_SITE_URL) ?>;
           var target = site + 'index.php?id=<?= (int) $id ?>&z=manprev';
-          var isReference = getSelectedResourceType() === 'reference';
-          if (isReference) {
+          if (getSelectedResourceType() === 'reference') {
             var linkField = document.getElementById('weblink-content');
             var rawUrl = linkField ? linkField.value.trim() : '';
             if (rawUrl !== '') {
@@ -281,7 +280,7 @@ $publishedOnDisplay = $publishedOn === 0 ? ManagerTheme::getLexicon('not_set') :
             }
           }
           var preview = evoPreviewTargetHelper.resolve(target, site, window.location.href);
-          if (!evoPreviewTargetHelper.openPreview(preview, isReference, window)) {
+          if (!evoPreviewTargetHelper.openPreview(preview, window, <?= js_json($_lang['preview']) ?>)) {
             alert(<?= js_json($_lang['preview_unsupported_url']) ?>);
           }
         }

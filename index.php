@@ -171,11 +171,6 @@ if (is_cli()) {
 
 // Execute the parser if index.php was not included
 if (!EVO_API_MODE && !EVO_CLI && (!defined('IN_MANAGER_MODE') || IN_MANAGER_MODE === false)) {
-    // The editor opens the frontend directly. Isolate preview scripts from the manager
-    // session and preserve any additional policy supplied by the site.
-    if (($_GET['z'] ?? '') === 'manprev') {
-        header('Content-Security-Policy: sandbox allow-scripts allow-forms allow-popups', false);
-    }
     $evo->processRoutes();
 }
 
