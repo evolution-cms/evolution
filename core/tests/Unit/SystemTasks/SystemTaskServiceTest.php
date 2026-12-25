@@ -1225,3 +1225,77 @@ test('a failed child process that is not the roave refusal stays a plain task fa
     expect($exception)->not->toBeInstanceOf(\EvolutionCMS\Services\SystemTasks\TaskFailedException::class)
         ->and($exception->getMessage())->toBe('migrate failed with exit code 1. SQLSTATE[HY000]');
 });
+
+function seedRefusedInstallTask(array $overrides = []): SystemCliTask
+{
+    return seedSiteUpdateTask(array_merge([
+        'type' => 'console_install',
+        'target' => 'evolution-cms/eoauth2server',
+        'requested_version' => '0.2.1',
+        'status' => 'failed',
+        'step' => 'failed',
+        'locked_by' => '',
+        'lease_expires_at' => null,
+        'created_by' => 7,
+        'error_code' => 'COMPOSER_CONSENT_REQUIRED',
+        'payload_json' => [
+            'composer_name' => 'evolution-cms/eoauth2server',
+            'resolved_version' => '0.2.1',
+            'composer_version' => '0.2.1',
+            'display_title' => 'eOAuth2Server',
+            'source_kind' => 'console',
+        ],
+        'result_json' => ['remedy' => [
+            'replace' => ['evolution-cms/eopenauthserver'],
+            'all_dependencies' => true,
+            'changes' => [['name' => 'evolution-cms/eopenauthserver', 'op' => 'remove', 'from' => '0.1.0', 'to' => '']],
+        ]],
+    ], $overrides));
+}
+
+function requestInstallRetry(SystemCliTask $task, array $request = [], int $userId = 7, bool $mayManage = true): array
+{
+    (new SchedulerHealthService())->recordHeartbeat('tests', 'manual');
+
+    return (new SystemTaskService())->createTaskFromStoreRequest('console_install', ['retry_task_id' => (string) $task->id] + $request, [
+        'user_id' => $userId,
+        'permissions' => ['exec_module' => true, 'system_tasks.view' => true, 'system_tasks.manage_packages' => $mayManage],
+    ], false);
+}
+
+test('a refused install offers its remedy and is queued again with it', function () {
+    $failed = seedRefusedInstallTask();
+    $payload = invokeSystemTaskServiceMethod(new SystemTaskService(), 'buildTaskStatusPayload', [$failed]);
+    expect($payload['can_retry'])->toBeTrue()
+        ->and($payload['remedy']['replace'])->toBe(['evolution-cms/eopenauthserver']);
+
+    // what the request claims to allow is ignored
+    $response = requestInstallRetry($failed, ['composer_replace' => ['seiger/stask'], 'replace' => ['seiger/stask']]);
+    $task = SystemCliTask::query()->orderByDesc('id')->first();
+
+    expect($response['ok'])->toBeTrue()
+        ->and($response['task']['can_retry'])->toBeFalse()
+        ->and($response['task']['display_title'])->toBe('eOAuth2Server')
+        ->and($task->id)->not->toBe($failed->id)
+        ->and($task->type)->toBe('console_install')
+        ->and($task->status)->toBe('queued')
+        ->and($task->payload_json['composer_version'])->toBe('0.2.1')
+        ->and($task->payload_json['composer_replace'])->toBe(['evolution-cms/eopenauthserver'])
+        ->and($task->payload_json['composer_all_dependencies'])->toBeTrue();
+});
+
+test('an install is not queued again without an offer, access or permission', function (array $overrides, int $userId, bool $mayManage, string $error) {
+    $failed = seedRefusedInstallTask($overrides);
+    $response = requestInstallRetry($failed, [], $userId, $mayManage);
+
+    expect($response['ok'])->toBeFalse()
+        ->and($response['error_code'])->toBe($error)
+        ->and(SystemCliTask::query()->count())->toBe(1);
+})->with([
+    'another failure' => [['error_code' => 'TASK_EXECUTION_FAILED'], 7, true, 'TASK_RETRY_NOT_ALLOWED'],
+    'another task type' => [['type' => 'console_uninstall'], 7, true, 'TASK_RETRY_NOT_ALLOWED'],
+    'a task that did not fail' => [['status' => 'succeeded'], 7, true, 'TASK_RETRY_NOT_ALLOWED'],
+    'a masked package name' => [['result_json' => ['remedy' => ['replace' => ['[masked]'], 'all_dependencies' => true]]], 7, true, 'TASK_RETRY_NOT_ALLOWED'],
+    'a task of another manager' => [[], 8, true, 'ACL_DENIED'],
+    'no permission to manage packages' => [[], 7, false, 'ACL_DENIED'],
+]);

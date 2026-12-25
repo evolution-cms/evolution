@@ -1629,6 +1629,16 @@ input#store_search:focus {
   margin-top: 12px;
 }
 
+.store-task-remedy ul {
+  margin: 8px 0;
+  padding-left: 20px;
+}
+
+.store-task-remedy-changes {
+  max-height: 180px;
+  overflow-y: auto;
+}
+
 .store-task-blocked-summary {
   margin: 12px 0;
   font-size: 14px;

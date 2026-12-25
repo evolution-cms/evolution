@@ -211,7 +211,8 @@ under one policy. Do not add a restore path that skips it:
   compare only: `composerVersion()` drops it before anything reaches Composer. A branch whose reference is
   not known on both sides counts as a change, so it needs consent.
 - Arguments: `updateArguments()`, `--with-dependencies` (`--minimal-changes` from Composer 2.7), never
-  `--with-all-dependencies`, which moves the core's own packages too.
+  `--with-all-dependencies`, which moves the core's own packages too. The one exception is an install an
+  administrator allowed it for, see *Consent for a refused install*.
 - `plan()` dry run first (`planInstall()`, a `composer install --dry-run`, when nothing needs restoring:
   the merged requirements must still fit the lock). Any change beyond installing those versions needs
   consent (`make:site --update-custom-packages`, `cli-install.php --updateCustomPackages=y`). `make:site`
@@ -318,6 +319,21 @@ as its provider's `publishes()` declares) is rebuilt from `core/vendor` and stay
 every artisan run gives it a `.gitignore` of `*` when it has none (`EvolutionCMS\Support\PackageAssetFolders`,
 called from `EvolutionCMS\Console` once all providers have booted). Declare such assets through `publishes()`,
 even when the package also copies them itself while it boots.
+
+#### Consent for a refused install
+
+When Composer refuses an install, `package:installrequire` looks for a remedy with dry runs (`findRemedy()`,
+`EvolutionCMS\Support\ComposerRemedy`): `--replace=<package>` removes a conflicting package of
+`custom/composer.json` in the same update (offered only when no version of it can stay), and
+`--with-all-dependencies` is offered only when Composer asks for it. The task fails as
+`COMPOSER_CONSENT_REQUIRED` and the Extras dialog shows what would change.
+
+- Never apply a remedy without that consent. A retry names the failed task only (`retry_task_id`); what it allows is
+  read from the result that task stored, never from the request.
+- `--replace` removes the Composer requirement, never settings, tables or files of the package.
+- Neither may change `composerRuntimePackages()` when the Composer of `core/vendor` runs the update.
+
+Tests: `core/tests/Unit/Console/PackageRequireRemedyTest.php`, `core/tests/Unit/SystemTasks/SystemTaskServiceTest.php`.
 
 ---
 
