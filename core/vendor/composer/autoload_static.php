@@ -2104,6 +2104,7 @@ class ComposerStaticInit925fea465a58fa69f06ccf2629003e87
         'EvolutionCMS\\Support\\Captcha' => __DIR__ . '/../..' . '/src/Support/Captcha.php',
         'EvolutionCMS\\Support\\ChunkFileStore' => __DIR__ . '/../..' . '/src/Support/ChunkFileStore.php',
         'EvolutionCMS\\Support\\ClientIp' => __DIR__ . '/../..' . '/src/Support/ClientIp.php',
+        'EvolutionCMS\\Support\\ComposerRemedy' => __DIR__ . '/../..' . '/src/Support/ComposerRemedy.php',
         'EvolutionCMS\\Support\\ContextMenu' => __DIR__ . '/../..' . '/src/Support/ContextMenu.php',
         'EvolutionCMS\\Support\\CsrfMessage' => __DIR__ . '/../..' . '/src/Support/CsrfMessage.php',
         'EvolutionCMS\\Support\\DataGrid' => __DIR__ . '/../..' . '/src/Support/DataGrid.php',

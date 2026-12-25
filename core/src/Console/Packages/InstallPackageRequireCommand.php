@@ -3,11 +3,14 @@
 
 use Composer\Console\Application;
 use EvolutionCMS\Services\CustomComposerPackages;
+use EvolutionCMS\Support\ComposerRemedy;
+use EvolutionCMS\Support\VulnerablePhp;
 use EvolutionCMS\Traits\RunsComposerShell;
 use ExecWithFallback\ExecWithFallback;
 use Illuminate\Console\Command;
 use \EvolutionCMS;
 use Symfony\Component\Console\Input\ArrayInput;
+use Symfony\Component\Console\Output\OutputInterface;
 
 class InstallPackageRequireCommand extends Command
 {
@@ -23,7 +26,7 @@ class InstallPackageRequireCommand extends Command
      *
      * @var string
      */
-    protected $signature = 'package:installrequire {key} {value} {composer_run=1} {--no-dev : Skip installing packages listed in require-dev} {--optimize-autoloader : Optimize Composer autoload files after update} {--keep-dependencies : Leave installed dependencies as they are, so a package from a local artifact repository installs without network access}';
+    protected $signature = 'package:installrequire {key} {value} {composer_run=1} {--no-dev : Skip installing packages listed in require-dev} {--optimize-autoloader : Optimize Composer autoload files after update} {--keep-dependencies : Leave installed dependencies as they are, so a package from a local artifact repository installs without network access} {--replace=* : Remove this package from the custom requirements in the same update, for one the new package conflicts with} {--with-all-dependencies : Let Composer change locked packages of the site and the core as far as the package needs} {--report-remedy : Print what would make a refused install possible as JSON for the system task}';
 
     /**
      * The console command description.
@@ -69,6 +72,30 @@ class InstallPackageRequireCommand extends Command
     protected $composerProcessCommand = false;
 
     /**
+     * Output of the last Composer process.
+     * @var string
+     */
+    protected $composerOutput = '';
+
+    /**
+     * Packages removed from the custom requirements together with this install (--replace).
+     * @var array<int,string>
+     */
+    protected $replacedPackages = [];
+
+    /**
+     * Whether Composer may change every locked package (--with-all-dependencies).
+     * @var bool
+     */
+    protected $allDependencies = false;
+
+    /**
+     * Why findRemedy() has nothing to offer, when that helps to go on.
+     * @var string
+     */
+    protected $remedyNotice = '';
+
+    /**
      * @var array
      */
     public $composerArray = [
@@ -90,13 +117,27 @@ class InstallPackageRequireCommand extends Command
         $originalLockContents = is_file($this->composerLock) ? file_get_contents($this->composerLock) : null;
         $this->devDependenciesInstalled = $this->readDevDependenciesInstalled();
 
+        $this->allDependencies = $this->commandOptionEnabled('with-all-dependencies');
+
         $this->checkFile();
         if ($this->updateArray() === false) {
             return self::FAILURE;
         }
         $this->putComposer();
         if ($this->argument('composer_run') == 1) {
+            $refusal = $this->consentedUpdateRefusal();
+            if ($refusal !== '') {
+                $remedy = $this->findRemedy($this->composerOutput);
+                $this->restoreComposerState($composerExisted, $originalComposerContents);
+                $this->error($refusal);
+                $this->reportRemedy($remedy);
+
+                return self::FAILURE;
+            }
+
             $exitCode = (int) $this->runComposer();
+            // While custom/composer.json still holds the new requirement: the dry runs need it.
+            $remedy = $exitCode !== 0 ? $this->findRemedy($this->composerOutput) : null;
             if ($exitCode === 0 && !$this->applicationBoots()) {
                 $this->error('The site no longer boots after the Composer update.');
                 $exitCode = self::FAILURE;
@@ -105,6 +146,7 @@ class InstallPackageRequireCommand extends Command
             if ($exitCode !== 0) {
                 $this->restoreComposerState($composerExisted, $originalComposerContents);
                 $this->rollbackVendor($originalLockContents);
+                $this->reportRemedy($remedy);
             } else {
                 // The installers restore these versions after the next update.
                 $packages = new CustomComposerPackages(EVO_CORE_PATH);
@@ -129,6 +171,41 @@ class InstallPackageRequireCommand extends Command
     {
         $this->composerArray['require'][$this->argument('key')] = $this->argument('value');
         $this->affectedPackages[] = (string) $this->argument('key');
+
+        foreach ($this->hasCommandOption('replace') ? (array) $this->option('replace') : [] as $package) {
+            $package = strtolower(trim((string) $package));
+            if (!CustomComposerPackages::isPackageName($package) || $package === strtolower((string) $this->argument('key'))) {
+                $this->error('Not a package that can be replaced: ' . $package);
+                return false;
+            }
+            $this->replacedPackages[] = $package;
+        }
+
+        foreach ($this->replacedPackages as $package) {
+            $required = $this->customRequirementKey($package);
+            if ($required === null) {
+                // Removed since the install was offered: nothing left to replace.
+                $this->warn('Package requirement not found, nothing to replace: ' . $package);
+                continue;
+            }
+            unset($this->composerArray['require'][$required]);
+            $this->affectedPackages[] = $package;
+            $this->info('Removed package requirement: ' . $required);
+        }
+    }
+
+    /**
+     * The key a package has in "require" of custom/composer.json, whatever its letter case.
+     */
+    protected function customRequirementKey(string $package): ?string
+    {
+        foreach (array_keys((array) ($this->composerArray['require'] ?? [])) as $key) {
+            if (strtolower(trim((string) $key)) === $package) {
+                return (string) $key;
+            }
+        }
+
+        return null;
     }
 
     public function putComposer()
@@ -209,12 +286,256 @@ class InstallPackageRequireCommand extends Command
             $composerCommand . ' ' . $this->buildComposerShellArguments($arguments),
             $output
         );
+        $this->composerOutput = implode("\n", $output);
 
         foreach ($output as $line) {
             $this->line((string) $line);
         }
 
         return $exitCode;
+    }
+
+    /**
+     * Why an update an administrator allowed more for (--replace, --with-all-dependencies) may still not run.
+     *
+     * It reaches further than a plain install, so it may touch the packages the Composer of
+     * core/vendor runs on.
+     *
+     * @since 3.5.14
+     * @return string '' when it may run.
+     */
+    protected function consentedUpdateRefusal(): string
+    {
+        if (!$this->allDependencies && $this->replacedPackages === []) {
+            return '';
+        }
+
+        putenv('COMPOSER_HOME=' . EVO_CORE_PATH . 'composer');
+        $composerCommand = $this->composerProcessCommand();
+        if ($composerCommand === null) {
+            return ($this->allDependencies ? '--with-all-dependencies' : '--replace') . ' needs a separate Composer process, and PHP may not start one here.';
+        }
+        if (!(new CustomComposerPackages(EVO_CORE_PATH))->isBundledComposer($composerCommand)) {
+            return '';
+        }
+
+        [$exitCode, $output] = $this->dryRunComposer($composerCommand, $this->buildComposerArguments(
+            $this->supportsMinimalChanges($this->composerVersion($composerCommand))
+        ));
+        if ($exitCode !== 0) {
+            // Nothing shows that the update would spare the packages this Composer runs on.
+            $this->composerOutput = $output;
+            $this->line($output);
+
+            return 'The Composer dry run failed, so nothing was changed.';
+        }
+        $runtime = $this->bundledRuntimeChanges($composerCommand, $output);
+
+        return $runtime !== [] ? $this->runtimeRefusal($runtime) : '';
+    }
+
+    /**
+     * Ask Composer what an update would do, without printing its answer.
+     *
+     * @since 3.5.14
+     * @param string $composerCommand Composer command safe for shell usage.
+     * @param array<string,mixed> $arguments From buildComposerArguments().
+     * @return array{0: int, 1: string} Exit code and output.
+     */
+    protected function dryRunComposer(string $composerCommand, array $arguments): array
+    {
+        $output = [];
+        $exitCode = $this->execCoreShellCommand(
+            $composerCommand . ' ' . $this->buildComposerShellArguments($arguments + ['--dry-run' => true, '--no-scripts' => true]),
+            $output
+        );
+
+        return [$exitCode, implode("\n", $output)];
+    }
+
+    /**
+     * Work out what an administrator could allow so that a refused update goes through.
+     *
+     * Every step is checked with a dry run, so only a remedy that works is offered. A
+     * conflicting package is given up only when no version of it can stay beside the new one.
+     *
+     * @since 3.5.14
+     * @param string $output Output of the refused update.
+     * @return array{replace: list<string>, all_dependencies: bool, changes: list<array>}|null
+     */
+    protected function findRemedy(string $output): ?array
+    {
+        if (!$this->hasCommandOption('replace') || !ComposerRemedy::unresolvable($output)
+            || VulnerablePhp::fromComposerOutput($output) !== null) {
+            return null;
+        }
+
+        $composerCommand = $this->composerProcessCommand();
+        if ($composerCommand === null) {
+            return null;
+        }
+
+        $target = strtolower((string) $this->argument('key'));
+        $packages = new CustomComposerPackages(EVO_CORE_PATH);
+        $granted = [$this->composerArray, $this->affectedPackages, $this->allDependencies];
+        $minimalChanges = $this->supportsMinimalChanges($this->composerVersion($composerCommand));
+        $dryRun = function () use ($composerCommand, $minimalChanges): array {
+            $this->putComposer();
+
+            return $this->dryRunComposer($composerCommand, $this->buildComposerArguments($minimalChanges));
+        };
+        $replace = $this->replacedPackages;
+        $candidates = [];
+
+        try {
+            // A solved conflict can uncover the next one; a site with more of them needs a person to look.
+            for ($step = 0; $step < 5; $step++) {
+                $conflicting = null;
+                foreach (ComposerRemedy::conflictingPackages($output) as $package) {
+                    if ($package !== $target && $this->customRequirementKey($package) !== null && !$packages->isCoreRequirement($package)) {
+                        $conflicting = $package;
+                        break;
+                    }
+                }
+
+                if ($conflicting !== null) {
+                    $key = (string) $this->customRequirementKey($conflicting);
+                    unset($this->composerArray['require'][$key]);
+                    $this->affectedPackages[] = $conflicting;
+                    $candidates[$conflicting] = $key;
+                    $replace[] = $conflicting;
+                } elseif (!$this->allDependencies && ComposerRemedy::asksForAllDependencies($output)) {
+                    $this->allDependencies = true;
+                } else {
+                    return null;
+                }
+
+                [$exitCode, $output] = $dryRun();
+                if ($exitCode !== 0) {
+                    continue;
+                }
+
+                $runtime = $this->bundledRuntimeChanges($composerCommand, $output);
+                if ($runtime !== []) {
+                    $this->remedyNotice = $this->runtimeRefusal($runtime);
+
+                    return null;
+                }
+
+                // Each on its own, with the other conflicts out of the way: they would fail this check too.
+                foreach ($candidates as $package => $key) {
+                    $staying = $this->versionBeside($package, $key, $dryRun);
+                    if ($staying === null) {
+                        continue;
+                    }
+                    if ($staying !== false) {
+                        $this->remedyNotice = $target . ' conflicts with the installed version of ' . $package
+                            . '. Install ' . ($staying !== '' ? $package . ' ' . $staying : 'another version of ' . $package) . ' first.';
+                    }
+
+                    return null;
+                }
+
+                $changes = [];
+                foreach (CustomComposerPackages::operations($output, true) as $name => $operation) {
+                    if ($name !== $target) {
+                        $changes[] = ['name' => $name] + $operation;
+                    }
+                }
+
+                return ['replace' => $replace, 'all_dependencies' => $this->allDependencies, 'changes' => $changes];
+            }
+
+            return null;
+        } finally {
+            [$this->composerArray, $this->affectedPackages, $this->allDependencies] = $granted;
+        }
+    }
+
+    /**
+     * The version of a conflicting package that could stay beside the new one.
+     *
+     * @since 3.5.14
+     * @param string $key Its key in "require" of custom/composer.json.
+     * @param callable(): array{0: int, 1: string} $dryRun
+     * @return string|false|null The version ('' when unknown), null when there is none, false when Composer did not tell.
+     */
+    private function versionBeside(string $package, string $key, callable $dryRun): string|false|null
+    {
+        $state = [$this->composerArray, $this->allDependencies];
+        $this->composerArray['require'][$key] = '*';
+        $this->allDependencies = true;
+        [$exitCode, $output] = $dryRun();
+        [$this->composerArray, $this->allDependencies] = $state;
+
+        if ($exitCode !== 0) {
+            return ComposerRemedy::unresolvable($output) ? null : false;
+        }
+        $operation = CustomComposerPackages::operations($output, true)[$package] ?? [];
+
+        // Removed all the same when the new package declares that it replaces this one.
+        return ($operation['op'] ?? '') === 'remove' ? null : (string) ($operation['to'] ?? '');
+    }
+
+    /**
+     * Say after the rollback what would make the install possible.
+     *
+     * @since 3.5.14
+     * @param array{replace: list<string>, all_dependencies: bool, changes: list<array>}|null $remedy
+     * @return void
+     */
+    protected function reportRemedy(?array $remedy): void
+    {
+        if ($remedy === null) {
+            if ($this->remedyNotice !== '') {
+                $this->error($this->remedyNotice);
+            }
+
+            return;
+        }
+
+        if ($this->commandOptionEnabled('report-remedy')) {
+            $this->output->writeln(ComposerRemedy::encode($remedy), OutputInterface::OUTPUT_RAW);
+
+            return;
+        }
+
+        $key = (string) $this->argument('key');
+        $this->warn(ComposerRemedy::message($remedy, $key));
+        foreach ($remedy['changes'] as $change) {
+            $this->line('  - ' . $change['name'] . ' ' . ($change['op'] === 'remove'
+                ? $change['from'] . ' would be removed'
+                : ltrim($change['from'] . ' => ' . $change['to'], ' =>')));
+        }
+        $command = 'php artisan package:installrequire ' . $key . ' ' . escapeshellarg((string) $this->argument('value'));
+        foreach ($remedy['replace'] as $package) {
+            $command .= ' --replace=' . $package;
+        }
+        $this->line('To allow that, run: ' . $command . ($remedy['all_dependencies'] ? ' --with-all-dependencies' : ''));
+    }
+
+    /**
+     * Packages an update would change under the Composer of core/vendor that runs it.
+     *
+     * @return list<string> Empty for a standalone Composer.
+     */
+    protected function bundledRuntimeChanges(string $composerCommand, string $output): array
+    {
+        $packages = new CustomComposerPackages(EVO_CORE_PATH);
+        if (!$packages->isBundledComposer($composerCommand)) {
+            return [];
+        }
+
+        return array_values(array_intersect(CustomComposerPackages::changedPackages($output), $packages->composerRuntimePackages()));
+    }
+
+    /**
+     * @param list<string> $runtime From bundledRuntimeChanges().
+     */
+    private function runtimeRefusal(array $runtime): string
+    {
+        return 'Composer would replace packages the Composer of core/vendor runs on (' . implode(', ', $runtime)
+            . '), which would stop it halfway. Install a standalone Composer and retry.';
     }
 
     /**
@@ -268,7 +589,9 @@ class InstallPackageRequireCommand extends Command
         $packages = array_values(array_unique(array_filter(array_map('trim', $this->affectedPackages))));
         if ($packages !== []) {
             $arguments['packages'] = $packages;
-            if (!$this->commandOptionEnabled('keep-dependencies')) {
+            if ($this->allDependencies) {
+                $arguments['--with-all-dependencies'] = true;
+            } elseif (!$this->commandOptionEnabled('keep-dependencies')) {
                 $arguments['--with-dependencies'] = true;
             }
             // Dependencies shared with the rest of the site move only as far as the
