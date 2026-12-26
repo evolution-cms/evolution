@@ -302,8 +302,7 @@ if (count($moduleModules) > 0 && ($fastInstallAll || isset($_POST['module']) || 
                 $category = getCreateDbCategory($category, $sqlParser);
                 $tmp = preg_split("/(\/\/)?\s*\<\?php/", file_get_contents($filecontent), 2);
                 $module = end($tmp);
-                // remove installer docblock
-                $module = preg_replace("/^.*?\/\*\*.*?\*\/\s+/s", '', $module, 1);
+                $module = \EvolutionCMS\Support\DocBlock::withoutBindingDocblock($module, 'module');
                 $moduleDb = \EvolutionCMS\Models\SiteModule::query()->where('name', $name)->first();
                 if (!is_null($moduleDb)) {
                     $properties = propUpdate($properties, $moduleDb->properties);
@@ -355,8 +354,7 @@ if (count($modulePlugins) > 0 && ($fastInstallAll || isset($_POST['plugin']) || 
             $category = getCreateDbCategory($category, $sqlParser);
             $tmp = preg_split("/(\/\/)?\s*\<\?php/", file_get_contents($filecontent), 2);
             $plugin = end($tmp);
-            // remove installer docblock
-            $plugin = preg_replace("/^.*?\/\*\*.*?\*\/\s+/s", '', $plugin, 1);
+            $plugin = \EvolutionCMS\Support\DocBlock::withoutBindingDocblock($plugin, 'plugin');
             $pluginDbRecord = \EvolutionCMS\Models\SitePlugin::where('name', $name)->orderBy('id');
             $prev_id = null;
 
@@ -455,8 +453,7 @@ if (count($moduleSnippets) > 0 && ($fastInstallAll || isset($_POST['snippet']) |
             $category = getCreateDbCategory($category, $sqlParser);
             $tmp = preg_split("/(\/\/)?\s*\<\?php/", file_get_contents($filecontent), 2);
             $snippet = end($tmp);
-            // remove installer docblock
-            $snippet = preg_replace("/^.*?\/\*\*.*?\*\/\s+/s", '', $snippet, 1);
+            $snippet = \EvolutionCMS\Support\DocBlock::withoutBindingDocblock($snippet, 'snippet');
             $snippetDbRecord = \EvolutionCMS\Models\SiteSnippet::query()->where('name', $name)->first();
 
             if (!is_null($snippetDbRecord)) {

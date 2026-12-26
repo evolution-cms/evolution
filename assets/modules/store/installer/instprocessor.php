@@ -270,8 +270,7 @@ if (isset($_POST['module']) || $installData) {
                 $category = getCreateDbCategory($category, $sqlParser);
                 $tmp = preg_split("/(\/\/)?\s*\<\?php/", file_get_contents($filecontent), 2);
                 $module = end($tmp);
-                // remove installer docblock
-                $module = preg_replace("/^.*?\/\*\*.*?\*\/\s+/s", '', $module, 1);
+                $module = \EvolutionCMS\Support\DocBlock::withoutBindingDocblock($module, 'module');
                 $module = evo()->getDatabase()->escape($module);
                 $rs = evo()->getDatabase()->query("SELECT * FROM `" . $table_prefix . "site_modules` WHERE name='$name'");
                 if (evo()->getDatabase()->getRecordCount($rs)) {
@@ -328,8 +327,7 @@ if (isset ($_POST['plugin']) || $installData) {
                 $category = getCreateDbCategory($category, $sqlParser);
                 $tmp = preg_split("/(\/\/)?\s*\<\?php/", file_get_contents($filecontent), 2);
                 $plugin = end($tmp);
-                // remove installer docblock
-                $plugin = preg_replace("/^.*?\/\*\*.*?\*\/\s+/s", '', $plugin, 1);
+                $plugin = \EvolutionCMS\Support\DocBlock::withoutBindingDocblock($plugin, 'plugin');
                 $plugin = evo()->getDatabase()->escape($plugin);
                 $rs = evo()->getDatabase()->query("SELECT * FROM `" . $table_prefix . "site_plugins` WHERE name='$name' ORDER BY id");
                 $prev_id = null;
@@ -425,8 +423,7 @@ if (isset ($_POST['snippet']) || $installData) {
                 $category = getCreateDbCategory($category, $sqlParser);
                 $tmp = preg_split("/(\/\/)?\s*\<\?php/", file_get_contents($filecontent), 2);
                 $snippet = end($tmp);
-                // remove installer docblock
-                $snippet = preg_replace("/^.*?\/\*\*.*?\*\/\s+/s", '', $snippet, 1);
+                $snippet = \EvolutionCMS\Support\DocBlock::withoutBindingDocblock($snippet, 'snippet');
                 $snippet = evo()->getDatabase()->escape($snippet);
                 $rs = evo()->getDatabase()->query("SELECT * FROM `" . $table_prefix . "site_snippets` WHERE name='$name'");
 

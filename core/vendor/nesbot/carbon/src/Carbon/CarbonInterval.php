@@ -19,6 +19,7 @@ use Carbon\Exceptions\BadFluentSetterException;
 use Carbon\Exceptions\InvalidCastException;
 use Carbon\Exceptions\InvalidFormatException;
 use Carbon\Exceptions\InvalidIntervalException;
+use Carbon\Exceptions\LocalSettingSafetyException;
 use Carbon\Exceptions\OutOfRangeException;
 use Carbon\Exceptions\ParseErrorException;
 use Carbon\Exceptions\UnitNotConfiguredException;
@@ -742,7 +743,6 @@ class CarbonInterval extends DateInterval implements CarbonConverterInterface, U
     public static function createFromFormat(string $format, ?string $interval): static
     {
         $instance = new static(0);
-        $length = mb_strlen($format);
 
         if (preg_match('/s([,.])([uv])$/', $format, $match)) {
             $interval = explode($match[1], $interval);
@@ -753,18 +753,44 @@ class CarbonInterval extends DateInterval implements CarbonConverterInterface, U
 
         $interval ??= '';
 
-        for ($index = 0; $index < $length; $index++) {
-            $expected = mb_substr($format, $index, 1);
-            $nextCharacter = mb_substr($interval, 0, 1);
+        if ($format === '') {
+            if ($interval !== '') {
+                throw new ParseErrorException('end of string', $interval);
+            }
+
+            return $instance;
+        }
+
+        // Split both strings once so each step is O(1) instead of re-scanning/copying the strings.
+        $formatCharacters = self::splitCharacters($format);
+        $characters = $interval === '' ? [] : self::splitCharacters($interval);
+        $count = \count($characters);
+        $position = 0;
+
+        foreach ($formatCharacters as $expected) {
+            $nextCharacter = $characters[$position] ?? '';
             $unit = static::$formats[$expected] ?? null;
 
             if ($unit) {
-                if (!preg_match('/^-?\d+/', $interval, $match)) {
+                $end = $position;
+
+                if (($characters[$end] ?? '') === '-') {
+                    $end++;
+                }
+
+                $digitsStart = $end;
+
+                while ($end < $count && self::isAsciiDigit($characters[$end])) {
+                    $end++;
+                }
+
+                if ($end === $digitsStart) {
                     throw new ParseErrorException('number', $nextCharacter);
                 }
 
-                $interval = mb_substr($interval, mb_strlen($match[0]));
-                self::incrementUnit($instance, $unit, (int) ($match[0]));
+                $number = implode('', \array_slice($characters, $position, $end - $position));
+                $position = $end;
+                self::incrementUnit($instance, $unit, (int) $number);
 
                 continue;
             }
@@ -778,13 +804,13 @@ class CarbonInterval extends DateInterval implements CarbonConverterInterface, U
                 );
             }
 
-            $interval = mb_substr($interval, 1);
+            $position++;
         }
 
-        if ($interval !== '') {
+        if ($position < $count) {
             throw new ParseErrorException(
                 'end of string',
-                $interval,
+                implode('', \array_slice($characters, $position)),
             );
         }
 
@@ -2586,18 +2612,21 @@ class CarbonInterval extends DateInterval implements CarbonConverterInterface, U
             $factor = -$factor;
         }
 
-        $yearPart = (int) floor($this->years * $factor); // Split calculation to prevent imprecision
+        $years = $this->years * $factor;
+        $yearPart = (int) $years; // Split calculation to prevent imprecision
+        $remainder = 0;
 
         if ($yearPart) {
-            $this->years -= $yearPart / $factor;
+            $this->years = 0;
+            $remainder = ($years - $yearPart) * static::create(1)->totalMicroseconds;
         }
 
-        return $this->copyProperties(
-            static::create($yearPart)
-                ->microseconds(abs($this->totalMicroseconds) * $factor)
-                ->cascade(),
-            true,
-        );
+        $sign = $this->invert ? self::NEGATIVE : self::POSITIVE;
+        $result = static::create($yearPart)
+            ->microseconds(round($this->totalMicroseconds * $sign * $factor + $remainder))
+            ->cascade();
+
+        return $this->copyProperties($result->invert($this->invert !== $result->invert));
     }
 
     /**
@@ -3235,6 +3264,7 @@ class CarbonInterval extends DateInterval implements CarbonConverterInterface, U
 
     public function __unserialize(array $data): void
     {
+        $data = LocalSettingSafetyException::filter($data, static::class);
         $properties = array_combine(
             array_map(
                 static fn (mixed $key) => \is_string($key)
@@ -3722,6 +3752,22 @@ class CarbonInterval extends DateInterval implements CarbonConverterInterface, U
         }
 
         return $fraction;
+    }
+
+    /**
+     * Split a string into characters the same way successive mb_substr() calls would.
+     *
+     * @return list<string>
+     */
+    private static function splitCharacters(string $string): array
+    {
+        // Since PHP 8.3, mb_substr() replaces invalid sequences, mb_scrub() does the same.
+        return mb_str_split(PHP_VERSION_ID >= 80300 ? mb_scrub($string) : $string);
+    }
+
+    private static function isAsciiDigit(string $character): bool
+    {
+        return \strlen($character) === 1 && $character >= '0' && $character <= '9';
     }
 
     private static function incrementUnit(DateInterval $instance, string $unit, int $value): void
