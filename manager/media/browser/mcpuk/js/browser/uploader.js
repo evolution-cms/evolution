@@ -331,61 +331,86 @@ browser.resizeImageForUpload = function(file) {
     });
 };
 
-browser.uploadFile = function(file, index, count) {
+/**
+ * Uploads one file to `dir`. When its name is taken the server writes nothing, the user is asked,
+ * and the same data is sent again with the answer and the revision of the file they were asked
+ * about; if that file changed meanwhile, the server asks again. Resolves with null on cancel.
+ */
+browser.uploadFile = function(file, dir, index, count) {
     return browser.resizeImageForUpload(file).then(function(blob) {
-        return new Promise(function(resolve, reject) {
-            var xhr = new XMLHttpRequest(),
-                data = new FormData();
+        function send(onConflict, approved) {
+            return browser.sendUpload(file, blob, dir, index, count, onConflict, approved).then(function(response) {
+                if (!response || !response.conflict) {
+                    return response;
+                }
 
-            data.append('file', blob, file.name);
-            data.append('dir', browser.dir);
-            xhr.open('POST', browser.baseGetData('upload'), true);
-            xhr.upload.addEventListener('progress', function(evt) {
-                var loaded = evt.lengthComputable ? evt.loaded : file.size,
-                    total = evt.lengthComputable ? evt.total : file.size,
-                    progress = total ? Math.round((loaded * 100) / total) + '%' : '0%';
-
-                $('#loading').html(browser.label("Uploading file {number} of {count}... {progress}", {
-                    number: index + 1,
-                    count: count,
-                    progress: progress
-                }));
+                return new Promise(function(resolve) {
+                    browser.askUploadConflict(response.name, response.overwrite, resolve);
+                }).then(function(answer) {
+                    return answer === 'cancel' ? null : send(answer, answer === 'overwrite' ? response.revision : '');
+                });
             });
-            xhr.onload = function() {
-                var response;
+        }
 
-                try {
-                    response = $.parseJSON(xhr.responseText);
-                } catch (error) {
-                    // with display_errors on, PHP may print a startup warning ahead of the answer
-                    var start = xhr.responseText.lastIndexOf('{"success"');
-                    try {
-                        response = start > 0 ? $.parseJSON(xhr.responseText.slice(start)) : null;
-                    } catch (ignore) {
-                        response = null;
-                    }
-                }
-                if (!response) {
-                    // 413: the server refused the request size before it could answer in JSON
-                    reject(xhr.status === 413
-                        ? browser.label("The uploaded file exceeds {size} bytes.", {size: browser.maxFileSize})
-                        : browser.label("Unable to process server response"));
-                    return;
-                }
+        return send('ask', '');
+    });
+};
 
-                if (xhr.status < 200 || xhr.status >= 300) {
-                    reject(response && typeof response.message === 'string' && response.message !== ''
-                        ? response.message
-                        : browser.label("Server error") + ' ' + xhr.status);
-                } else {
-                    resolve(response);
-                }
-            };
-            xhr.onerror = function() {
-                reject(browser.label("Server error"));
-            };
-            xhr.send(data);
+browser.sendUpload = function(file, blob, dir, index, count, onConflict, approved) {
+    return new Promise(function(resolve, reject) {
+        var xhr = new XMLHttpRequest(),
+            data = new FormData();
+
+        data.append('file', blob, file.name);
+        data.append('dir', dir);
+        data.append('on_conflict', onConflict);
+        data.append('approved', approved);
+        xhr.open('POST', browser.baseGetData('upload'), true);
+        xhr.upload.addEventListener('progress', function(evt) {
+            var loaded = evt.lengthComputable ? evt.loaded : file.size,
+                total = evt.lengthComputable ? evt.total : file.size,
+                progress = total ? Math.round((loaded * 100) / total) + '%' : '0%';
+
+            $('#loading').html(browser.label("Uploading file {number} of {count}... {progress}", {
+                number: index + 1,
+                count: count,
+                progress: progress
+            }));
         });
+        xhr.onload = function() {
+            var response;
+
+            try {
+                response = $.parseJSON(xhr.responseText);
+            } catch (error) {
+                // with display_errors on, PHP may print a startup warning ahead of the answer
+                var start = xhr.responseText.lastIndexOf('{"success"');
+                try {
+                    response = start > 0 ? $.parseJSON(xhr.responseText.slice(start)) : null;
+                } catch (ignore) {
+                    response = null;
+                }
+            }
+            if (!response) {
+                // 413: the server refused the request size before it could answer in JSON
+                reject(xhr.status === 413
+                    ? browser.label("The uploaded file exceeds {size} bytes.", {size: browser.maxFileSize})
+                    : browser.label("Unable to process server response"));
+                return;
+            }
+
+            if (xhr.status < 200 || xhr.status >= 300) {
+                reject(response && typeof response.message === 'string' && response.message !== ''
+                    ? response.message
+                    : browser.label("Server error") + ' ' + xhr.status);
+            } else {
+                resolve(response);
+            }
+        };
+        xhr.onerror = function() {
+            reject(browser.label("Server error"));
+        };
+        xhr.send(data);
     });
 };
 
@@ -399,6 +424,7 @@ browser.uploadFiles = function(files) {
     if (!files.length) return;
 
     var errors = [],
+        dir = browser.dir, // the folder open now, whatever is opened before the last file is sent
         index = 0;
 
     $('#loading').show();
@@ -423,8 +449,11 @@ browser.uploadFiles = function(files) {
         }));
 
         Promise.resolve().then(function() {
-            return browser.uploadFile(file, index, files.length);
+            return browser.uploadFile(file, dir, index, files.length);
         }).then(function(response) {
+            if (response === null) {
+                return; // the user cancelled this file; the rest go on
+            }
             if (!response || !response.success) {
                 var message = response && response.message ? response.message : browser.label("Server error");
                 if (typeof message === 'object') message = message.join('; ');
