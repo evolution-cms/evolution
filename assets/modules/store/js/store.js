@@ -186,6 +186,10 @@ store = {
 			store.cancelQueuedSystemTask($(this).attr('data-task-id'));
 			return false;
 		});
+		$('.store-task-allow-remedy').live('click', function(){
+			store.queueConsoleInstallRetry(this);
+			return false;
+		});
 		$('.store-task-open-existing').live('click', function(){
 			store.openExistingSystemTask($(this).attr('data-task-id'));
 			return false;
@@ -1478,7 +1482,16 @@ store = {
 
 		return $('.catalog_item .install_btn[data-id="' + catalogItemId + '"]').first();
 	},
-	queueSystemTaskRequest: function(taskType, catalogItemId, version, title, sourceLabel){
+	queueConsoleInstallRetry: function(button){
+		var $button = $(button);
+		var taskId = parseInt($button.attr('data-task-id') || 0, 10);
+		if (!taskId || $button.prop('disabled')) {
+			return;
+		}
+		$button.prop('disabled', true);
+		store.queueSystemTaskRequest('console_install', '', '', store.systemTaskPollTaskTitle || '', '', taskId);
+	},
+	queueSystemTaskRequest: function(taskType, catalogItemId, version, title, sourceLabel, retryTaskId){
 		var $triggerButton = store.resolveSystemTaskTriggerButton(taskType, catalogItemId);
 		if ($triggerButton.length && $triggerButton.attr('data-system-task-busy') === '1') {
 			return;
@@ -1521,7 +1534,10 @@ store = {
 			cache: false,
 			dataType: 'json',
 			type: 'post',
-			data: {
+			data: retryTaskId ? {
+				type: taskType,
+				retry_task_id: retryTaskId
+			} : {
 				type: taskType,
 				catalog_item_id: catalogItemId,
 				version: version
@@ -1781,6 +1797,7 @@ store = {
 			noteHtml += '</div>';
 			noteHtml += '</div>';
 		}
+		noteHtml += store.buildSystemTaskRemedy(task);
 		$shell.find('[data-role="task-note-area"]').html(noteHtml).toggle(!!noteHtml);
 
 		var shouldShowWarnings = (task.type || '') === 'console_install'
@@ -1829,6 +1846,45 @@ store = {
 
 		store.bindPopupCopyButtons();
 		store.recenterActivePopup();
+	},
+	buildSystemTaskRemedy: function(task){
+		var remedy = task && task.can_retry ? task.remedy : null;
+		if (!remedy) {
+			return '';
+		}
+
+		var label = function(name, fallback){
+			return $('[name="' + name + '"]').val() || fallback;
+		};
+		var replace = $.isArray(remedy.replace) ? remedy.replace : [];
+		var changes = $.isArray(remedy.changes) ? remedy.changes : [];
+		var html = '<div class="store-task-warning-item store-task-remedy">';
+		html += '<strong>' + store.escapeHtml(label('system_task_remedy_title', 'The package was not installed. You can allow what it needs:')) + '</strong>';
+		html += '<ul>';
+		$.each(replace, function(index, name){
+			html += '<li>' + store.escapeHtml(label('system_task_remedy_replace', 'Remove {package}: it cannot be installed together with the new package. Its settings and data stay.').split('{package}').join(name)) + '</li>';
+		});
+		if (remedy.all_dependencies) {
+			html += '<li>' + store.escapeHtml(label('system_task_remedy_all_dependencies', 'Change installed packages that are locked to their versions (--with-all-dependencies). This can include packages of Evolution CMS itself.')) + '</li>';
+		}
+		html += '</ul>';
+		if (changes.length) {
+			html += '<div>' + store.escapeHtml(label('system_task_remedy_changes', 'Besides the package itself, Composer would change:')) + '</div>';
+			html += '<ul class="store-task-remedy-changes">';
+			$.each(changes, function(index, change){
+				var versions = change.op === 'remove'
+					? change.from + ' → ×'
+					: (change.from ? change.from + ' → ' : '+ ') + change.to;
+				html += '<li><code>' + store.escapeHtml(change.name + ' ' + versions) + '</code></li>';
+			});
+			html += '</ul>';
+		}
+		html += '<div class="store-task-note-actions">';
+		html += '<button type="button" class="btn btn-warning btn-sm store-task-allow-remedy" data-task-id="' + store.escapeHtml(String(task.id || '')) + '">' + store.escapeHtml(label('system_task_remedy_allow', 'Allow and install')) + '</button>';
+		html += '</div>';
+		html += '</div>';
+
+		return html;
 	},
 	getQueuedStaleState: function(task, schedulerHealth, workerHealth){
 		var taskStatus = String((task && task.status) || '').toLowerCase();

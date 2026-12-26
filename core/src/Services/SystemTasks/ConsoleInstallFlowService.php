@@ -3,6 +3,7 @@
 use EvolutionCMS\Interfaces\SystemTaskHandlerInterface;
 use EvolutionCMS\Models\SystemCliTask;
 use EvolutionCMS\Services\Store\CatalogService;
+use EvolutionCMS\Support\ComposerRemedy;
 use Symfony\Component\Process\Process;
 
 class ConsoleInstallFlowService implements SystemTaskHandlerInterface
@@ -39,6 +40,10 @@ class ConsoleInstallFlowService implements SystemTaskHandlerInterface
                 // An uploaded archive is installed from the local artifact repository;
                 // leaving its dependencies alone lets that work without network access.
                 '--keep-dependencies' => ($snapshot['source_kind'] ?? '') === 'artifact',
+                // Allowed by the administrator for this task (SystemTaskService::createConsoleInstallRetryTask()).
+                '--replace' => (array) ($snapshot['composer_replace'] ?? []),
+                '--with-all-dependencies' => ($snapshot['composer_all_dependencies'] ?? false) === true,
+                '--report-remedy' => true,
             ],
             'install_require',
             30,
@@ -105,7 +110,7 @@ class ConsoleInstallFlowService implements SystemTaskHandlerInterface
         $process->run();
 
         $exitCode = $process->getExitCode();
-        $output = trim($process->getOutput() . "\n" . $process->getErrorOutput());
+        [$output, $remedy] = ComposerRemedy::extract(trim($process->getOutput() . "\n" . $process->getErrorOutput()));
 
         if ($output !== '') {
             $this->report($report, $step, $progress, $this->summarizeOutput($output), 'info', [
@@ -115,6 +120,14 @@ class ConsoleInstallFlowService implements SystemTaskHandlerInterface
 
         if ((int) $exitCode !== 0) {
             $this->reportProcessFailure($report, $step, $progress, $command, $exitCode, $output);
+
+            if ($remedy !== null) {
+                throw new TaskFailedException(
+                    ComposerRemedy::ERROR_CODE,
+                    ComposerRemedy::message($remedy, (string) ($arguments['key'] ?? '')),
+                    ['remedy' => $remedy]
+                );
+            }
 
             throw $this->processFailureException($command . ' failed with exit code ' . (int) $exitCode . '.', $output, $this->summarizeOutput($output, true));
         }
@@ -143,6 +156,13 @@ class ConsoleInstallFlowService implements SystemTaskHandlerInterface
 
         foreach ($arguments as $key => $value) {
             if (is_string($key) && str_starts_with($key, '--')) {
+                if (is_array($value)) {
+                    foreach ($value as $item) {
+                        $parts[] = $key . '=' . (string) $item;
+                    }
+                    continue;
+                }
+
                 if ($value === true || $value === 1 || $value === '1') {
                     $parts[] = $key;
                     continue;

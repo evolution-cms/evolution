@@ -4,6 +4,7 @@ use Carbon\Carbon;
 use EvolutionCMS\Models\SystemCliTask;
 use EvolutionCMS\Models\SystemCliTaskLog;
 use EvolutionCMS\Services\Store\CatalogService;
+use EvolutionCMS\Support\ComposerRemedy;
 use EvolutionCMS\Support\VulnerablePhp;
 use Illuminate\Support\Str;
 
@@ -96,11 +97,13 @@ class SystemTaskService
 
         switch ($type) {
             case 'console_install':
-                $response = $this->createConsoleInstallTask(
-                    isset($request['catalog_item_id']) ? (string) $request['catalog_item_id'] : '',
-                    isset($request['version']) ? (string) $request['version'] : '',
-                    $requesterSnapshot
-                );
+                $response = !empty($request['retry_task_id'])
+                    ? $this->createConsoleInstallRetryTask((int) $request['retry_task_id'], $requesterSnapshot, (bool) $isSuperAdmin)
+                    : $this->createConsoleInstallTask(
+                        isset($request['catalog_item_id']) ? (string) $request['catalog_item_id'] : '',
+                        isset($request['version']) ? (string) $request['version'] : '',
+                        $requesterSnapshot
+                    );
                 if (!empty($response['ok'])) {
                     $response['warnings'] = $preflight['warnings'];
                 }
@@ -202,6 +205,80 @@ class SystemTaskService
             'ok' => true,
             'task' => $this->buildTaskPayloadWithLogs($task),
         ];
+    }
+
+    /**
+     * Queue a refused console install again, with what the administrator was asked to allow.
+     *
+     * The request names the failed task only. What is allowed comes from the result that task
+     * stored, so a request cannot remove a package or widen an update that nobody was shown.
+     *
+     * @since 3.5.14
+     * @param int $taskId The failed task.
+     * @param array $requesterSnapshot
+     * @param bool $isSuperAdmin
+     * @return array
+     */
+    protected function createConsoleInstallRetryTask(int $taskId, array $requesterSnapshot = [], bool $isSuperAdmin = false): array
+    {
+        $failed = $this->findTask($taskId);
+        if (!$failed) {
+            return [
+                'ok' => false,
+                'error_code' => 'TASK_NOT_FOUND',
+                'message' => 'System task was not found.',
+            ];
+        }
+
+        if (!$this->canAccessTask($failed, $requesterSnapshot, $isSuperAdmin)) {
+            return [
+                'ok' => false,
+                'error_code' => 'ACL_DENIED',
+                'message' => 'You do not have access to this system task.',
+            ];
+        }
+
+        $remedy = $this->taskRemedy($failed);
+        if ($remedy === null) {
+            return [
+                'ok' => false,
+                'error_code' => 'TASK_RETRY_NOT_ALLOWED',
+                'message' => 'This system task offers nothing to allow.',
+            ];
+        }
+
+        $snapshot = array_merge((array) $failed->payload_json, [
+            'composer_replace' => $remedy['replace'],
+            'composer_all_dependencies' => $remedy['all_dependencies'],
+            'retry_of' => (int) $failed->id,
+        ]);
+        $task = $this->persistQueuedTask('console_install', (string) $failed->target, (string) $failed->requested_version, $snapshot, $requesterSnapshot);
+
+        $this->appendLog($task, 'info', 'queued', 'Console install task queued again.'
+            . ($remedy['replace'] !== [] ? ' Allowed: remove ' . implode(', ', $remedy['replace']) . '.' : '')
+            . ($remedy['all_dependencies'] ? ' Allowed: change locked packages (--with-all-dependencies).' : ''), [
+            'retry_of' => (int) $failed->id,
+            'remedy' => $remedy,
+        ]);
+
+        return [
+            'ok' => true,
+            'task' => $this->buildTaskPayloadWithLogs($task),
+        ];
+    }
+
+    /**
+     * What an administrator may allow for a failed console install, null when nothing was offered.
+     */
+    protected function taskRemedy(SystemCliTask $task): ?array
+    {
+        if ((string) $task->type !== 'console_install'
+            || (string) $task->status !== 'failed'
+            || (string) $task->error_code !== ComposerRemedy::ERROR_CODE) {
+            return null;
+        }
+
+        return ComposerRemedy::normalize($task->result_json['remedy'] ?? null);
     }
 
     public function createSiteUpdateTask($targetRef = '', array $requesterSnapshot = [], $isSuperAdmin = false, $updateRepository = '', $backupDatabase = true)
@@ -875,6 +952,8 @@ class SystemTaskService
             ]);
         }
 
+        $remedy = $this->taskRemedy($task);
+
         return [
             'id' => (int) $task->id,
             'uuid' => (string) $task->uuid,
@@ -893,7 +972,8 @@ class SystemTaskService
             'started_at' => $task->started_at ? $task->started_at->toAtomString() : null,
             'heartbeat_at' => $task->heartbeat_at ? $task->heartbeat_at->toAtomString() : null,
             'finished_at' => $task->finished_at ? $task->finished_at->toAtomString() : null,
-            'can_retry' => false,
+            'can_retry' => $remedy !== null,
+            'remedy' => $remedy,
             'can_refresh_state' => in_array((string) $task->status, ['finished', 'succeeded'], true),
             // lets the manager tell how old heartbeat_at is without trusting the browser clock
             'server_time' => Carbon::now()->toAtomString(),

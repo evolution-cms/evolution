@@ -163,3 +163,17 @@ test('a console install runs artisan without the quiet verbosity of its worker',
 
     expect($messages)->toContain('SHELL_VERBOSITY: not inherited.');
 });
+
+test('an allowed remedy reaches package:installrequire as options', function () {
+    $payload = ['composer_name' => 'acme/new', 'resolved_version' => '0.2.1'];
+    $service = new ConsoleInstallFlowService();
+
+    $plain = invokeConsoleInstallFlowMethod($service, 'buildArtisanProcessArguments', ['package:installrequire', installRequireArgumentsFor($payload)]);
+    $allowed = invokeConsoleInstallFlowMethod($service, 'buildArtisanProcessArguments', ['package:installrequire', installRequireArgumentsFor($payload + [
+        'composer_replace' => ['acme/old', 'acme/older'],
+        'composer_all_dependencies' => true,
+    ])]);
+
+    expect(preg_grep('~^--(replace|with-all)~', $plain))->toBe([])
+        ->and(array_values(preg_grep('~^--(replace|with-all)~', $allowed)))->toBe(['--replace=acme/old', '--replace=acme/older', '--with-all-dependencies']);
+});
