@@ -1027,31 +1027,9 @@ function getCreateDbCategory($category)
  */
 function removeDocblock($code, $type)
 {
-    $cleaned = preg_replace("/^.*?\/\*\*.*?\*\/\s+/s", '', $code, 1);
+    require_once EVO_CORE_PATH . 'src/Support/DocBlock.php';
 
-        // Procedure taken from plugin.filesource.php
-    switch ($type) {
-        case 'snippet':
-            $elm_name = 'snippets';
-            $include = 'return require';
-            $count = 47;
-            break;
-
-        case 'plugin':
-            $elm_name = 'plugins';
-            $include = 'require';
-            $count = 39;
-            break;
-
-        default:
-            return $cleaned;
-    };
-    if (substr(trim($cleaned), 0, $count) == $include . ' EVO_BASE_PATH.\'assets/' . $elm_name . '/') {
-        return $cleaned;
-    }
-
-        // fileBinding not found - return code incl docblock
-    return $code;
+    return \EvolutionCMS\Support\DocBlock::withoutBindingDocblock($code, $type);
 }
 
 /**

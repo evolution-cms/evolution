@@ -3,6 +3,31 @@
 class DocBlock
 {
     /**
+     * Preserve inline installer metadata; strip only a plain file-binding stub header.
+     */
+    public static function withoutBindingDocblock(string $code, string $type): string
+    {
+        $prefix = match ($type) {
+            'snippet' => '(?i:return)\s+(?i:require)',
+            'plugin' => '(?i:require)',
+            default => null,
+        };
+
+        if ($prefix === null || !preg_match('~\A\s*/\*\*.*?\*/\s*~s', $code, $header)) {
+            return $code;
+        }
+
+        $body = substr($code, strlen($header[0]));
+        $directory = $type === 'snippet' ? 'snippets' : 'plugins';
+
+        // Accept the legacy spelling only as input for existing Extras packages.
+        // Match a complete literal binding, not arbitrary code containing require.
+        $binding = "~\A{$prefix}\s+(?:EVO|MODX)_BASE_PATH\s*\.\s*'assets/{$directory}/[^'\r\n]+'\s*;\s*\z~";
+
+        return preg_match($binding, $body) === 1 ? $body : $code;
+    }
+
+    /**
      * Parses docBlock from a file and returns the result as an array
      *
      * @param string $element_dir
