@@ -6,7 +6,7 @@
     <meta name="csrf-token" content="[+csrf_token+]">
     <title>Evolution CMS Store</title>
     <link rel="stylesheet" type="text/css" href="media/style/[+manager_theme+]/style.css" />
-    <link rel="stylesheet" type="text/css" href="[+site_url+]/assets/modules/store/css/style.css?v=[+v+]-legacydelete1-taskui23" />
+    <link rel="stylesheet" type="text/css" href="[+site_url+]/assets/modules/store/css/style.css?v=[+v+]-legacydelete1-taskui23-extraslayout1" />
     <!--- <link rel="stylesheet" type="text/css" href="media/style/[+manager_theme+]/store.css" /> -->
     <link rel="stylesheet" href="media/style/common/icons/manager-icons.css" />
     <link rel="stylesheet" type="text/css" href="[+site_url+]/assets/modules/store/js/fancybox/jquery.fancybox.css" media="screen" />
@@ -273,14 +273,16 @@
                                 <h3>%title%<span class="store-title-source-chip store-title-source-%source_kind% %source_label_class%">%source_label%</span><span class="package-dev-badge %dev_badge_class%">%dev_badge%</span>%title_state_html%</h3>
                             </a>
                             <span class="descript">%description%</span>
-                            <div class="info_extras">
-                                <span class="item-downloads %download_class%"><i class="evo-icon evo-icon-download"></i><span class="item-downloads-value">%downloads%</span></span>
-                                <button type="button" class="btn btn-sm btn-secondary pull-right item-more %more_hidden_class%"><i class="evo-icon evo-icon-info-small"></i> [+more+]</button>
-                                <button type="button" class="btn btn-sm btn-danger pull-right item-delete %delete_hidden_class%" aria-label="[+delete+]" title="[+delete+]"><i class="evo-icon evo-icon-trash-filled"></i></button>
-                            </div>
-                            <div class="install_extras">
-                                <a href="#" class="btn btn-success item-install %install_hidden_class%" data-text="[+alert_overwrite+]" data-url="%url%" data-source-url="%source_url%" data-id="%id%" data-name="%title%" data-package="%install_target%" data-method="%install_method%" data-command="%install_command%" data-dependencies="%dependencies%" data-installed-state="%installed_state%">[+install+]</a>
-                                <span class="store-select-wrap store-version-wrap %version_hidden_class%"><span class="store-select-display"></span><select name="link"></select></span>
+                            <div class="catalog_actions">
+                                <div class="info_extras">
+                                    <span class="item-downloads %download_class%"><i class="evo-icon evo-icon-download"></i><span class="item-downloads-value">%downloads%</span></span>
+                                    <button type="button" class="btn btn-sm btn-secondary pull-right item-more %more_hidden_class%"><i class="evo-icon evo-icon-info-small"></i> [+more+]</button>
+                                    <button type="button" class="btn btn-sm btn-danger pull-right item-delete %delete_hidden_class%" aria-label="[+delete+]" title="[+delete+]"><i class="evo-icon evo-icon-trash-filled"></i></button>
+                                </div>
+                                <div class="install_extras">
+                                    <a href="#" class="btn btn-success item-install %install_hidden_class%" data-text="[+alert_overwrite+]" data-url="%url%" data-source-url="%source_url%" data-id="%id%" data-name="%title%" data-package="%install_target%" data-method="%install_method%" data-command="%install_command%" data-dependencies="%dependencies%" data-installed-state="%installed_state%">[+install+]</a>
+                                    <span class="store-select-wrap store-version-wrap %version_hidden_class%"><span class="store-select-display"></span><select name="link"></select></span>
+                                </div>
                             </div>
                         </div>
                     </div>
