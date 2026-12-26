@@ -566,9 +566,9 @@
             ),
         ),
         'nesbot/carbon' => array(
-            'pretty_version' => '3.16.0',
-            'version' => '3.16.0.0',
-            'reference' => '17cc63d03fd9ccef4e72e5c6f9bfe884f3d3467c',
+            'pretty_version' => '3.17.0',
+            'version' => '3.17.0.0',
+            'reference' => '05dde16e4a413e72ac500454b4890fb5e4c27057',
             'type' => 'library',
             'install_path' => __DIR__ . '/../nesbot/carbon',
             'aliases' => array(),

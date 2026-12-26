@@ -19,6 +19,7 @@ use Carbon\Exceptions\InvalidCastException;
 use Carbon\Exceptions\InvalidIntervalException;
 use Carbon\Exceptions\InvalidPeriodDateException;
 use Carbon\Exceptions\InvalidPeriodParameterException;
+use Carbon\Exceptions\LocalSettingSafetyException;
 use Carbon\Exceptions\NotACarbonClassException;
 use Carbon\Exceptions\NotAPeriodException;
 use Carbon\Exceptions\PeriodFilterSafetyException;
@@ -1622,11 +1623,15 @@ class CarbonPeriod extends DatePeriodBase implements Countable, JsonSerializable
     {
         if (!method_exists($className, 'instance')) {
             if (is_a($className, DatePeriod::class, true)) {
+                $end = $this->getEndDate();
+
                 return new $className(
                     $this->rawDate($this->getStartDate()),
                     $this->getDateInterval(),
-                    $this->getEndDate() ? $this->rawDate($this->getIncludedEndDate()) : $this->getRecurrences(),
-                    $this->isStartExcluded() ? DatePeriod::EXCLUDE_START_DATE : 0,
+                    $end ? $this->rawDate($this->getIncludedEndDate()) : $this->getRecurrences(),
+                    ($this->isStartExcluded() ? DatePeriod::EXCLUDE_START_DATE : 0) |
+                    // Since PHP 8.2, DatePeriod can include this end date instead of stopping before it
+                    ($end && \defined('DatePeriod::INCLUDE_END_DATE') ? DatePeriod::INCLUDE_END_DATE : 0),
                 );
             }
 
@@ -2386,6 +2391,8 @@ class CarbonPeriod extends DatePeriodBase implements Countable, JsonSerializable
     {
         // Setters return a modified copy once an immutable period is constructed,
         // so the flag is only restored after the values are set on the current instance.
+        // Filtered before anything else so the parent::__unserialize() fallback also gets safe data.
+        $data = LocalSettingSafetyException::filter($data, static::class);
         $constructed = $this->constructed;
         $this->constructed = false;
 
@@ -2463,7 +2470,7 @@ class CarbonPeriod extends DatePeriodBase implements Countable, JsonSerializable
                     continue;
                 }
 
-                if (\is_callable($property)) {
+                if ($property instanceof Closure) {
                     $property($value);
 
                     continue;
