@@ -55,3 +55,29 @@ it('selects the uploader and upload check driver through the fallback chain', fu
         ->and($typeImg)->toContain("image::resolveDriver(\$config['imageDriversPriority'] ?? null)")
         ->and($typeImg)->not->toContain(': "gd";');
 });
+
+it('says that a file is not an image without a warning (PHP 8.5: destructuring false)', function () use ($mcpuk) {
+    require_once $mcpuk . '/lib/class_gd.php';
+    $file = tempnam(sys_get_temp_dir(), 'evo-noimg-');
+    file_put_contents($file, 'plain text');
+    $warnings = [];
+    $level = error_reporting(E_ALL);
+    set_error_handler(static function (int $type, string $message) use (&$warnings): bool {
+        // the call that fails is silenced on purpose
+        if (error_reporting() & $type) {
+            $warnings[] = $message;
+        }
+
+        return true;
+    });
+    try {
+        $results = [image_gd::checkImage($file), (new image_gd($file))->initError, (new gd($file))->init_error];
+    } finally {
+        restore_error_handler();
+        error_reporting($level);
+        unlink($file);
+    }
+
+    expect($results)->toBe([false, true, true])
+        ->and($warnings)->toBe([]);
+});
