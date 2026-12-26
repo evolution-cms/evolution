@@ -324,6 +324,36 @@ nav ul li {
   overflow: hidden;
   background: #FFF;
   position: relative;
+  display: flex;
+  flex-direction: column;
+  width: 100%;
+}
+
+/* Keep the card footer in the document flow, including when descriptions wrap. */
+.item_list .catalog_item {
+  display: flex;
+  min-width: 0;
+}
+
+.item_content .info_block,
+.item_content .catalog_info {
+  display: flex;
+  flex-direction: column;
+  flex: 1 1 auto;
+  min-width: 0;
+}
+
+.item_content .catalog_info {
+  overflow-wrap: anywhere;
+}
+
+.catalog_actions {
+  display: flex;
+  flex-direction: column;
+  margin-top: auto;
+  gap: 8px;
+  padding-top: 8px;
+  min-width: 0;
 }
 
 .grid TD {
@@ -352,22 +382,22 @@ nav ul li {
   border: 0;
   background: #fafafa;
   display: flex;
-  flex-wrap: nowrap;
+  flex-wrap: wrap;
   align-items: center;
   justify-content: flex-start;
   gap: 10px;
-  position: absolute;
   min-height: 58px;
-  width: 100%;
-  left: 0;
-  bottom: 0;
+  margin: 0 -10px -10px;
   text-align: left;
   padding: 7px 9px;
   box-sizing: border-box;
 }
 
 .install_extras .btn {
-  height: 34px;
+  min-height: 34px;
+  max-width: 100%;
+  white-space: normal;
+  overflow-wrap: anywhere;
   padding: 0 16px !important;
   display: inline-flex !important;
   align-items: center;
@@ -545,14 +575,11 @@ nav ul li {
   display: flex;
   align-items: center;
   justify-content: flex-end;
+  flex-wrap: wrap;
   gap: 8px;
   background-color: transparent;
-  position: absolute;
-  height: 28px;
-  right: 10px;
-  bottom: 66px;
+  min-width: 0;
   padding: 0;
-  z-index: 1;
 }
 
 .info_extras .item-downloads {
@@ -594,6 +621,10 @@ nav ul li {
   justify-content: center;
   gap: 6px;
   min-height: 34px;
+  min-width: 0;
+  max-width: 100%;
+  white-space: normal;
+  overflow-wrap: anywhere;
   padding: 0 12px !important;
   line-height: 1;
   font-size: 12px;
@@ -719,6 +750,11 @@ nav ul li {
   margin-bottom: -15px;
   line-height: 1.25em;
   opacity: .6;
+}
+
+.item_content .descript {
+  margin-bottom: 0;
+  overflow-wrap: anywhere;
 }
 
 .sidebar2 {
@@ -1836,17 +1872,15 @@ body,
   margin-top: 4px;
 }
 
-.catalog_item.liststyle .info_extras {
-  display: flex;
-  background: transparent;
-  position: absolute;
-  height: 28px;
-  width: 100%;
-  right: 0;
-  bottom: 2px;
-  text-align: right;
-  padding: 0px 3px;
-  z-index: 2;
+.catalog_item.liststyle .catalog_actions {
+  flex-direction: row-reverse;
+  flex-wrap: wrap;
+  justify-content: space-between;
+  align-items: center;
+  gap: 8px;
+  margin: 0 -10px -10px;
+  padding: 7px 8px;
+  background: #fff;
 }
 
 .catalog_item.liststyle .catalog_thumb,
@@ -1857,20 +1891,18 @@ body,
 
 .catalog_item.liststyle .install_extras {
   border: 0;
-  background: #fff;
-  display: flex;
-  position: absolute;
-  min-height: 45px;
-  left: 0;
-  bottom: 0;
+  background: transparent;
+  min-height: 31px;
+  margin: 0;
+  min-width: 0;
+  max-width: 100%;
   text-align: left;
   gap: 8px;
-  padding: 7px 8px;
+  padding: 0;
 }
 
-.catalog_item.liststyle .install_extras .btn,
-.catalog_item.liststyle .install_extras .store-version-wrap {
-  height: 31px;
+.catalog_item.liststyle .install_extras .btn {
+  min-height: 31px;
 }
 
 /*.catalog_item.liststyle .row-category h3:before {*/
@@ -1883,14 +1915,7 @@ body,
 /*}*/
 
 .catalog_item.liststyle .catalog_info .info_extras {
-  position: absolute;
-  width: auto;
-  height: 31px;
-  left: auto;
-  right: 6px;
-  top: auto;
-  bottom: 7px;
-  transform: none;
+  max-width: 100%;
   align-items: center;
   gap: 6px;
 }
@@ -1906,7 +1931,7 @@ body,
 }
 
 .darkness .install_extras,
-.darkness .catalog_item.liststyle .install_extras{
+.darkness .catalog_item.liststyle .catalog_actions{
   border: 0;
   background: #202329;
 }
@@ -2092,6 +2117,13 @@ body.darkness {
   border-color: #414449 !important;
   background: #202329;
   color: #f5f5f5;
+}
+
+@media (min-width: 576px) and (max-width: 767px) {
+  .item_list .catalog_item:not(.liststyle) {
+    flex: 0 0 50%;
+    max-width: 50%;
+  }
 }
 
 @media (max-width: 1100px) {
