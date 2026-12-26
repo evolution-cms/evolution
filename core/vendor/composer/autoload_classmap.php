@@ -1442,6 +1442,7 @@ return array(
     'EvolutionCMS\\Support\\Captcha' => $baseDir . '/src/Support/Captcha.php',
     'EvolutionCMS\\Support\\ChunkFileStore' => $baseDir . '/src/Support/ChunkFileStore.php',
     'EvolutionCMS\\Support\\ClientIp' => $baseDir . '/src/Support/ClientIp.php',
+    'EvolutionCMS\\Support\\ComposerRemedy' => $baseDir . '/src/Support/ComposerRemedy.php',
     'EvolutionCMS\\Support\\ContextMenu' => $baseDir . '/src/Support/ContextMenu.php',
     'EvolutionCMS\\Support\\CsrfMessage' => $baseDir . '/src/Support/CsrfMessage.php',
     'EvolutionCMS\\Support\\DataGrid' => $baseDir . '/src/Support/DataGrid.php',

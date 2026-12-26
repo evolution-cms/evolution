@@ -839,6 +839,16 @@ final class CustomComposerPackages
     }
 
     /**
+     * Whether core/composer.json requires a package itself.
+     *
+     * @since 3.5.14
+     */
+    public function isCoreRequirement(string $package): bool
+    {
+        return isset($this->coreRequirements()[strtolower($package)]);
+    }
+
+    /**
      * Packages core/composer.json requires itself; they keep the core's version.
      *
      * @return array<string, true>
