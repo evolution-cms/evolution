@@ -1512,9 +1512,8 @@ EXAMPLES;
             if ($plan['reason'] === 'changes') {
                 if ($this->reportsRemedy()) {
                     $this->line(ComposerRemedy::encode(ComposerRemedy::forSiteUpdate($plan['changes'])));
-                } else {
-                    $this->line('To accept these changes, run the update again with --update-custom-packages.');
                 }
+                $this->line('To accept these changes on the command line, run the update again with --update-custom-packages.');
             }
 
             return null;

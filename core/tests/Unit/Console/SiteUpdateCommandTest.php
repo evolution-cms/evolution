@@ -1040,8 +1040,7 @@ test('a system task gets the changes to allow, and consent covers exactly those'
         expect(invokeSiteUpdateMethod($refused, 'preflightComposer', $arguments))->toBeNull();
         [$output, $remedy] = \EvolutionCMS\Support\ComposerRemedy::extract(implode("\n", $refused->lines));
         expect($remedy['changes'])->toBe(['brick/math 1.0.0 => 0.20.0'])
-            ->and($output)->not->toContain('composer-remedy')
-            ->and($output)->not->toContain('--update-custom-packages');
+            ->and($output)->not->toContain('composer-remedy');
 
         $accepted = preflightCommand($workspace . '/custom-composer.json', $answer('0.20.0'), $remedy['changes_key']);
         expect(invokeSiteUpdateMethod($accepted, 'preflightComposer', $arguments))->toStartWith(escapeshellarg('league/csv:9.18.0'));
@@ -1101,6 +1100,10 @@ test('versions that no longer fit stop the update, and an accepted change lets C
         expect(invokeSiteUpdateMethod($refused, 'preflightComposer', [$target, ['league/csv'], ['league/csv' => '9.18.0']]))->toBeNull()
             ->and(implode("\n", $refused->lines))->toContain('do not fit this version')
             ->and(implode("\n", $refused->lines))->toContain('league/csv 9.18.0 => 9.30.0');
+
+        $shown = preflightCommand($workspace . '/custom-composer.json', $answers, \EvolutionCMS\Services\CustomComposerPackages::changesKey(['league/csv 9.18.0 => 9.30.0']));
+        expect(invokeSiteUpdateMethod($shown, 'preflightComposer', [$target, ['league/csv'], ['league/csv' => '9.18.0']]))
+            ->toStartWith(escapeshellarg('league/csv') . ' --with-dependencies');
 
         $accepted = preflightCommand($workspace . '/custom-composer.json', $answers, true);
         expect(invokeSiteUpdateMethod($accepted, 'preflightComposer', [$target, ['league/csv'], ['league/csv' => '9.18.0']]))

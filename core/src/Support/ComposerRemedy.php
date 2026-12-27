@@ -123,7 +123,8 @@ final class ComposerRemedy
     /**
      * The remedy of a site update as its task stored it, null when it offers nothing.
      *
-     * The key is not checked against the list: a diagnostics redactor may have masked a line of it.
+     * A list that no longer matches its key was changed on the way, by a diagnostics redactor say: nobody can
+     * consent to a line they cannot read.
      *
      * @param mixed $remedy
      * @return array{changes: list<string>, changes_key: string}|null
@@ -132,7 +133,7 @@ final class ComposerRemedy
     {
         $key = is_array($remedy) ? ($remedy['changes_key'] ?? null) : null;
         $changes = is_array($remedy) ? array_values(array_filter((array) ($remedy['changes'] ?? []), 'is_string')) : [];
-        if ($changes === [] || !is_string($key) || preg_match('~^[0-9a-f]{64}$~D', $key) !== 1) {
+        if ($changes === [] || !is_string($key) || !hash_equals(CustomComposerPackages::changesKey($changes), $key)) {
             return null;
         }
 
