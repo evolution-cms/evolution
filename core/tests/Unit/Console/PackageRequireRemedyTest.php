@@ -303,6 +303,22 @@ test('a refusal that is not about packages offers nothing', function () {
         ->and($remedy)->toBeNull();
 });
 
+test('a version hidden by another repository of the site offers nothing', function () {
+    $command = remedyProject([['name' => 'acme/new', 'version' => '0.1.0']], ['acme/new' => '*']);
+    $file = $command->project . '/composer.json';
+    $json = json_decode(file_get_contents($file), true);
+    // The first repository that has the package wins, whatever versions the next one offers.
+    array_splice($json['repositories'], 1, 0, [['type' => 'package', 'package' => [['name' => 'acme/new', 'version' => '0.5.0', 'type' => 'metapackage']]]]);
+    file_put_contents($file, json_encode($json));
+
+    [$exitCode, $output, $remedy] = runRemedyInstall($command, ['key' => 'acme/new', 'value' => '0.5.0']);
+
+    expect($exitCode)->not->toBe(0)
+        ->and($output)->toContain('higher repository priority')
+        ->and($remedy)->toBeNull()
+        ->and(remedyLock($command))->toBe(['acme/new' => '0.1.0']);
+});
+
 test('replace refuses anything but another package name', function (string $package) {
     $command = remedyProject([['name' => 'acme/new', 'version' => '1.0.0']], []);
 
