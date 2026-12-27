@@ -219,6 +219,11 @@ under one policy. Do not add a restore path that skips it:
   prefixes `custom/` to path repositories and to `extra.merge-plugin.include` / `require`, a list or a
   single path) and removed again before `moveFiles()`, which
   would otherwise lay it over the site's own.
+- What `plan()` accepts is resolved once: `resolve()` writes the lock in the unpacked core (`composer update --no-install`),
+  asks consent again of the changes that run really made, and turns the rebased local paths in the lock back.
+  `moveFiles()` lays that lock over the site and `installComposerDependencies()` only runs `composer install`; a lock with
+  another hash (`assertResolvedLock()`, before and after the install) rolls the update back. Never run `composer update` in
+  `make:site` after `moveFiles()`: it could apply changes nobody was shown.
 - `make:site` scopes Composer authentication through `ComposerEnvironment`: keep the normal
   Composer home (explicit, user/XDG or Windows), with `core/composer` only as the no-home fallback.
   Its legacy auth file supplies fallback credentials; normal global config/auth, `core/auth.json`,

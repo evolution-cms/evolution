@@ -123,7 +123,6 @@ test('site updater repairs composer vendor state before artisan commands', funct
 
     expect($source)
         ->toContain('$this->composerInstallCommand()')
-        ->toContain('buildCustomComposerUpdateCommand')
         ->toContain('$this->composerDumpAutoloadCommand()')
         ->toContain("runCoreShellCommand('php artisan package:discover')")
         ->toContain('--no-scripts')
@@ -132,9 +131,8 @@ test('site updater repairs composer vendor state before artisan commands', funct
         ->not->toContain('new Application()')
         ->not->toContain("runCoreShellCommand('composer update')");
 
-    expect($source)->toContain('$this->installComposerDependencies($customPackageUpdate, $customPackageNames);');
-    expect(strpos($source, '$this->installComposerDependencies($customPackageUpdate, $customPackageNames);'))->toBeLessThan(strpos($source, '$this->runCoreMigrations();'));
-    expect(strpos($source, 'buildCustomComposerUpdateCommand'))->toBeLessThan(strpos($source, '$this->composerInstallCommand()'));
+    expect($source)->toContain('$this->installComposerDependencies($resolvedLock, $customPackageNames);');
+    expect(strpos($source, '$this->installComposerDependencies($resolvedLock, $customPackageNames);'))->toBeLessThan(strpos($source, '$this->runCoreMigrations();'));
     expect(strpos($source, '$this->composerInstallCommand()'))->toBeLessThan(strpos($source, '$this->composerDumpAutoloadCommand()'));
     expect(strpos($source, '$this->composerDumpAutoloadCommand()'))->toBeLessThan(strpos($source, "runCoreShellCommand('php artisan package:discover')"));
     $withoutVendorCopy = new class extends SiteUpdateCommand {
@@ -175,12 +173,6 @@ test('site updater accepts only real composer package names for scoped updates',
 });
 
 test('site updater builds scoped composer update for custom packages', function () {
-    $composerBinary = getenv('COMPOSER_BINARY');
-    $composerBin = getenv('COMPOSER_BIN');
-
-    putenv('COMPOSER_BINARY');
-    putenv('COMPOSER_BIN');
-
     $arguments = (new EvolutionCMS\Services\CustomComposerPackages(sys_get_temp_dir()))->updateArguments([
         'evolution-cms/eai' => '1.2.3',
         'php' => '',
@@ -188,16 +180,9 @@ test('site updater builds scoped composer update for custom packages', function 
         'bad package' => '',
         'seiger/scommerce' => '',
     ], true);
-    $withoutVendorCopy = new class extends SiteUpdateCommand {
-        protected function bundledComposerScript(): string
-        {
-            return sys_get_temp_dir() . '/no-such-dir-' . getmypid() . '/composer';
-        }
-    };
-    $command = withoutBundledComposerOnPath(fn () => invokeSiteUpdateMethod($withoutVendorCopy, 'buildCustomComposerUpdateCommand', [$arguments]));
 
-    // The builder quotes each package with escapeshellarg(), whose quoting style
-    // is platform specific, so the expectation is quoted the same way.
+    // Each package is quoted with escapeshellarg(), whose quoting style is platform specific,
+    // so the expectation is quoted the same way.
     $quoted = implode(' ', array_map('escapeshellarg', [
         'evolution-cms/eai:1.2.3',
         'seiger/stask:1.0.10',
@@ -205,11 +190,8 @@ test('site updater builds scoped composer update for custom packages', function 
     ]));
 
     // --with-all-dependencies would let Composer move the core's own packages too.
-    expect($command)
-        ->toBe("composer update {$quoted} --with-dependencies --minimal-changes --no-dev --no-interaction --prefer-dist --optimize-autoloader --classmap-authoritative --no-scripts");
-
-    $composerBinary === false ? putenv('COMPOSER_BINARY') : putenv('COMPOSER_BINARY=' . $composerBinary);
-    $composerBin === false ? putenv('COMPOSER_BIN') : putenv('COMPOSER_BIN=' . $composerBin);
+    expect($arguments)
+        ->toBe("{$quoted} --with-dependencies --minimal-changes --no-dev --no-interaction --prefer-dist --optimize-autoloader --classmap-authoritative --no-scripts");
 });
 
 test('site updater accepts configured composer binary', function () {
@@ -904,6 +886,7 @@ function siteUpdateWithoutComposer(?string $script, string $php = "'php'", strin
 
 /**
  * @param array<string, array{0: int, 1: string}> $answers Command fragment => exit code and output, first match wins.
+ *        The update that writes the lock (--no-install) answers as its dry run did, unless named itself.
  */
 function preflightCommand(string $customComposer, array $answers, bool|string $allow = false, string $composer = 'composer', bool $report = false): SiteUpdateCommand
 {
@@ -950,8 +933,11 @@ function preflightCommand(string $customComposer, array $answers, bool|string $a
                 return 0;
             }
             foreach ($this->answers as $fragment => [$exitCode, $text]) {
-                if (str_contains($command, $fragment)) {
+                if (str_contains($command, $fragment) || str_contains(str_replace(' --no-install', ' --dry-run', $command), $fragment)) {
                     $output = explode("\n", $text);
+                    if ($exitCode === 0 && str_contains($command, ' --no-install')) {
+                        file_put_contents($match[2] . '/composer.lock', json_encode(['packages' => [], 'packages-dev' => [], 'resolved' => $text]));
+                    }
 
                     return $exitCode;
                 }
@@ -980,14 +966,21 @@ test('custom packages that fit the new version are restored at the versions the 
     ]);
 
     try {
-        $arguments = invokeSiteUpdateMethod($command, 'preflightComposer', [$target, ['league/csv'], ['league/csv' => '9.18.0']]);
+        $lock = invokeSiteUpdateMethod($command, 'preflightComposer', [$target, ['league/csv'], ['league/csv' => '9.18.0']]);
+        $arguments = ' update ' . escapeshellarg('league/csv:9.18.0') . ' --with-dependencies --minimal-changes';
 
-        expect($arguments)->toStartWith(escapeshellarg('league/csv:9.18.0') . ' --with-dependencies --minimal-changes')
-            ->and($arguments)->not->toContain('--with-all-dependencies')
+        // The answer stands for the lock Composer wrote in the unpacked core.
+        expect($lock)->toBe(hash_file('sha256', $target . '/composer.lock'))
+            ->and($command->commands)->toHaveCount(3)
+            ->and($command->commands[1])->toContain($arguments)
+            ->and($command->commands[2])->toContain($arguments)
+            ->and($command->commands[2])->toContain('--no-install')
+            ->and($command->commands[2])->not->toContain('--dry-run')
+            ->and($command->commands[2])->not->toContain('--with-all-dependencies')
             ->and($command->commands[1])->toContain('--working-dir=' . escapeshellarg($target))
             ->and($command->commands[1])->toContain('--dry-run')
             // The check ran against a copy of the site's custom composer.json in the unpacked core...
-            ->and($command->staged)->toContain(true)
+            ->and($command->staged)->toBe([true, true])
             // ...which is gone again, or moveFiles() would lay it over the site's own.
             ->and(is_file($target . '/custom/composer.json'))->toBeFalse();
     } finally {
@@ -1023,7 +1016,7 @@ test('a dry run that moves a package of the core stops the update unless it is a
 
         $accepted = preflightCommand($workspace . '/custom-composer.json', $answers, true);
         expect(invokeSiteUpdateMethod($accepted, 'preflightComposer', [$target, ['league/csv'], ['league/csv' => '9.18.0']]))
-            ->toStartWith(escapeshellarg('league/csv:9.18.0'))
+            ->toBe(hash_file('sha256', $target . '/composer.lock'))
             ->and(implode("\n", $accepted->lines))->toContain('accepted: illuminate/contracts v12.70.0 => v12.70.1');
     } finally {
         SiteUpdateCommand::rmdirs($workspace);
@@ -1043,12 +1036,89 @@ test('a system task gets the changes to allow, and consent covers exactly those'
             ->and($output)->not->toContain('composer-remedy');
 
         $accepted = preflightCommand($workspace . '/custom-composer.json', $answer('0.20.0'), $remedy['changes_key']);
-        expect(invokeSiteUpdateMethod($accepted, 'preflightComposer', $arguments))->toStartWith(escapeshellarg('league/csv:9.18.0'));
+        expect(invokeSiteUpdateMethod($accepted, 'preflightComposer', $arguments))->toBe(hash_file('sha256', $target . '/composer.lock'));
 
         // The branch moved on in between: what nobody was shown is not allowed.
         $other = preflightCommand($workspace . '/custom-composer.json', $answer('0.19.0'), $remedy['changes_key'], 'composer', true);
         expect(invokeSiteUpdateMethod($other, 'preflightComposer', $arguments))->toBeNull()
             ->and(implode("\n", $other->lines))->toContain('brick/math 1.0.0 => 0.19.0');
+    } finally {
+        SiteUpdateCommand::rmdirs($workspace);
+    }
+});
+
+test('a resolution that differs from the one the check saw is not applied', function () {
+    [$workspace, $target] = preflightWorkspace();
+    $shown = ['brick/math 1.0.0 => 0.20.0'];
+    $output = fn (string $extra) => [0, "  - Locking league/csv (9.18.0)\n  - Downgrading brick/math (1.0.0 => 0.20.0)" . $extra];
+    $arguments = [$target, ['league/csv'], ['league/csv' => '9.18.0']];
+    // The dry run comes to the allowed list; the update that writes the lock moves one more package.
+    $answers = [
+        '--no-install' => $output("\n  - Upgrading illuminate/contracts (v12.70.0 => v12.71.0)"),
+        '--dry-run' => $output(''),
+    ];
+
+    try {
+        $moved = preflightCommand($workspace . '/custom-composer.json', $answers, \EvolutionCMS\Services\CustomComposerPackages::changesKey($shown), 'composer', true);
+        expect(invokeSiteUpdateMethod($moved, 'preflightComposer', $arguments))->toBeNull()
+            ->and(implode("\n", $moved->lines))->toContain('Nothing was changed');
+        // The new list is what the manager asks about next.
+        [, $remedy] = \EvolutionCMS\Support\ComposerRemedy::extract(implode("\n", $moved->lines));
+        expect($remedy['changes'])->toBe(['brick/math 1.0.0 => 0.20.0', 'illuminate/contracts v12.70.0 => v12.71.0']);
+
+        // The same where no change needed consent at first.
+        $unasked = preflightCommand($workspace . '/custom-composer.json', ['--no-install' => $answers['--no-install'], '--dry-run' => [0, '  - Locking league/csv (9.18.0)']]);
+        expect(invokeSiteUpdateMethod($unasked, 'preflightComposer', $arguments))->toBeNull();
+
+        // Any change allowed: the log names the ones really made.
+        $any = preflightCommand($workspace . '/custom-composer.json', $answers, true);
+        expect(invokeSiteUpdateMethod($any, 'preflightComposer', $arguments))->toBe(hash_file('sha256', $target . '/composer.lock'))
+            ->and(implode("\n", $any->lines))->toContain('accepted: illuminate/contracts v12.70.0 => v12.71.0');
+
+        $failed = preflightCommand($workspace . '/custom-composer.json', ['--no-install' => [2, 'The "https://repo.packagist.org/packages.json" file could not be downloaded'], '--dry-run' => $output('')], true);
+        expect(invokeSiteUpdateMethod($failed, 'preflightComposer', $arguments))->toBeNull()
+            ->and(implode("\n", $failed->lines))->toContain('could not be downloaded');
+    } finally {
+        SiteUpdateCommand::rmdirs($workspace);
+    }
+});
+
+test('the lock resolved in the unpacked core leads to local packages from the core of the site', function () {
+    $workspace = updateGuardWorkspace();
+    $site = $workspace . '/site/core';
+    $target = $workspace . '/site/_temp1/evolution/core';
+    mkdir($site . '/custom/packages/widget', 0777, true);
+    mkdir($target . '/custom', 0777, true);
+    $live = str_replace('\\', '/', realpath($site));
+    $packages = new \EvolutionCMS\Services\CustomComposerPackages($site);
+    $rebased = $packages->rebasedCustomComposerJson(['repositories' => [['type' => 'path', 'url' => 'packages/widget']]], $target);
+    $lock = json_encode(['packages' => [
+        // The merge plugin puts "custom/" in front.
+        ['name' => 'acme/widget', 'version' => 'dev-main', 'dist' => ['type' => 'path', 'url' => 'custom/' . $rebased['repositories'][0]['url']], 'autoload' => new stdClass()],
+        ['name' => 'acme/elsewhere', 'version' => '1.0.0', 'dist' => ['type' => 'path', 'url' => '/srv/packages/elsewhere']],
+        ['name' => 'acme/zipped', 'version' => '1.0.0', 'dist' => ['type' => 'zip', 'url' => $live . '/custom/artifacts/zipped.zip']],
+        ['name' => 'league/csv', 'version' => '9.18.0', 'dist' => ['type' => 'zip', 'url' => 'https://api.github.com/repos/thephpleague/csv/zipball/1']],
+    ], 'packages-dev' => []], JSON_UNESCAPED_SLASHES);
+    $run = function () use ($target, $lock): array {
+        file_put_contents($target . '/composer.lock', $lock);
+
+        return [0, '  - Locking acme/widget (dev-main)'];
+    };
+
+    try {
+        $staged = new \EvolutionCMS\Services\CustomComposerPackages($target);
+        $plan = $staged->resolve($run, 'composer', ['arguments' => 'acme/widget', 'pinsFit' => true], ['acme/widget' => 'dev-main'], ['acme/widget'], false, false, $site);
+        $written = json_decode(file_get_contents($target . '/composer.lock'));
+
+        expect($plan['ok'])->toBeTrue()
+            ->and($plan['lock'])->toBe($staged->lockHash())
+            ->and(array_map(fn ($package) => $package->dist->url, $written->packages))->toBe([
+                'custom/packages/widget',
+                '/srv/packages/elsewhere',
+                'custom/artifacts/zipped.zip',
+                'https://api.github.com/repos/thephpleague/csv/zipball/1',
+            ])
+            ->and($written->packages[0]->autoload)->toBeInstanceOf(stdClass::class);
     } finally {
         SiteUpdateCommand::rmdirs($workspace);
     }
@@ -1103,11 +1173,13 @@ test('versions that no longer fit stop the update, and an accepted change lets C
 
         $shown = preflightCommand($workspace . '/custom-composer.json', $answers, \EvolutionCMS\Services\CustomComposerPackages::changesKey(['league/csv 9.18.0 => 9.30.0']));
         expect(invokeSiteUpdateMethod($shown, 'preflightComposer', [$target, ['league/csv'], ['league/csv' => '9.18.0']]))
-            ->toStartWith(escapeshellarg('league/csv') . ' --with-dependencies');
+            ->toBe(hash_file('sha256', $target . '/composer.lock'))
+            ->and($shown->commands[array_key_last($shown->commands)])->toContain(' update ' . escapeshellarg('league/csv') . ' --with-dependencies');
 
         $accepted = preflightCommand($workspace . '/custom-composer.json', $answers, true);
         expect(invokeSiteUpdateMethod($accepted, 'preflightComposer', [$target, ['league/csv'], ['league/csv' => '9.18.0']]))
-            ->toStartWith(escapeshellarg('league/csv') . ' --with-dependencies');
+            ->toBe(hash_file('sha256', $target . '/composer.lock'))
+            ->and($accepted->commands[array_key_last($accepted->commands)])->toContain(' update ' . escapeshellarg('league/csv') . ' --with-dependencies');
     } finally {
         SiteUpdateCommand::rmdirs($workspace);
     }
@@ -1272,8 +1344,8 @@ test('an archive without vendor is checked with the vendor of the site', functio
     try {
         // The merge plugin that reads custom/composer.json is in the vendor of the site only.
         [$arguments, $command, $after] = withoutBundledComposerOnPath(fn () => $run('composer'));
-        expect($arguments)->toStartWith(escapeshellarg('league/csv:9.18.0'))
-            ->and($command->vendorDirs)->toBe([$siteVendor])
+        expect($arguments)->toBe(hash_file('sha256', $target . '/composer.lock'))
+            ->and($command->vendorDirs)->toBe([$siteVendor, $siteVendor])
             ->and($after)->toBeFalse();
 
         [, , $after] = withoutBundledComposerOnPath(fn () => $run('composer', '/elsewhere'));
@@ -1287,7 +1359,7 @@ test('an archive without vendor is checked with the vendor of the site', functio
         // An archive with a vendor of its own is checked against that one.
         rename($siteVendor . '/composer/installed.json', $target . '/vendor/composer/installed.json');
         [, $command] = withoutBundledComposerOnPath(fn () => $run('composer'));
-        expect($command->vendorDirs)->toBe([false]);
+        expect($command->vendorDirs)->toBe([false, false]);
     } finally {
         SiteUpdateCommand::rmdirs($workspace);
     }
@@ -1299,7 +1371,7 @@ test('make:site checks the custom packages before it replaces a single file', fu
 
     expect(strpos($update, 'previousVersions($customPackageNames)'))->toBeLessThan(strpos($update, '$this->downloadUpdateArchive('))
         ->and(strpos($update, '$this->preflightComposer('))->toBeLessThan(strpos($update, 'self::moveFiles('))
-        ->and($update)->toContain("if (\$customPackageUpdate === null) {\n                self::rmdirs(\$temp_dir);\n\n                return false;");
+        ->and($update)->toContain("if (\$resolvedLock === null) {\n                self::rmdirs(\$temp_dir);\n\n                return false;");
 });
 
 test('without a standalone Composer make:site runs the copy of core/vendor through PHP', function () {
@@ -1312,8 +1384,7 @@ test('without a standalone Composer make:site runs the copy of core/vendor throu
         $bundled = "'php' " . escapeshellarg($script);
 
         expect(invokeSiteUpdateMethod($command, 'composerInstallCommand'))->toStartWith($bundled . ' install ')
-            ->and(invokeSiteUpdateMethod($command, 'composerDumpAutoloadCommand'))->toStartWith($bundled . ' dump-autoload ')
-            ->and(invokeSiteUpdateMethod($command, 'buildCustomComposerUpdateCommand', ["'league/csv:9.18.0'"]))->toStartWith($bundled . ' update ');
+            ->and(invokeSiteUpdateMethod($command, 'composerDumpAutoloadCommand'))->toStartWith($bundled . ' dump-autoload ');
     } finally {
         SiteUpdateCommand::rmdirs($workspace);
     }
