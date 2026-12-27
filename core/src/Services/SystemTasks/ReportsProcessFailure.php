@@ -1,5 +1,8 @@
 <?php namespace EvolutionCMS\Services\SystemTasks;
 
+use EvolutionCMS\Services\CustomComposerPackages;
+use EvolutionCMS\Support\ComposerRemedy;
+
 /**
  * Puts the tail of a failed child process into the task log.
  *
@@ -32,6 +35,9 @@ trait ReportsProcessFailure
      * Composer refusing a PHP with known vulnerabilities is named (VulnerablePhp::ERROR_CODE), so the
      * manager can tell the operator to update PHP rather than show Composer's problem report.
      *
+     * When Composer could not resolve the requirements, its own problem report is the reason: the
+     * rollback that follows prints more lines after it, so the tail names nothing.
+     *
      * @since 3.5.10
      * @param string $prefix Start of the message, such as "migrate failed with exit code 1."
      * @param string $output Output of the process.
@@ -40,6 +46,11 @@ trait ReportsProcessFailure
      */
     protected function processFailureException(string $prefix, string $output, string $reason): \RuntimeException
     {
+        if (ComposerRemedy::unresolvable($output)) {
+            $problems = trim((string) preg_replace('~\s+~', ' ', CustomComposerPackages::composerProblems($output)));
+            $reason = $problems !== '' ? $problems : $reason;
+        }
+
         $message = $reason !== '' ? $prefix . ' ' . $reason : $prefix;
         $vulnerablePhp = \EvolutionCMS\Support\VulnerablePhp::fromComposerOutput($output);
         if ($vulnerablePhp !== null) {

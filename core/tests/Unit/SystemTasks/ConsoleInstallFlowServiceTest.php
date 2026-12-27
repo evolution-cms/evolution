@@ -177,3 +177,42 @@ test('an allowed remedy reaches package:installrequire as options', function () 
     expect(preg_grep('~^--(replace|with-all)~', $plain))->toBe([])
         ->and(array_values(preg_grep('~^--(replace|with-all)~', $allowed)))->toBe(['--replace=acme/old', '--replace=acme/older', '--with-all-dependencies']);
 });
+
+test('a refused install names the problem Composer reported, not the end of the rollback', function () {
+    if (!defined('EVO_CORE_PATH')) {
+        define('EVO_CORE_PATH', dirname(__DIR__, 3) . '/');
+    }
+    $problem = 'Root composer.json requires acme/new 0.5.0, it is satisfiable by acme/new[0.5.0] from composer repo (https://repo.packagist.org)'
+        . ' but acme/new[' . str_repeat('dev-some-branch, ', 20) . '0.1.0] from vcs repo (github https://github.com/acme/fork) has higher repository priority.';
+    $output = implode("\n", [
+        'Updating dependencies',
+        'Your requirements could not be resolved to an installable set of packages.',
+        '',
+        '  Problem 1',
+        '    - ' . $problem,
+        '',
+        'Use the option --with-all-dependencies (-W) to allow upgrades, downgrades and removals for packages currently locked to specific versions.',
+        'Composer update failed; restoring the previous dependencies.',
+        'Nothing to install, update or remove',
+        ...array_fill(0, 60, 'Package acme/lib is still discovered because it is required by acme/site.'),
+        'Use the `composer fund` command to find out more!',
+    ]);
+    $service = new class extends ConsoleInstallFlowService {
+        public string $output = '';
+
+        protected function buildArtisanProcessArguments($command, array $arguments)
+        {
+            return [PHP_BINARY, '-r', 'echo base64_decode($argv[1]); exit(2);', base64_encode($this->output)];
+        }
+    };
+    $service->output = $output;
+
+    try {
+        invokeConsoleInstallFlowMethod($service, 'runArtisanCommand', ['package:installrequire', ['key' => 'acme/new'], 'install_require', 30, 'Running']);
+        $message = '';
+    } catch (RuntimeException $exception) {
+        $message = $exception->getMessage();
+    }
+
+    expect($message)->toBe('package:installrequire failed with exit code 2. Problem 1 - ' . $problem);
+});
