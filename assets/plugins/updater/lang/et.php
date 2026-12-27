@@ -97,4 +97,6 @@ $_lang['updater_live_update_show_progress'] = 'Näita uuendamise edenemist';
 $_lang['updater_live_update_server_activity'] = 'Serveri viimane tegevus: %s tagasi.';
 $_lang['updater_live_update_no_answer'] = 'Haldusliides ei ole vastanud %1$s (katsed: %2$s). Järgmine katse %3$s s pärast.';
 $_lang['updater_live_update_failed'] = 'Uuendamist ei saa alustada.';
+$_lang['updater_live_update_remedy_title'] = 'Midagi ei muudetud. Uuendamiseks on vaja teie luba nende Composeri pakettide muutmiseks:';
+$_lang['updater_live_update_remedy_allow'] = 'Luba ja uuenda';
 $_lang['updater_live_update_invalid_response'] = 'Haldusliides tagastas vigase uuendamisvastuse.';

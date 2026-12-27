@@ -78,4 +78,6 @@ $_lang['updater_live_update_show_progress'] = 'نمایش پیشرفت به‌ر
 $_lang['updater_live_update_server_activity'] = 'آخرین فعالیت سرور: %s پیش.';
 $_lang['updater_live_update_no_answer'] = 'پنل مدیریت به مدت %1$s پاسخی نداده است (تلاش‌ها: %2$s). تلاش بعدی تا %3$s ثانیه دیگر.';
 $_lang['updater_live_update_failed'] = 'شروع به‌روزرسانی ممکن نشد.';
+$_lang['updater_live_update_remedy_title'] = 'هیچ چیزی تغییر نکرد. به‌روزرسانی برای تغییر این بسته‌های Composer به اجازهٔ شما نیاز دارد:';
+$_lang['updater_live_update_remedy_allow'] = 'اجازه و به‌روزرسانی';
 $_lang['updater_live_update_invalid_response'] = 'پنل مدیریت پاسخ نامعتبری برای به‌روزرسانی برگرداند.';

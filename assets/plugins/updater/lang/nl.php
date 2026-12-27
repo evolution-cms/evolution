@@ -92,4 +92,6 @@ $_lang['updater_live_update_show_progress'] = 'Voortgang van de update tonen';
 $_lang['updater_live_update_server_activity'] = 'Laatste serveractiviteit: %s geleden.';
 $_lang['updater_live_update_no_answer'] = 'Geen antwoord van het beheerpaneel gedurende %1$s (pogingen: %2$s). Volgende poging over %3$s s.';
 $_lang['updater_live_update_failed'] = 'Kan update niet starten.';
+$_lang['updater_live_update_remedy_title'] = 'Er is niets gewijzigd. De update heeft uw toestemming nodig om deze Composer-pakketten te wijzigen:';
+$_lang['updater_live_update_remedy_allow'] = 'Toestaan en updaten';
 $_lang['updater_live_update_invalid_response'] = 'Het beheerpaneel heeft een ongeldig antwoord op de update geretourneerd.';

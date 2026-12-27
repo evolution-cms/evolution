@@ -110,4 +110,6 @@ $_lang['updater_live_update_show_progress'] = 'Ցույց տալ թարմացմ�
 $_lang['updater_live_update_server_activity'] = 'Սերվերի վերջին ակտիվությունը՝ %s առաջ։';
 $_lang['updater_live_update_no_answer'] = 'Կառավարման վահանակը չի պատասխանում %1$s (փորձեր՝ %2$s)։ Հաջորդ փորձը՝ %3$s վ հետո։';
 $_lang['updater_live_update_failed'] = 'Չհաջողվեց սկսել թարմացումը։';
+$_lang['updater_live_update_remedy_title'] = 'Ոչինչ չի փոխվել։ Թարմացման համար անհրաժեշտ է ձեր թույլտվությունը՝ Composer-ի այս փաթեթները փոխելու համար:';
+$_lang['updater_live_update_remedy_allow'] = 'Թույլատրել և թարմացնել';
 $_lang['updater_live_update_invalid_response'] = 'Կառավարման վահանակը թարմացման անվավեր պատասխան է վերադարձրել։';

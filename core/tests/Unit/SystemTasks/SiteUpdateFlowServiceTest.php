@@ -217,3 +217,65 @@ test('site update flow runs make site without the quiet verbosity of its worker'
 
     expect($process->getOutput())->toBe('SHELL_VERBOSITY: not inherited.');
 });
+
+/** make:site refusing the package changes; records the arguments it was started with. */
+function refusingSiteUpdateFlow(): SiteUpdateFlowService
+{
+    return new class extends SiteUpdateFlowService {
+        public array $arguments = [];
+
+        public function __construct()
+        {
+            parent::__construct(sys_get_temp_dir());
+        }
+
+        protected function createProcess(array $arguments): \Symfony\Component\Process\Process
+        {
+            $this->arguments = $arguments;
+            $remedy = \EvolutionCMS\Support\ComposerRemedy::forSiteUpdate(['brick/math 1.0.0 => 0.20.0']);
+
+            return new \Symfony\Component\Process\Process([PHP_BINARY, '-r', 'echo $argv[1]; exit(1);', '--',
+                "acme/report requires brick/math >=0.11 <1.0 -> found brick/math[0.20.0].\n" . \EvolutionCMS\Support\ComposerRemedy::encode($remedy) . "\n"]);
+        }
+    };
+}
+
+test('a site update that needs consent fails with the changes to allow', function () {
+    $service = refusingSiteUpdateFlow();
+    $task = new SystemCliTask();
+    $task->setRawAttributes(['requested_version' => '3.6.x', 'payload_json' => json_encode(['target_ref' => '3.6.x', 'backup_database' => false])], true);
+    $messages = [];
+    $failure = null;
+
+    try {
+        $service->execute($task, function ($step, $progress, $message) use (&$messages) {
+            $messages[] = $message;
+        });
+    } catch (\EvolutionCMS\Services\SystemTasks\TaskFailedException $exception) {
+        $failure = $exception;
+    }
+
+    expect($failure?->errorCode())->toBe('COMPOSER_CONSENT_REQUIRED')
+        ->and($failure->result()['remedy']['changes'])->toBe(['brick/math 1.0.0 => 0.20.0'])
+        ->and(mb_strlen($failure->getMessage()))->toBeLessThanOrEqual(SystemTaskService::MESSAGE_LENGTH)
+        ->and($service->arguments)->toContain('--report-remedy')
+        ->and(implode("\n", $service->arguments))->not->toContain('--accept-package-changes')
+        // the constraint is not taken for a tag, and the line for the task stays out of the log
+        ->and($messages)->toContain('acme/report requires brick/math >=0.11 <1.0 -> found brick/math[0.20.0].')
+        ->and(implode("\n", $messages))->not->toContain('composer-remedy');
+});
+
+test('a site update passes on the changes an administrator allowed', function () {
+    $service = refusingSiteUpdateFlow();
+    $task = new SystemCliTask();
+    $key = str_repeat('a', 64);
+    $task->setRawAttributes(['requested_version' => '3.6.x', 'payload_json' => json_encode(['target_ref' => '3.6.x', 'backup_database' => false, 'accepted_package_changes' => $key])], true);
+
+    try {
+        $service->execute($task);
+    } catch (\RuntimeException) {
+    }
+
+    expect($service->arguments)->toContain('--accept-package-changes=' . $key)
+        ->and($service->arguments)->not->toContain('--update-custom-packages');
+});

@@ -255,7 +255,7 @@ final class CustomComposerPackages
      * The dry run with the pinned versions comes first. When Composer cannot resolve
      * it, a run that leaves the versions to Composer shows what would have to change.
      * The answer is ok only when nothing changes beyond installing the pinned versions,
-     * or the operator allowed it, and the Composer of core/vendor would not replace the
+     * or the operator allowed it (any change, or exactly the ones changesKey() stands for), and the Composer of core/vendor would not replace the
      * packages it runs on.
      *
      * @param callable $run Runs a shell command: fn(string $command): array{0: int, 1: string}.
@@ -263,14 +263,14 @@ final class CustomComposerPackages
      * @param array<string, string> $pins From pins().
      * @param array<int, string> $packages Custom package names.
      * @param bool $minimalChanges Whether that Composer knows --minimal-changes.
-     * @param bool $allowChanges Whether the operator allowed other versions.
+     * @param bool|string $allowChanges Whether the operator allowed other versions, or the changesKey() of the ones allowed.
      * @param bool $bundled Whether that Composer runs from core/vendor (isBundledComposer()).
-     * @return array{ok: bool, reason: string, arguments: string, changes: list<string>, runtime: list<string>, pinsFit: bool, output: string}
-     *         reason is '' when ok, else 'unavailable', 'unresolvable', 'changes' or 'runtime'.
+     * @return array{ok: bool, reason: string, arguments: string, changes: list<string>, runtime: list<string>, pinsFit: bool, problem: string, output: string}
+     *         reason is '' when ok, else 'unavailable', 'unresolvable', 'changes' or 'runtime'; problem says why the pins do not fit.
      */
-    public function plan(callable $run, string $composer, array $pins, array $packages, bool $minimalChanges, bool $allowChanges, bool $bundled): array
+    public function plan(callable $run, string $composer, array $pins, array $packages, bool $minimalChanges, bool|string $allowChanges, bool $bundled): array
     {
-        $plan = ['ok' => false, 'reason' => '', 'arguments' => $this->updateArguments($pins, $minimalChanges), 'changes' => [], 'runtime' => [], 'pinsFit' => true, 'output' => ''];
+        $plan = ['ok' => false, 'reason' => '', 'arguments' => $this->updateArguments($pins, $minimalChanges), 'changes' => [], 'runtime' => [], 'pinsFit' => true, 'problem' => '', 'output' => ''];
         $dryRun = fn (string $arguments): array => $run($composer . ' update ' . $arguments
             . ' --working-dir=' . escapeshellarg(rtrim($this->corePath, '/\\')) . ' --dry-run 2>&1');
 
@@ -283,6 +283,7 @@ final class CustomComposerPackages
         }
         if ((int) $exitCode !== 0) {
             $plan['pinsFit'] = false;
+            $plan['problem'] = self::composerProblems((string) $output);
             // Every custom package, also one the release ships at a version its constraint
             // refuses: Composer may only move it with consent, and the dry run says to what.
             $customOnly = [];
@@ -312,12 +313,7 @@ final class CustomComposerPackages
         $plan['output'] = self::outputTail((string) $output);
         // What the restore changes is judged on the lock; any vendor operation can hit the bundled Composer.
         $plan['changes'] = self::unexpectedChanges(self::operations((string) $output, true), $pins, $packages);
-        if ($plan['changes'] !== [] && !$allowChanges) {
-            $plan['reason'] = 'changes';
-
-            return $plan;
-        }
-
+        // First: no consent helps against it, so none is asked for.
         if ($bundled) {
             $plan['runtime'] = array_values(array_intersect(array_keys(self::operations((string) $output)), $this->composerRuntimePackages()));
             if ($plan['runtime'] !== []) {
@@ -325,6 +321,12 @@ final class CustomComposerPackages
 
                 return $plan;
             }
+        }
+        $allowed = is_string($allowChanges) ? hash_equals(self::changesKey($plan['changes']), $allowChanges) : $allowChanges;
+        if ($plan['changes'] !== [] && !$allowed) {
+            $plan['reason'] = 'changes';
+
+            return $plan;
         }
 
         $plan['ok'] = true;
@@ -375,6 +377,34 @@ final class CustomComposerPackages
     }
 
     /**
+     * Stands for a list of changes an operator was shown, so that consent to it covers no other.
+     *
+     * @since 3.5.14
+     * @param list<string> $changes From plan().
+     * @return string
+     */
+    public static function changesKey(array $changes): string
+    {
+        sort($changes);
+
+        return hash('sha256', implode("\n", $changes));
+    }
+
+    /**
+     * The problems Composer lists when it cannot resolve the requirements, '' when it lists none.
+     */
+    private static function composerProblems(string $output): string
+    {
+        $output = str_replace("\r\n", "\n", $output);
+        if (preg_match('~^\s*Problem 1\n.*?(?=\n[ \t]*\n(?![ \t]*Problem \d)|\z)~ms', $output, $match) !== 1) {
+            return '';
+        }
+
+        // The first lines name the package, further ones only list alternatives.
+        return implode("\n", array_slice(explode("\n", trim($match[0])), 0, 8));
+    }
+
+    /**
      * Whether the shell could not start the command at all: 127 not found, 126 not executable.
      *
      * @since 3.5.13
@@ -389,7 +419,7 @@ final class CustomComposerPackages
     /**
      * Explain in a few lines why plan() or planInstall() refused.
      *
-     * @param array{reason: string, changes: list<string>, runtime: list<string>, pinsFit: bool, output: string} $plan
+     * @param array{reason: string, changes: list<string>, runtime: list<string>, pinsFit: bool, problem?: string, output: string} $plan
      * @param array<string, string>|null $lang Lexicon for the PHP vulnerability notice (VulnerablePhp::message()).
      * @return string
      */
@@ -408,7 +438,8 @@ final class CustomComposerPackages
                 return ($plan['pinsFit']
                         ? 'Restoring the custom Composer packages would change installed versions:'
                         : 'The custom Composer packages at the versions the site ran do not fit this version of Evolution CMS. Restoring them would change:')
-                    . "\n  - " . implode("\n  - ", $plan['changes']);
+                    . "\n  - " . implode("\n  - ", $plan['changes'])
+                    . (($plan['problem'] ?? '') !== '' ? "\nWhy the versions the site ran do not fit:\n" . $plan['problem'] : '');
             case 'runtime':
                 return 'Composer would replace packages the Composer of core/vendor runs on ('
                     . implode(', ', $plan['runtime']) . '), which would stop it halfway. Run it with a standalone Composer.';

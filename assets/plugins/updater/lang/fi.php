@@ -78,4 +78,6 @@ $_lang['updater_live_update_show_progress'] = 'Näytä päivityksen eteneminen';
 $_lang['updater_live_update_server_activity'] = 'Palvelimen viimeisin toiminta: %s sitten.';
 $_lang['updater_live_update_no_answer'] = 'Hallinta ei ole vastannut %1$s (yritykset: %2$s). Seuraava yritys %3$s s kuluttua.';
 $_lang['updater_live_update_failed'] = 'Päivitystä ei voitu käynnistää.';
+$_lang['updater_live_update_remedy_title'] = 'Mitään ei muutettu. Päivitys tarvitsee lupasi näiden Composer-pakettien muuttamiseen:';
+$_lang['updater_live_update_remedy_allow'] = 'Salli ja päivitä';
 $_lang['updater_live_update_invalid_response'] = 'Hallinta palautti virheellisen päivitysvastauksen.';

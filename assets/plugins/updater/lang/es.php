@@ -78,4 +78,6 @@ $_lang['updater_live_update_show_progress'] = 'Mostrar el progreso de la actuali
 $_lang['updater_live_update_server_activity'] = 'Última actividad del servidor: hace %s.';
 $_lang['updater_live_update_no_answer'] = 'Sin respuesta del administrador durante %1$s (intentos: %2$s). Próximo intento en %3$s s.';
 $_lang['updater_live_update_failed'] = 'No se pudo iniciar la actualización.';
+$_lang['updater_live_update_remedy_title'] = 'No se ha modificado nada. La actualización necesita su permiso para cambiar estos paquetes de Composer:';
+$_lang['updater_live_update_remedy_allow'] = 'Permitir y actualizar';
 $_lang['updater_live_update_invalid_response'] = 'El administrador devolvió una respuesta de actualización no válida.';

@@ -78,4 +78,6 @@ $_lang['updater_live_update_show_progress'] = 'הצגת התקדמות העדכ�
 $_lang['updater_live_update_server_activity'] = 'פעילות אחרונה של השרת: לפני %s.';
 $_lang['updater_live_update_no_answer'] = 'אין תגובה מממשק הניהול כבר %1$s (ניסיונות: %2$s). הניסיון הבא בעוד %3$s שנ׳.';
 $_lang['updater_live_update_failed'] = 'לא ניתן להפעיל את העדכון.';
+$_lang['updater_live_update_remedy_title'] = 'לא בוצע שום שינוי. לעדכון נדרש אישורך לשינוי חבילות Composer הבאות:';
+$_lang['updater_live_update_remedy_allow'] = 'אישור ועדכון';
 $_lang['updater_live_update_invalid_response'] = 'ממשק הניהול החזיר תגובת עדכון לא תקינה.';

@@ -97,4 +97,6 @@ $_lang['updater_live_update_show_progress'] = 'Täzelemäniň barşyny görkez';
 $_lang['updater_live_update_server_activity'] = 'Serweriň soňky işjeňligi: %s öň.';
 $_lang['updater_live_update_no_answer'] = 'Dolandyryjy %1$s bäri jogap bermeýär (synanyşyklar: %2$s). Indiki synanyşyk %3$s sek soň.';
 $_lang['updater_live_update_failed'] = 'Täzelemäni başlatmak başartmady.';
+$_lang['updater_live_update_remedy_title'] = 'Hiç zat üýtgedilmedi. Täzelemek üçin şu Composer paketlerini üýtgetmäge rugsadyňyz gerek:';
+$_lang['updater_live_update_remedy_allow'] = 'Rugsat ber we täzele';
 $_lang['updater_live_update_invalid_response'] = 'Dolandyryjy nädogry täzeleme jogabyny gaýtardy.';
