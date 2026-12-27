@@ -97,4 +97,6 @@ $_lang['updater_live_update_show_progress'] = 'Показати перебіг �
 $_lang['updater_live_update_server_activity'] = 'Остання активність сервера: %s тому.';
 $_lang['updater_live_update_no_answer'] = 'Менеджер не відповідає вже %1$s (спроби: %2$s). Наступна спроба через %3$s с.';
 $_lang['updater_live_update_failed'] = 'Не вдалося запустити оновлення.';
+$_lang['updater_live_update_remedy_title'] = 'Нічого не змінено. Для оновлення потрібен ваш дозвіл на зміну цих пакетів Composer:';
+$_lang['updater_live_update_remedy_allow'] = 'Дозволити і оновити';
 $_lang['updater_live_update_invalid_response'] = 'Менеджер повернув некоректну відповідь оновлення.';

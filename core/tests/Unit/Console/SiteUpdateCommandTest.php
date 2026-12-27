@@ -907,15 +907,15 @@ function siteUpdateWithoutComposer(?string $script, string $php = "'php'", strin
 /**
  * @param array<string, array{0: int, 1: string}> $answers Command fragment => exit code and output, first match wins.
  */
-function preflightCommand(string $customComposer, array $answers, bool $allow = false, string $composer = 'composer'): SiteUpdateCommand
+function preflightCommand(string $customComposer, array $answers, bool|string $allow = false, string $composer = 'composer', bool $report = false): SiteUpdateCommand
 {
-    return new class($customComposer, $answers, $allow, $composer) extends SiteUpdateCommand {
+    return new class($customComposer, $answers, $allow, $composer, $report) extends SiteUpdateCommand {
         public array $commands = [];
         public array $lines = [];
         /** Whether the staged custom composer.json was there when each command ran. */
         public array $staged = [];
 
-        public function __construct(private string $customComposer, private array $answers, private bool $allow, private string $composer)
+        public function __construct(private string $customComposer, private array $answers, private bool|string $allow, private string $composer, private bool $report)
         {
             parent::__construct();
         }
@@ -925,9 +925,14 @@ function preflightCommand(string $customComposer, array $answers, bool $allow = 
             return $this->customComposer;
         }
 
-        protected function allowCustomPackageChanges(): bool
+        protected function allowCustomPackageChanges(): bool|string
         {
             return $this->allow;
+        }
+
+        protected function reportsRemedy(): bool
+        {
+            return $this->report;
         }
 
         protected function composerBinaryCommand(): string
@@ -1022,6 +1027,65 @@ test('a dry run that moves a package of the core stops the update unless it is a
         expect(invokeSiteUpdateMethod($accepted, 'preflightComposer', [$target, ['league/csv'], ['league/csv' => '9.18.0']]))
             ->toStartWith(escapeshellarg('league/csv:9.18.0'))
             ->and(implode("\n", $accepted->lines))->toContain('accepted: illuminate/contracts v12.70.0 => v12.70.1');
+    } finally {
+        SiteUpdateCommand::rmdirs($workspace);
+    }
+});
+
+test('a system task gets the changes to allow, and consent covers exactly those', function () {
+    [$workspace, $target] = preflightWorkspace();
+    $answer = fn (string $to) => ['--dry-run' => [0, "  - Installing league/csv (9.18.0)\n  - Downgrading brick/math (1.0.0 => $to)"]];
+    $arguments = [$target, ['league/csv'], ['league/csv' => '9.18.0']];
+
+    try {
+        $refused = preflightCommand($workspace . '/custom-composer.json', $answer('0.20.0'), false, 'composer', true);
+        expect(invokeSiteUpdateMethod($refused, 'preflightComposer', $arguments))->toBeNull();
+        [$output, $remedy] = \EvolutionCMS\Support\ComposerRemedy::extract(implode("\n", $refused->lines));
+        expect($remedy['changes'])->toBe(['brick/math 1.0.0 => 0.20.0'])
+            ->and($output)->not->toContain('composer-remedy')
+            ->and($output)->not->toContain('--update-custom-packages');
+
+        $accepted = preflightCommand($workspace . '/custom-composer.json', $answer('0.20.0'), $remedy['changes_key']);
+        expect(invokeSiteUpdateMethod($accepted, 'preflightComposer', $arguments))->toStartWith(escapeshellarg('league/csv:9.18.0'));
+
+        // The branch moved on in between: what nobody was shown is not allowed.
+        $other = preflightCommand($workspace . '/custom-composer.json', $answer('0.19.0'), $remedy['changes_key'], 'composer', true);
+        expect(invokeSiteUpdateMethod($other, 'preflightComposer', $arguments))->toBeNull()
+            ->and(implode("\n", $other->lines))->toContain('brick/math 1.0.0 => 0.19.0');
+    } finally {
+        SiteUpdateCommand::rmdirs($workspace);
+    }
+});
+
+test('changes that would stop the Composer of core/vendor are not offered for consent', function () {
+    [$workspace, $target] = preflightWorkspace();
+    $bundled = escapeshellarg(dirname(__DIR__, 3) . '/vendor/bin/composer');
+    $command = preflightCommand($workspace . '/custom-composer.json', [
+        '--dry-run' => [0, "  - Installing league/csv (9.18.0)\n  - Upgrading symfony/finder (v7.4.20 => v7.4.21)"],
+    ], false, $bundled, true);
+
+    try {
+        expect(invokeSiteUpdateMethod($command, 'preflightComposer', [$target, ['league/csv'], ['league/csv' => '9.18.0']]))->toBeNull()
+            ->and(implode("\n", $command->lines))->toContain('Composer of core/vendor runs on (symfony/finder)')
+            ->and(\EvolutionCMS\Support\ComposerRemedy::extract(implode("\n", $command->lines))[1])->toBeNull();
+    } finally {
+        SiteUpdateCommand::rmdirs($workspace);
+    }
+});
+
+test('a refusal names the package whose version is not available', function () {
+    [$workspace, $target] = preflightWorkspace();
+    $command = preflightCommand($workspace . '/custom-composer.json', [
+        'league/csv:9.18.0' => [2, "Loading composer repositories with package information\nYour requirements could not be resolved to an installable set of packages.\n\n  Problem 1\n    - Root composer.json requires league/csv *, found league/csv[0.1.0] but it conflicts with your temporary update constraint (league/csv:9.18.0).\n\nRunning update with --no-dev does not mean require-dev is ignored."],
+        '--dry-run' => [0, '  - Installing league/csv (0.1.0)'],
+    ]);
+
+    try {
+        invokeSiteUpdateMethod($command, 'preflightComposer', [$target, ['league/csv'], ['league/csv' => '9.18.0']]);
+
+        expect(implode("\n", $command->lines))->toContain('league/csv 9.18.0 => 0.1.0')
+            ->toContain('found league/csv[0.1.0] but it conflicts')
+            ->not->toContain('Running update with --no-dev');
     } finally {
         SiteUpdateCommand::rmdirs($workspace);
     }

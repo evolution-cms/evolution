@@ -79,4 +79,6 @@ $_lang['updater_live_update_show_progress'] = 'Yeniləmənin gedişini göstər'
 $_lang['updater_live_update_server_activity'] = 'Serverin son fəaliyyəti: %s əvvəl.';
 $_lang['updater_live_update_no_answer'] = 'İdarəetmə paneli %1$s ərzində cavab vermir (cəhdlər: %2$s). Növbəti cəhd %3$s san. sonra.';
 $_lang['updater_live_update_failed'] = 'Yeniləməni başlatmaq mümkün olmadı.';
+$_lang['updater_live_update_remedy_title'] = 'Heç nə dəyişdirilməyib. Yeniləmənin bu Composer paketlərini dəyişməsi üçün icazəniz tələb olunur:';
+$_lang['updater_live_update_remedy_allow'] = 'İcazə ver və yenilə';
 $_lang['updater_live_update_invalid_response'] = 'İdarəetmə paneli etibarsız yeniləmə cavabı qaytardı.';

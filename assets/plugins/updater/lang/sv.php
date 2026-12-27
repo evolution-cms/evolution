@@ -77,4 +77,6 @@ $_lang['updater_live_update_show_progress'] = 'Visa uppdateringens förlopp';
 $_lang['updater_live_update_server_activity'] = 'Senaste serveraktivitet: för %s sedan.';
 $_lang['updater_live_update_no_answer'] = 'Inget svar från administrationspanelen på %1$s (försök: %2$s). Nästa försök om %3$s s.';
 $_lang['updater_live_update_failed'] = 'Det gick inte att starta uppdateringen.';
+$_lang['updater_live_update_remedy_title'] = 'Ingenting har ändrats. Uppdateringen behöver din tillåtelse för att ändra dessa Composer-paket:';
+$_lang['updater_live_update_remedy_allow'] = 'Tillåt och uppdatera';
 $_lang['updater_live_update_invalid_response'] = 'Administrationspanelen returnerade ett ogiltigt uppdateringssvar.';

@@ -1848,7 +1848,7 @@ store = {
 		store.recenterActivePopup();
 	},
 	buildSystemTaskRemedy: function(task){
-		var remedy = task && task.can_retry ? task.remedy : null;
+		var remedy = task && task.type === 'console_install' && task.can_retry ? task.remedy : null;
 		if (!remedy) {
 			return '';
 		}

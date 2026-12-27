@@ -78,4 +78,6 @@ $_lang['updater_live_update_show_progress'] = 'Afficher la progression de la mis
 $_lang['updater_live_update_server_activity'] = 'Dernière activité du serveur : il y a %s.';
 $_lang['updater_live_update_no_answer'] = 'Aucune réponse de l’administration depuis %1$s (tentatives : %2$s). Prochaine tentative dans %3$s s.';
 $_lang['updater_live_update_failed'] = 'Impossible de démarrer la mise à jour.';
+$_lang['updater_live_update_remedy_title'] = 'Rien n’a été modifié. La mise à jour nécessite votre autorisation pour modifier ces paquets Composer :';
+$_lang['updater_live_update_remedy_allow'] = 'Autoriser et mettre à jour';
 $_lang['updater_live_update_invalid_response'] = 'L’administration a renvoyé une réponse de mise à jour non valide.';

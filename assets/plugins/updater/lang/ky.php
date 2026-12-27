@@ -90,4 +90,6 @@ $_lang['updater_live_update_show_progress'] = 'Жаңыртуунун жүрүш
 $_lang['updater_live_update_server_activity'] = 'Сервердин акыркы активдүүлүгү: %s мурун.';
 $_lang['updater_live_update_no_answer'] = 'Башкаруу панели %1$s бою жооп бербей жатат (аракеттер: %2$s). Кийинки аракет %3$s сек. кийин.';
 $_lang['updater_live_update_failed'] = 'Жаңыртуу башталбай калды.';
+$_lang['updater_live_update_remedy_title'] = 'Эч нерсе өзгөртүлгөн жок. Жаңыртуу үчүн бул Composer пакеттерин өзгөртүүгө уруксатыңыз керек:';
+$_lang['updater_live_update_remedy_allow'] = 'Уруксат берүү жана жаңыртуу';
 $_lang['updater_live_update_invalid_response'] = 'Башкаруу панели жаңыртууга жараксыз жооп кайтарды.';

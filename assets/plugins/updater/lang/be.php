@@ -79,4 +79,6 @@ $_lang['updater_live_update_show_progress'] = 'Паказаць ход абна�
 $_lang['updater_live_update_server_activity'] = 'Апошняя актыўнасць сервера: %s таму.';
 $_lang['updater_live_update_no_answer'] = 'Панэль кіравання не адказвае %1$s (спробы: %2$s). Наступная спроба праз %3$s с.';
 $_lang['updater_live_update_failed'] = 'Не ўдалося пачаць абнаўленне.';
+$_lang['updater_live_update_remedy_title'] = 'Нічога не зменена. Для абнаўлення патрэбны ваш дазвол на змяненне гэтых пакетаў Composer:';
+$_lang['updater_live_update_remedy_allow'] = 'Дазволіць і абнавіць';
 $_lang['updater_live_update_invalid_response'] = 'Панэль кіравання вярнула няправільны адказ абнаўлення.';

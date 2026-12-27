@@ -7,6 +7,7 @@ use EvolutionCMS\Models\SystemSetting;
 use EvolutionCMS\Services\ComposerEnvironment;
 use EvolutionCMS\Services\ComposerVersionSynchronizer;
 use EvolutionCMS\Services\CustomComposerPackages;
+use EvolutionCMS\Support\ComposerRemedy;
 use EvolutionCMS\Services\MySqlBackupClient;
 use EvolutionCMS\Services\Store\RemoteTransportService;
 use EvolutionCMS\Support\HtaccessRules;
@@ -61,7 +62,9 @@ class SiteUpdateCommand extends Command
                             {command_site=update : Update action to run. Keep "update" for normal core updates; "finish" completes one with the new code, migrations included}
                             {version=null : Optional Release (3.6.0), branch (3.6.x), tag (nightly-3.6.x), commit hash (922ece660) or GitHub URL (https://github.com/owner/evolution/tree/branch). Omit it to stay on the current line}
                             {--repository= : Optional GitHub repository slug for a plain version. Example: middleDuckAi/evolution}
-                            {--update-custom-packages : Let Composer move packages of core/custom/composer.json (and what they need) to other versions when the ones the site runs do not fit}';
+                            {--update-custom-packages : Let Composer move packages of core/custom/composer.json (and what they need) to other versions when the ones the site runs do not fit}
+                            {--accept-package-changes= : Key of the package changes the manager showed and an administrator allowed; any other change still stops the update}
+                            {--report-remedy : Print what an administrator may allow as one line for the system task}';
 
     /**
      * Every form the version argument takes, shown in the help and after a failed update.
@@ -1397,7 +1400,8 @@ EXAMPLES;
      * Composer would move other packages, or when the Composer of core/vendor would replace
      * its own, the update stops here with the site untouched. A site without custom packages
      * that runs standalone Composer checks its version instead of running an install dry run.
-     * --update-custom-packages accepts the changes the dry run lists.
+     * --update-custom-packages accepts the changes the dry run lists, --accept-package-changes only
+     * the ones the manager showed.
      *
      * @since 3.5.9
      * @param string $targetCore Core directory of the unpacked update.
@@ -1517,7 +1521,11 @@ EXAMPLES;
             $this->error('The Composer check stopped the update. Nothing was changed.');
             $this->line(CustomComposerPackages::describeRefusal($plan));
             if ($plan['reason'] === 'changes') {
-                $this->line('To accept these changes, run the update again with --update-custom-packages.');
+                if ($this->reportsRemedy()) {
+                    $this->line(ComposerRemedy::encode(ComposerRemedy::forSiteUpdate($plan['changes'])));
+                } else {
+                    $this->line('To accept these changes, run the update again with --update-custom-packages.');
+                }
             }
 
             return null;
@@ -1621,12 +1629,28 @@ EXAMPLES;
 
     /**
      * @since 3.5.9
-     * @return bool
+     * @return bool|string True for any change, or the key of the ones allowed (CustomComposerPackages::changesKey()).
      */
-    protected function allowCustomPackageChanges(): bool
+    protected function allowCustomPackageChanges(): bool|string
     {
         try {
-            return (bool) $this->option('update-custom-packages');
+            $accepted = trim((string) $this->option('accept-package-changes'));
+
+            return (bool) $this->option('update-custom-packages') ?: ($accepted !== '' ? $accepted : false);
+        } catch (\Throwable $exception) {
+            return false;
+        }
+    }
+
+    /**
+     * Whether a system task runs this command and offers the remedy in the manager.
+     *
+     * @since 3.5.14
+     */
+    protected function reportsRemedy(): bool
+    {
+        try {
+            return (bool) $this->option('report-remedy');
         } catch (\Throwable $exception) {
             return false;
         }

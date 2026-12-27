@@ -97,4 +97,6 @@ $_lang['updater_live_update_show_progress'] = 'განახლების �
 $_lang['updater_live_update_server_activity'] = 'სერვერის ბოლო აქტივობა: %s წინ.';
 $_lang['updater_live_update_no_answer'] = 'მართვის პანელი არ პასუხობს %1$s (მცდელობები: %2$s). შემდეგი მცდელობა %3$s წმ-ში.';
 $_lang['updater_live_update_failed'] = 'განახლების დაწყება ვერ მოხერხდა.';
+$_lang['updater_live_update_remedy_title'] = 'არაფერი შეცვლილა. განახლებას Composer-ის ამ პაკეტების შესაცვლელად თქვენი ნებართვა სჭირდება:';
+$_lang['updater_live_update_remedy_allow'] = 'დაშვება და განახლება';
 $_lang['updater_live_update_invalid_response'] = 'მართვის პანელმა განახლების არასწორი პასუხი დააბრუნა.';

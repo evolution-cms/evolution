@@ -121,13 +121,15 @@ class SystemTaskService
                 return $response;
 
             case 'site_update':
-                $response = $this->createSiteUpdateTask(
-                    isset($request['target_ref']) ? (string) $request['target_ref'] : '',
-                    $requesterSnapshot,
-                    (bool) $isSuperAdmin,
-                    isset($request['update_repository']) ? (string) $request['update_repository'] : '',
-                    $this->normalizeBooleanRequest($request['backup_database'] ?? true)
-                );
+                $response = !empty($request['retry_task_id'])
+                    ? $this->createSiteUpdateRetryTask((int) $request['retry_task_id'], $requesterSnapshot, (bool) $isSuperAdmin)
+                    : $this->createSiteUpdateTask(
+                        isset($request['target_ref']) ? (string) $request['target_ref'] : '',
+                        $requesterSnapshot,
+                        (bool) $isSuperAdmin,
+                        isset($request['update_repository']) ? (string) $request['update_repository'] : '',
+                        $this->normalizeBooleanRequest($request['backup_database'] ?? true)
+                    );
                 if (!empty($response['ok'])) {
                     $response['warnings'] = $preflight['warnings'];
                 }
@@ -238,7 +240,7 @@ class SystemTaskService
             ];
         }
 
-        $remedy = $this->taskRemedy($failed);
+        $remedy = (string) $failed->type === 'console_install' ? $this->taskRemedy($failed) : null;
         if ($remedy === null) {
             return [
                 'ok' => false,
@@ -268,17 +270,74 @@ class SystemTaskService
     }
 
     /**
-     * What an administrator may allow for a failed console install, null when nothing was offered.
+     * What an administrator may allow for a failed console install or site update, null when nothing was offered.
      */
     protected function taskRemedy(SystemCliTask $task): ?array
     {
-        if ((string) $task->type !== 'console_install'
-            || (string) $task->status !== 'failed'
-            || (string) $task->error_code !== ComposerRemedy::ERROR_CODE) {
+        if ((string) $task->status !== 'failed' || (string) $task->error_code !== ComposerRemedy::ERROR_CODE) {
             return null;
         }
 
-        return ComposerRemedy::normalize($task->result_json['remedy'] ?? null);
+        $remedy = $task->result_json['remedy'] ?? null;
+
+        return match ((string) $task->type) {
+            'console_install' => ComposerRemedy::normalize($remedy),
+            'site_update' => ComposerRemedy::normalizeSiteUpdate($remedy),
+            default => null,
+        };
+    }
+
+    /**
+     * Queue a refused site update again, with the package changes the administrator was shown.
+     *
+     * As for an install, the request names the failed task only. The update goes ahead when it would make
+     * exactly those changes; should it come to others by then, it stops again and offers the new list.
+     *
+     * @since 3.5.14
+     */
+    protected function createSiteUpdateRetryTask(int $taskId, array $requesterSnapshot = [], bool $isSuperAdmin = false): array
+    {
+        $failed = $this->findTask($taskId);
+        if (!$failed) {
+            return [
+                'ok' => false,
+                'error_code' => 'TASK_NOT_FOUND',
+                'message' => 'System task was not found.',
+            ];
+        }
+
+        if (!$isSuperAdmin || !$this->canAccessTask($failed, $requesterSnapshot, $isSuperAdmin)) {
+            return [
+                'ok' => false,
+                'error_code' => 'ACL_DENIED',
+                'message' => 'Site update tasks are limited to super administrators.',
+            ];
+        }
+
+        $remedy = (string) $failed->type === 'site_update' ? $this->taskRemedy($failed) : null;
+        if ($remedy === null) {
+            return [
+                'ok' => false,
+                'error_code' => 'TASK_RETRY_NOT_ALLOWED',
+                'message' => 'This system task offers nothing to allow.',
+            ];
+        }
+
+        $snapshot = array_merge((array) $failed->payload_json, [
+            'accepted_package_changes' => $remedy['changes_key'],
+            'retry_of' => (int) $failed->id,
+        ]);
+        $task = $this->persistQueuedTask('site_update', (string) $failed->target, (string) $failed->requested_version, $snapshot, $requesterSnapshot);
+
+        $this->appendLog($task, 'info', 'queued', 'Site update task queued again with the package changes allowed.', [
+            'retry_of' => (int) $failed->id,
+            'remedy' => $remedy,
+        ]);
+
+        return [
+            'ok' => true,
+            'task' => $this->buildTaskPayloadWithLogs($task),
+        ];
     }
 
     public function createSiteUpdateTask($targetRef = '', array $requesterSnapshot = [], $isSuperAdmin = false, $updateRepository = '', $backupDatabase = true)
