@@ -1360,6 +1360,7 @@ test('a site update is not queued again without an offer or by anyone but a supe
     'another failure' => [['error_code' => 'TASK_EXECUTION_FAILED'], true, 'TASK_RETRY_NOT_ALLOWED'],
     'a refused install' => [['type' => 'console_install'], true, 'TASK_RETRY_NOT_ALLOWED'],
     'a damaged key' => [['result_json' => ['remedy' => ['changes' => ['a/b 1 => 2'], 'changes_key' => '[masked]']]], true, 'TASK_RETRY_NOT_ALLOWED'],
+    'a masked change' => [['result_json' => ['remedy' => ['changes' => ['[masked] 1.0.0 => 0.20.0']] + \EvolutionCMS\Support\ComposerRemedy::forSiteUpdate(['brick/math 1.0.0 => 0.20.0'])]], true, 'TASK_RETRY_NOT_ALLOWED'],
     'not a super administrator' => [[], false, 'ACL_DENIED'],
 ]);
 

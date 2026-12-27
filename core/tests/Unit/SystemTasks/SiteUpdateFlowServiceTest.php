@@ -265,6 +265,13 @@ test('a site update that needs consent fails with the changes to allow', functio
         ->and(implode("\n", $messages))->not->toContain('composer-remedy');
 });
 
+test('the reason of a failed update keeps Composer constraints whole', function () {
+    $service = new SiteUpdateFlowService(sys_get_temp_dir());
+
+    expect(invokeSiteUpdateFlowMethod($service, 'summarizeOutput', ["<info>acme/report</info> requires brick/math <1.0 -> not found.", true]))
+        ->toBe('acme/report requires brick/math <1.0 -> not found.');
+});
+
 test('a site update passes on the changes an administrator allowed', function () {
     $service = refusingSiteUpdateFlow();
     $task = new SystemCliTask();

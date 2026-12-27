@@ -227,11 +227,18 @@ class SiteUpdateFlowService implements SystemTaskHandlerInterface
     protected function cleanOutputLine(string $line): string
     {
         $line = (string) preg_replace('/\e\[[0-9;?]*[A-Za-z]/', '', $line);
-        // Not strip_tags(): it takes the "<1.0 ..." of a Composer constraint for a tag and drops the rest of the line.
-        $line = trim((string) preg_replace('~<(?:/|/?[a-z][^<>]*)>~i', '', $line));
+        $line = trim($this->stripConsoleTags($line));
         $line = trim((string) preg_replace('~^Evolution CMS \d+\.\d+\.\d+(?:\.\d+)?\s*~', '', $line));
 
         return $this->fitMessage($line);
+    }
+
+    /**
+     * Not strip_tags(): it takes the "<1.0 ..." of a Composer constraint for a tag and drops the rest of the line.
+     */
+    protected function stripConsoleTags(string $line): string
+    {
+        return (string) preg_replace('~<(?:/|/?[a-z][^<>]*)>~i', '', $line);
     }
 
     /**
@@ -318,7 +325,7 @@ class SiteUpdateFlowService implements SystemTaskHandlerInterface
         $lines = array_values(array_filter(array_map(function ($line) {
             $line = trim((string) $line);
             $line = preg_replace('~^Evolution CMS \d+\.\d+\.\d+(?:\.\d+)?\s*~', '', $line);
-            $line = strip_tags($line);
+            $line = $this->stripConsoleTags((string) $line);
 
             return trim((string) $line);
         }, $lines), function ($line) {
