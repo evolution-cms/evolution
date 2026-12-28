@@ -197,10 +197,20 @@ it('keeps the actual uploaded bytes and serves only the derivative through the m
             ->and(file_get_contents($site . '/token.log'))->toBe('unchanged');
         copy($original, $site . '/assets/files/not-uploaded.jpg');
         $context = stream_context_create(['http' => ['ignore_errors' => true]]);
-        file_get_contents($url . rawurlencode('assets/files/not-uploaded.jpg'), false, $context);
-        expect($http_response_header[0])->toContain('404');
-        file_get_contents($url . rawurlencode('assets/files/original.jpg') . '&deny=1', false, $context);
-        expect($http_response_header[0])->toContain('403');
+        // Read the HTTP status from stream metadata; $http_response_header is deprecated in PHP 8.5.
+        $status = static function (string $request) use ($context): string {
+            $stream = fopen($request, 'rb', false, $context);
+            if ($stream === false) {
+                return '';
+            }
+            try {
+                return (string) (stream_get_meta_data($stream)['wrapper_data'][0] ?? '');
+            } finally {
+                fclose($stream);
+            }
+        };
+        expect($status($url . rawurlencode('assets/files/not-uploaded.jpg')))->toContain('404');
+        expect($status($url . rawurlencode('assets/files/original.jpg') . '&deny=1'))->toContain('403');
     } finally {
         $server->stop(0);
     }
