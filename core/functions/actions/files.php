@@ -1847,6 +1847,61 @@ if(!function_exists('markRow')) {
     }
 }
 
+if (!function_exists('fileManagerThumbnail')) {
+    /** Return only an authorized, derived JPEG preview (never the original). */
+    function fileManagerThumbnail(string $root, string $relative, bool $uploaded = false): ?string
+    {
+        $resolved = fileManagerResolvePath($root, $relative);
+        if ($resolved === null || !is_file($resolved['path'])
+            || fileManagerPathIsProtected($resolved['path'], fileManagerProtectedPaths())
+            || !fileManagerIsAccessible($resolved['relative'])) {
+            return null;
+        }
+        $config = evolutionCMS();
+        $cacheRoot = EVO_CORE_PATH . 'storage/cache';
+        $directory = (string) $config->getConfig('thumbsDir', '.thumbs');
+        if (fileManagerRefuseReservedName($directory) || fileManagerPathContainsLink(EVO_CORE_PATH, $cacheRoot)) {
+            return null;
+        }
+        try {
+            return \EvolutionCMS\Support\FileManagerThumbnail::get(
+                $resolved['path'], $cacheRoot, $directory,
+                (int) $config->getConfig('thumbWidth', 150),
+                (int) $config->getConfig('thumbHeight', 150),
+                (int) $config->getConfig('jpegQuality', 90),
+                $uploaded || !$config->getConfig('noThumbnailsRecreation', 0)
+            );
+        } catch (\Throwable $e) {
+            // A failed optional preview must not fail a successful upload.
+            return null;
+        }
+    }
+}
+
+if (!function_exists('fileManagerThumbnailUrl')) {
+    /** The manager action rechecks access to the original on every request. */
+    function fileManagerThumbnailUrl(string $relative): string
+    {
+        return 'index.php?a=31&amp;mode=thumbnail&amp;path=' . rawurlencode($relative);
+    }
+}
+
+if (!function_exists('fileManagerEntryVisible')) {
+    /** Whether an entry should be listed; this is a presentation setting, not an access rule. */
+    function fileManagerEntryVisible(string $name, bool $showHidden): bool
+    {
+        return $name !== '.' && $name !== '..' && ($showHidden || !str_starts_with($name, '.'));
+    }
+}
+
+if (!function_exists('fileManagerExtensionRenameAllowed')) {
+    /** Check the final basename after any before-rename listener has changed it. */
+    function fileManagerExtensionRenameAllowed(string $old, string $new, bool $denyChange): bool
+    {
+        return !$denyChange || getExtension(basename($old)) === getExtension(basename($new));
+    }
+}
+
 if(!function_exists('ls')) {
     /**
      * @param string $curpath
@@ -1884,11 +1939,12 @@ if(!function_exists('ls')) {
             return;
         }
         $dir = scandir($curpath);
+        $showHidden = (bool) evolutionCMS()->getConfig('showHiddenFiles', 0);
 
         // first, get info
         foreach ($dir as $file) {
             $newpath = $curpath . $file;
-            if ($file === '..' || $file === '.') {
+            if (!fileManagerEntryVisible($file, $showHidden)) {
                 continue;
             }
             $rel_newpath = ltrim(substr($newpath, strlen($filemanager_path)), '/');
@@ -1996,8 +2052,12 @@ if(!function_exists('ls')) {
                 $type = getExtension($newpath);
                 $files_array[$filecounter]['file'] = $rel_newpath;
                 $files_array[$filecounter]['stats'] = lstat($newpath);
+                $preview = \EvolutionCMS\Support\FileManagerThumbnail::supports($file)
+                    ? '<img loading="lazy" alt="" src="' . fileManagerThumbnailUrl($rel_newpath)
+                        . '" style="max-width:75px;max-height:75px" onerror="this.remove()"> '
+                    : '';
                 $files_array[$filecounter]['text'] = determineIcon($rel_newpath, get_by_key($_REQUEST, 'path', ''),
-                        get_by_key($_REQUEST, 'mode', '')) . ' ' . $linkMark . htmlspecialchars($file, ENT_QUOTES,
+                        get_by_key($_REQUEST, 'mode', '')) . ' ' . $preview . $linkMark . htmlspecialchars($file, ENT_QUOTES,
                         'UTF-8') . $groupSuffix;
                 $canModifyFile = $currentDirWritable
                     && fileManagerCanModifyExistingPath($rel_newpath, $userGroups ?? [], $fileGroupsMap ?? [])
@@ -2446,10 +2506,8 @@ if(!function_exists('fileupload')) {
             $path = EVO_SITE_URL . ($rel_path ? $rel_path . '/' : '') . $userfile['name'];
             $fileMsg .= htmlspecialchars($path, ENT_QUOTES, 'UTF-8');
             if ($userfile['error'] == 0) {
-                $img = (strpos($userfile['type'],'image') !== false) ? '<br /><img src="'
-                    . htmlspecialchars($path, ENT_QUOTES, 'UTF-8') . '" height="75" />' : '';
                 $fileMsg .= "<p>" . $_lang['files_file_type'] . htmlspecialchars($userfile['type'], ENT_QUOTES,
-                        'UTF-8') . ", " . niceSize(filesize($userfile['tmp_name'])) . $img . '</p>';
+                        'UTF-8') . ", " . niceSize(filesize($userfile['tmp_name'])) . '</p>';
             }
 
             if (is_uploaded_file($userfilename)) {
@@ -2497,6 +2555,14 @@ if(!function_exists('fileupload')) {
                             'filepath' => $startpath,
                             'filename' => basename($targetFile)
                         ]);
+                        // Preview generation must never replace the file or affect upload success.
+                        if (\EvolutionCMS\Support\FileManagerThumbnail::supports($targetFile)) {
+                            $relative = ltrim(substr($targetFile, strlen($filemanager_path)), '/');
+                            if (fileManagerThumbnail($filemanager_path, $relative, true) !== null) {
+                                $fileMsg .= '<img alt="" src="' . fileManagerThumbnailUrl($relative)
+                                    . '" style="max-width:75px;max-height:75px" onerror="this.remove()">';
+                            }
+                        }
                     } else {
                         $fileMsg .= '<p><span class="warning">' . $_lang['files_upload_copyfailed'] . '</span> '
                             . $_lang["files_upload_permissions_error"] . '</p>';
