@@ -5,6 +5,27 @@ if( ! defined('IN_MANAGER_MODE') || IN_MANAGER_MODE !== true) {
 if (!evo()->hasPermission('file_manager')) {
     evo()->webAlertAndQuit($_lang["error_no_privileges"]);
 }
+// Do not rotate the manager's one-use action token on image requests.
+// Thumbnails are read via this authenticated action, never a public cache URL.
+if (get_by_key($_REQUEST, 'mode') === 'thumbnail') {
+    $filemanager_path = fileManagerRoot();
+    $relative = $_GET['path'] ?? '';
+    $preview = $filemanager_path !== null && is_string($relative) && $relative !== ''
+        ? fileManagerThumbnail($filemanager_path, $relative) : null;
+    while (ob_get_level() > 0) {
+        ob_end_clean();
+    }
+    header('Cache-Control: private, no-store');
+    header('X-Content-Type-Options: nosniff');
+    if ($preview === null) {
+        http_response_code(404);
+        exit;
+    }
+    header('Content-Type: image/jpeg');
+    header('Content-Length: ' . strlen($preview));
+    echo $preview;
+    exit;
+}
 $token_check = checkToken();
 $newToken = makeToken();
 $tokenRefusedMessage = '<span class="warning"><b>' . e(\EvolutionCMS\Support\CsrfMessage::text()) . '</b></span><br /><br />';
@@ -770,6 +791,8 @@ if (get_by_key($_REQUEST, 'mode') == 'deletezip') {
                         $newFilename = str_replace([ '..\\', '../', '\\', '/' ], '', (string) $newFilename);
                         if ($refusal !== null) {
                             echo $refusal;
+                        } elseif (!fileManagerExtensionRenameAllowed($filename, $newFilename, (bool) evo()->getConfig('denyExtensionRename', 0))) {
+                            echo '<span class="warning"><b>' . e($_lang['denyExtensionRename']) . '</b></span><br /><br />';
                         } elseif (!checkExtension($newFilename)) {
                             echo '<span class="warning"><b>' . $_lang['files_filetype_notok'] . '</b></span><br /><br />';
                         } elseif (preg_match('@(\\\\|\/|\:|\;|\,|\*|\?|\"|\<|\>|\||\?)@', $newFilename) !== 0) {

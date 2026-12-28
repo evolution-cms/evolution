@@ -197,6 +197,7 @@ it('names a renamed or deleted folder in the file browser\'s after-event, not fa
 });
 
 it('names an upload in its result as a listener renamed it, where it was stored', function () {
+    mkdir($this->site . '/core/storage/cache', 0777, true);
     $router = $this->base . '/router.php';
     file_put_contents($router, fileManagerEventsHarness($this->site, [], 'renamed.png') . ' echo fileupload();');
     $socket = stream_socket_server('tcp://127.0.0.1:0');
@@ -234,9 +235,13 @@ it('names an upload in its result as a listener renamed it, where it was stored'
     expect(is_file($this->site . '/assets/files/renamed.png'))->toBeTrue()
         ->and(is_file($this->site . '/assets/files/photo.png'))->toBeFalse()
         ->and($result)->toContain('data-uploaded="1"')
-        ->and($result)->toContain('<img src="http://example.test/assets/files/renamed.png"')
+        ->and($result)->toContain('http://example.test/assets/files/renamed.png')
+        ->and(file_get_contents($this->site . '/assets/files/renamed.png'))->toBe($png)
         ->and($result)->not->toContain('photo.png')
         ->and($output)->toContain('EVT[OnFileBrowserUpload|{"filepath":"SITE/assets/files","filename":"renamed.png"}]');
+    if (extension_loaded('gd')) {
+        expect($result)->toContain('src="index.php?a=31&amp;mode=thumbnail&amp;path=assets%2Ffiles%2Frenamed.png"');
+    }
 });
 
 it('fires the save events around a save, the content only before it', function () {
