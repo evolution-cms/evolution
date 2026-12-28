@@ -55,7 +55,7 @@ class gd {
             $height = $width = end($image);
             $image = imagecreatetruecolor($width, $height);
 
-        } elseif (false !== (list($width, $height, $type) = @getimagesize($image))) {
+        } elseif ((false !== ($size = @getimagesize($image))) && (list($width, $height, $type) = $size)) {
             $image =
                 ($type == IMAGETYPE_GIF)      ? @imagecreatefromgif($image)  : (
                 ($type == IMAGETYPE_WBMP)     ? @imagecreatefromwbmp($image) : (
