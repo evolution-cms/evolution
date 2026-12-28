@@ -79,4 +79,6 @@ $_lang['updater_live_update_show_progress'] = 'Vis opdateringens fremskridt';
 $_lang['updater_live_update_server_activity'] = 'Seneste serveraktivitet: for %s siden.';
 $_lang['updater_live_update_no_answer'] = 'Intet svar fra administrationspanelet i %1$s (forsøg: %2$s). Næste forsøg om %3$s sek.';
 $_lang['updater_live_update_failed'] = 'Opdateringen kunne ikke startes.';
+$_lang['updater_live_update_remedy_title'] = 'Intet blev ændret. Opdateringen kræver din tilladelse til at ændre disse Composer-pakker:';
+$_lang['updater_live_update_remedy_allow'] = 'Tillad og opdater';
 $_lang['updater_live_update_invalid_response'] = 'Administrationspanelet returnerede et ugyldigt opdateringssvar.';

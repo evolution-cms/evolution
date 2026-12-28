@@ -93,4 +93,6 @@ $_lang['updater_live_update_show_progress'] = '更新の進行状況を表示';
 $_lang['updater_live_update_server_activity'] = 'サーバーの最終アクティビティ：%s 前。';
 $_lang['updater_live_update_no_answer'] = '管理画面から %1$s 応答がありません（試行回数：%2$s）。次の試行まで %3$s 秒。';
 $_lang['updater_live_update_failed'] = '更新を開始できませんでした。';
+$_lang['updater_live_update_remedy_title'] = '何も変更されていません。更新を行うには、次の Composer パッケージの変更を許可していただく必要があります：';
+$_lang['updater_live_update_remedy_allow'] = '許可して更新';
 $_lang['updater_live_update_invalid_response'] = '管理画面から無効な更新応答が返されました。';

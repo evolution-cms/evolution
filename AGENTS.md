@@ -211,13 +211,19 @@ under one policy. Do not add a restore path that skips it:
   administrator allowed it for, see *Consent for a refused install*.
 - `plan()` dry run first (`planInstall()`, a `composer install --dry-run`, when nothing needs restoring:
   the merged requirements must still fit the lock). Any change beyond installing those versions needs
-  consent (`make:site --update-custom-packages`, `cli-install.php --updateCustomPackages=y`). `make:site`
+  consent (`make:site --update-custom-packages`, `cli-install.php --updateCustomPackages=y`, or in the
+  manager, see *Consent for a refused site update*). `make:site`
   runs it against the unpacked archive before `moveFiles()` (`preflightComposer()`), so a refusal changes
   nothing. An archive without `core/vendor` is checked with `COMPOSER_VENDOR_DIR` on the site's vendor: without the
   merge plugin the dry run never reads `custom/composer.json` and agrees to anything. The staged `custom/composer.json` is rebased (`rebasedCustomComposerJson()`: the merge plugin
   prefixes `custom/` to path repositories and to `extra.merge-plugin.include` / `require`, a list or a
   single path) and removed again before `moveFiles()`, which
   would otherwise lay it over the site's own.
+- What `plan()` accepts is resolved once: `resolve()` writes the lock in the unpacked core (`composer update --no-install`),
+  asks consent again of the changes that run really made, and turns the rebased local paths in the lock back.
+  `moveFiles()` lays that lock over the site and `installComposerDependencies()` only runs `composer install`; a lock with
+  another hash (`assertResolvedLock()`, before and after the install) rolls the update back. Never run `composer update` in
+  `make:site` after `moveFiles()`: it could apply changes nobody was shown.
 - `make:site` scopes Composer authentication through `ComposerEnvironment`: keep the normal
   Composer home (explicit, user/XDG or Windows), with `core/composer` only as the no-home fallback.
   Its legacy auth file supplies fallback credentials; normal global config/auth, `core/auth.json`,
@@ -307,6 +313,16 @@ When Composer refuses an install, `package:installrequire` looks for a remedy wi
 - Neither may change `composerRuntimePackages()` when the Composer of `core/vendor` runs the update.
 
 Tests: `core/tests/Unit/Console/PackageRequireRemedyTest.php`, `core/tests/Unit/SystemTasks/SystemTaskServiceTest.php`.
+
+#### Consent for a refused site update
+
+A site update from the manager whose dry run shows other package changes fails with the same `COMPOSER_CONSENT_REQUIRED`:
+`make:site --report-remedy` prints the changes for the task (`ComposerRemedy::forSiteUpdate()`), and the update window
+lists them under *Allow and update*. The retry (`createSiteUpdateRetryTask()`, super administrators only) names the failed
+task and passes `make:site --accept-package-changes=<key>`, where the key (`CustomComposerPackages::changesKey()`) stands for
+that list: when the update comes to other changes by then, it stops again with the new list. Never pass
+`--update-custom-packages`, which allows any change, from the manager. Changes the Composer of `core/vendor` could not make
+are refused without an offer.
 
 ---
 

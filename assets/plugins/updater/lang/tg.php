@@ -90,4 +90,6 @@ $_lang['updater_live_update_show_progress'] = 'Нишон додани рафт�
 $_lang['updater_live_update_server_activity'] = 'Фаъолияти охирини сервер: %s пеш.';
 $_lang['updater_live_update_no_answer'] = 'Панели идоракунӣ %1$s боз ҷавоб намедиҳад (кӯшишҳо: %2$s). Кӯшиши навбатӣ пас аз %3$s сон.';
 $_lang['updater_live_update_failed'] = 'Оғози навсозӣ муяссар нашуд.';
+$_lang['updater_live_update_remedy_title'] = 'Ҳеҷ чиз тағйир дода нашуд. Барои навсозӣ иҷозати шумо ҷиҳати тағйир додани ин бастаҳои Composer лозим аст:';
+$_lang['updater_live_update_remedy_allow'] = 'Иҷозат додан ва навсозӣ кардан';
 $_lang['updater_live_update_invalid_response'] = 'Панели идоракунӣ ҷавоби нодурусти навсозӣ баргардонд.';

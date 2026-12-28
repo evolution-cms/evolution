@@ -77,4 +77,6 @@ $_lang['updater_live_update_show_progress'] = '显示更新进度';
 $_lang['updater_live_update_server_activity'] = '服务器最后活动：%s 前。';
 $_lang['updater_live_update_no_answer'] = '管理后台已 %1$s 无响应（尝试次数：%2$s）。%3$s 秒后再次尝试。';
 $_lang['updater_live_update_failed'] = '无法启动更新。';
+$_lang['updater_live_update_remedy_title'] = '未作任何更改。更新需要您允许更改以下 Composer 软件包：';
+$_lang['updater_live_update_remedy_allow'] = '允许并更新';
 $_lang['updater_live_update_invalid_response'] = '管理后台返回了无效的更新响应。';

@@ -29,6 +29,10 @@ function element(tag) {
                 }
                 return el.logs;
             }
+            if (selector === '[data-role=allow-changes]' && el.innerHTML.includes('data-role="allow-changes"')) {
+                el.allow = el.allow || element('button');
+                return el.allow;
+            }
             return null;
         },
     };
@@ -316,4 +320,30 @@ test('the close button draws a cross that fills its box and passes clicks to the
     // under the id, so the manager's button:not(.btn) frame does not draw a box around the cross
     assert.match(page.css(), /#updater-system-task-modal \.updater-system-task-close\{[^}]*width:36px;height:36px;padding:0;border:0;border-radius:8px;background:transparent/);
     assert.match(page.css(), /#updater-system-task-modal \.updater-system-task-close svg\{width:20px;height:20px;pointer-events:none\}/);
+});
+
+test('an update that needs consent lists the changes and is queued again when they are allowed', async () => {
+    const refused = task('failed', { can_retry: true, remedy: { changes: ['brick/math 1.0.0 => <b>0.20.0</b>'] } });
+    const page = setup({ activeTask: task('running'), responses: [
+        JSON.stringify({ ok: true, task: refused }),
+        JSON.stringify({ ok: true, task: task('queued', { id: 6 }) }),
+        answer('running'),
+    ] });
+    await page.settle();
+    assert.match(page.text(), /brick\/math 1\.0\.0 =&gt; &lt;b&gt;0\.20\.0/);
+    assert.strictEqual(page.pending().length, 0, 'a failed task is not polled');
+
+    page.modal().content.querySelector('[data-role=allow-changes]').listeners.click();
+    await page.settle();
+    assert.strictEqual(page.requests[1].action, 'create');
+    assert.match(page.requests[1].body, /retry_task_id=5/);
+    assert.doesNotMatch(page.requests[1].body, /target_ref|brick/);
+    assert.match(page.requests[2].body, /task_id=6/);
+    assert.doesNotMatch(page.text(), /allow-changes/);
+});
+
+test('any other failed update offers nothing to allow', async () => {
+    const page = setup({ activeTask: task('running'), responses: [answer('failed')] });
+    await page.settle();
+    assert.doesNotMatch(page.text(), /allow-changes|updater-system-task-remedy/);
 });

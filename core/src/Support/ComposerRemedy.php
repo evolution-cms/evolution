@@ -11,6 +11,9 @@ use EvolutionCMS\Services\CustomComposerPackages;
  * package:installrequire works the remedy out with dry runs, the task keeps it in its result, and the
  * manager offers it. Nothing is applied without that consent.
  *
+ * A site update has a third one: the custom packages cannot all come back at the versions the site ran, or
+ * would move a package the release ships. make:site hands over the list, and consent covers that list only.
+ *
  * @since 3.5.14
  */
 final class ComposerRemedy
@@ -107,7 +110,46 @@ final class ComposerRemedy
     }
 
     /**
-     * The line package:installrequire prints for the task.
+     * The remedy of a site update that would change installed packages.
+     *
+     * @param list<string> $changes From CustomComposerPackages::plan().
+     * @return array{changes: list<string>, changes_key: string}
+     */
+    public static function forSiteUpdate(array $changes): array
+    {
+        return ['changes' => array_values($changes), 'changes_key' => CustomComposerPackages::changesKey($changes)];
+    }
+
+    /**
+     * The remedy of a site update as its task stored it, null when it offers nothing.
+     *
+     * A list that no longer matches its key was changed on the way, by a diagnostics redactor say: nobody can
+     * consent to a line they cannot read.
+     *
+     * @param mixed $remedy
+     * @return array{changes: list<string>, changes_key: string}|null
+     */
+    public static function normalizeSiteUpdate(mixed $remedy): ?array
+    {
+        $key = is_array($remedy) ? ($remedy['changes_key'] ?? null) : null;
+        $changes = is_array($remedy) ? array_values(array_filter((array) ($remedy['changes'] ?? []), 'is_string')) : [];
+        if ($changes === [] || !is_string($key) || !hash_equals(CustomComposerPackages::changesKey($changes), $key)) {
+            return null;
+        }
+
+        return ['changes' => $changes, 'changes_key' => $key];
+    }
+
+    /**
+     * Whether a line of output is the one encode() wrote.
+     */
+    public static function isEncoded(string $line): bool
+    {
+        return str_starts_with($line, self::MARKER);
+    }
+
+    /**
+     * The line package:installrequire or make:site prints for the task.
      */
     public static function encode(array $remedy): string
     {
@@ -115,7 +157,7 @@ final class ComposerRemedy
     }
 
     /**
-     * Take the remedy out of the output of package:installrequire.
+     * Take the remedy out of the output of package:installrequire or make:site.
      *
      * @param string $output
      * @return array{0: string, 1: array|null} The output without that line, and the remedy.
@@ -126,7 +168,8 @@ final class ComposerRemedy
         $output = (string) preg_replace_callback(
             '~^' . preg_quote(self::MARKER, '~') . '(\{.*\})\s*$\R?~m',
             static function (array $match) use (&$remedy): string {
-                $remedy = self::normalize(json_decode($match[1], true));
+                $decoded = json_decode($match[1], true);
+                $remedy = self::normalize($decoded) ?? self::normalizeSiteUpdate($decoded);
 
                 return '';
             },

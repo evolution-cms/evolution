@@ -93,4 +93,6 @@ $_lang['updater_live_update_show_progress'] = 'Mostra l’avanzamento dell’agg
 $_lang['updater_live_update_server_activity'] = 'Ultima attività del server: %s fa.';
 $_lang['updater_live_update_no_answer'] = 'Nessuna risposta dal pannello di gestione da %1$s (tentativi: %2$s). Prossimo tentativo tra %3$s s.';
 $_lang['updater_live_update_failed'] = 'Impossibile avviare l’aggiornamento.';
+$_lang['updater_live_update_remedy_title'] = 'Non è stato modificato nulla. L’aggiornamento richiede la Sua autorizzazione per modificare questi pacchetti Composer:';
+$_lang['updater_live_update_remedy_allow'] = 'Consenti e aggiorna';
 $_lang['updater_live_update_invalid_response'] = 'Il pannello di gestione ha restituito una risposta di aggiornamento non valida.';

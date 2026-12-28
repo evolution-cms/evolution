@@ -3,6 +3,7 @@
 use EvolutionCMS\Interfaces\SystemTaskHandlerInterface;
 use EvolutionCMS\Models\SystemCliTask;
 use EvolutionCMS\Services\DatabaseBackupService;
+use EvolutionCMS\Support\ComposerRemedy;
 use Symfony\Component\Process\Process;
 
 class SiteUpdateFlowService implements SystemTaskHandlerInterface
@@ -28,8 +29,8 @@ class SiteUpdateFlowService implements SystemTaskHandlerInterface
         'Start download' => 45,
         'Start unpacking' => 50,
         'Check Composer packages' => 55,
+        'Restore Composer lock' => 57,
         'Checking Evolution CMS version' => 58,
-        'Restore Composer lock' => 60,
         'Install Composer dependencies' => 62,
         'Rebuild optimized autoload' => 66,
         'Discover Composer packages' => 68,
@@ -98,6 +99,12 @@ class SiteUpdateFlowService implements SystemTaskHandlerInterface
         if ($updateRepository !== '') {
             $arguments['repository'] = '--repository=' . $updateRepository;
         }
+        // Allowed by the administrator for this task (SystemTaskService::createSiteUpdateRetryTask()).
+        $acceptedChanges = (string) ($snapshot['accepted_package_changes'] ?? '');
+        if ($acceptedChanges !== '') {
+            $arguments['accept_package_changes'] = '--accept-package-changes=' . $acceptedChanges;
+        }
+        $arguments['report_remedy'] = '--report-remedy';
 
         $process = $this->createProcess($this->buildArtisanProcessArguments('make:site', $arguments));
         $process->setTimeout(null);
@@ -105,9 +112,18 @@ class SiteUpdateFlowService implements SystemTaskHandlerInterface
         $this->report($report, 'site_update', 40, 'Running Evolution CMS update to ' . $targetRef . '.', 'info', $reportContext);
 
         $exitCode = $this->runStreaming($process, $report, 40, $reportContext);
-        $output = trim($process->getOutput() . "\n" . $process->getErrorOutput());
+        [$output, $remedy] = ComposerRemedy::extract(trim($process->getOutput() . "\n" . $process->getErrorOutput()));
 
         if ((int) $exitCode !== 0) {
+            // The log already holds the refusal line by line.
+            if ($remedy !== null) {
+                throw new TaskFailedException(
+                    ComposerRemedy::ERROR_CODE,
+                    'The site was not updated. The update would change installed Composer packages, which an administrator has to allow.',
+                    ['remedy' => $remedy]
+                );
+            }
+
             $this->reportProcessFailure($report, 'site_update', 80, 'make:site', $exitCode, $output, $reportContext);
 
             throw $this->processFailureException('Site update failed with exit code ' . (int) $exitCode . '.', $output, $this->summarizeOutput($output, true));
@@ -167,6 +183,9 @@ class SiteUpdateFlowService implements SystemTaskHandlerInterface
             $pending[$stream] = $final ? '' : (string) array_pop($lines);
 
             foreach ($lines as $line) {
+                if (ComposerRemedy::isEncoded($line)) {
+                    continue;
+                }
                 $line = $this->cleanOutputLine($line);
                 if ($line === '') {
                     continue;
@@ -208,10 +227,18 @@ class SiteUpdateFlowService implements SystemTaskHandlerInterface
     protected function cleanOutputLine(string $line): string
     {
         $line = (string) preg_replace('/\e\[[0-9;?]*[A-Za-z]/', '', $line);
-        $line = trim(strip_tags($line));
+        $line = trim($this->stripConsoleTags($line));
         $line = trim((string) preg_replace('~^Evolution CMS \d+\.\d+\.\d+(?:\.\d+)?\s*~', '', $line));
 
         return $this->fitMessage($line);
+    }
+
+    /**
+     * Not strip_tags(): it takes the "<1.0 ..." of a Composer constraint for a tag and drops the rest of the line.
+     */
+    protected function stripConsoleTags(string $line): string
+    {
+        return (string) preg_replace('~<(?:/|/?[a-z][^<>]*)>~i', '', $line);
     }
 
     /**
@@ -298,7 +325,7 @@ class SiteUpdateFlowService implements SystemTaskHandlerInterface
         $lines = array_values(array_filter(array_map(function ($line) {
             $line = trim((string) $line);
             $line = preg_replace('~^Evolution CMS \d+\.\d+\.\d+(?:\.\d+)?\s*~', '', $line);
-            $line = strip_tags($line);
+            $line = $this->stripConsoleTags((string) $line);
 
             return trim((string) $line);
         }, $lines), function ($line) {

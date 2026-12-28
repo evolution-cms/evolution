@@ -463,6 +463,7 @@ if (!function_exists('updaterHandleSystemTaskRequest')) {
                             'target_ref' => isset($_REQUEST['target_ref']) ? (string)$_REQUEST['target_ref'] : '',
                             'update_repository' => isset($_REQUEST['update_repository']) ? (string)$_REQUEST['update_repository'] : '',
                             'backup_database' => isset($_REQUEST['backup_database']) ? (string)$_REQUEST['backup_database'] : '1',
+                            'retry_task_id' => isset($_REQUEST['retry_task_id']) ? (int)$_REQUEST['retry_task_id'] : 0,
                         ],
                         $requesterSnapshot,
                         $isSuperAdmin
@@ -752,6 +753,8 @@ if (!function_exists('updaterBuildSystemTaskScript')) {
             '.updater-system-task-warning{margin:12px 0;padding:12px 14px;border-radius:10px;background:var(--ust-warn-bg);color:var(--ust-warn-fg);border:1px solid var(--ust-warn-line)}',
             '.updater-system-task-warning.is-danger{background:var(--ust-danger-bg);color:var(--ust-danger-fg);border-color:var(--ust-danger-line)}',
             '.updater-system-task-warning.is-success{background:var(--ust-ok-bg);color:var(--ust-ok-fg);border-color:var(--ust-ok-line)}',
+            '.updater-system-task-remedy ul{margin:8px 0 0;padding-left:20px}',
+            '.updater-system-task-remedy code{color:inherit;background:none;padding:0;overflow-wrap:anywhere}',
             '.updater-system-task-check{display:flex;gap:8px;align-items:flex-start;margin:12px 0;padding:10px 12px;border-radius:10px;background:var(--ust-surface);border:1px solid var(--ust-line);color:var(--ust-fg)}',
             '.updater-system-task-check input{margin-top:3px}',
             '.updater-system-task-meta{display:grid;grid-template-columns:repeat(auto-fit,minmax(160px,1fr));gap:10px;margin:14px 0}',
@@ -931,6 +934,16 @@ if (!function_exists('updaterBuildSystemTaskScript')) {
             html += '<div class="updater-system-task-warning is-success"><strong>' + esc(t('completed', 'Update completed. Close this window to reload the manager and verify the new version.')) + '</strong></div>';
         }
 
+        var changes = task.status === 'failed' && task.can_retry && task.remedy ? task.remedy.changes || [] : [];
+        if (changes.length) {
+            html += '<div class="updater-system-task-warning updater-system-task-remedy"><strong>'
+                + esc(t('remedy_title', 'Nothing was changed. The update needs your permission to change these Composer packages:')) + '</strong><ul>';
+            changes.forEach(function (change) {
+                html += '<li><code>' + esc(change) + '</code></li>';
+            });
+            html += '</ul></div>';
+        }
+
         if (logs.length) {
             html += '<div class="updater-system-task-logs">';
             logs.forEach(function (log) {
@@ -950,10 +963,19 @@ if (!function_exists('updaterBuildSystemTaskScript')) {
         }
 
         if (isFinished || notice) {
-            html += '<div class="updater-system-task-actions"><button type="button" class="btn btn-primary" data-role="close"' + (sessionRefresh === 'pending' ? ' disabled' : '') + '>' + esc(isSucceeded || notice ? t('close_reload', 'Close and reload') : t('close', 'Close')) + '</button></div>';
+            html += '<div class="updater-system-task-actions">'
+                + (changes.length ? '<button type="button" class="btn btn-warning" data-role="allow-changes">' + esc(t('remedy_allow', 'Allow and update')) + '</button>' : '')
+                + '<button type="button" class="btn btn-primary" data-role="close"' + (sessionRefresh === 'pending' ? ' disabled' : '') + '>' + esc(isSucceeded || notice ? t('close_reload', 'Close and reload') : t('close', 'Close')) + '</button></div>';
         }
 
         setContent(html);
+
+        var allow = changes.length ? shell().querySelector('[data-role=allow-changes]') : null;
+        if (allow) {
+            allow.addEventListener('click', function () {
+                create({retry_task_id: task.id});
+            });
+        }
 
         if (isFinished || notice === 'gave_up') {
             stopTicker();
@@ -972,12 +994,17 @@ if (!function_exists('updaterBuildSystemTaskScript')) {
         var backupCheckbox = content.querySelector('[data-role=backup-database]');
         var backupDatabase = !backupCheckbox || backupCheckbox.checked;
 
+        create({target_ref: config.targetRef, update_repository: config.repository, backup_database: backupDatabase ? '1' : '0'});
+    }
+
+    function create(data) {
+        lastTaskResult = null;
         setContent(
             '<h2 class="updater-system-task-title">' + esc(t('title', 'System update')) + '</h2>'
             + '<p class="updater-system-task-text">' + esc(t('queueing', 'Queueing update...')) + '</p>'
         );
 
-        request('create', {target_ref: config.targetRef, update_repository: config.repository, backup_database: backupDatabase ? '1' : '0'}).then(function (response) {
+        request('create', data).then(function (response) {
             if (!response || !response.ok) {
                 throw new Error((response && response.message) || t('failed', 'Unable to start update.'));
             }
@@ -1537,6 +1564,8 @@ if ($role != 1 && $wdgVisibility == 'AdminOnly') {
                                 'server_activity' => updaterLang($_lang, 'updater_live_update_server_activity', 'Last server activity: %s ago.'),
                                 'no_answer' => updaterLang($_lang, 'updater_live_update_no_answer', 'No answer from the manager for %1$s (attempts: %2$s). Next attempt in %3$s s.'),
                                 'failed' => updaterLang($_lang, 'updater_live_update_failed', 'Unable to start update.'),
+                                'remedy_title' => updaterLang($_lang, 'updater_live_update_remedy_title', 'Nothing was changed. The update needs your permission to change these Composer packages:'),
+                                'remedy_allow' => updaterLang($_lang, 'updater_live_update_remedy_allow', 'Allow and update'),
                                 'invalid_response' => updaterLang($_lang, 'updater_live_update_invalid_response', 'Manager returned an invalid update response.'),
                             ]);
                             $managerUpdateButtonHtml = '<button type="button" class="btn btn-sm btn-primary" onclick="return window.EvoUpdaterSystemTask && window.EvoUpdaterSystemTask.openConfirm ? window.EvoUpdaterSystemTask.openConfirm() : false;">'

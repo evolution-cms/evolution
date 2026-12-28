@@ -7,6 +7,7 @@ use EvolutionCMS\Models\SystemSetting;
 use EvolutionCMS\Services\ComposerEnvironment;
 use EvolutionCMS\Services\ComposerVersionSynchronizer;
 use EvolutionCMS\Services\CustomComposerPackages;
+use EvolutionCMS\Support\ComposerRemedy;
 use EvolutionCMS\Services\MySqlBackupClient;
 use EvolutionCMS\Services\Store\RemoteTransportService;
 use EvolutionCMS\Support\HtaccessRules;
@@ -58,7 +59,9 @@ class SiteUpdateCommand extends Command
                             {command_site=update : Update action to run. Keep "update" for normal core updates; "finish" completes one with the new code, migrations included}
                             {version=null : Optional Release (3.5.8), branch (3.5.x), tag (nightly-3.5.x), commit hash (922ece660) or GitHub URL (https://github.com/owner/evolution/tree/branch). Omit it to stay on the current line}
                             {--repository= : Optional GitHub repository slug for a plain version. Example: middleDuckAi/evolution}
-                            {--update-custom-packages : Let Composer move packages of core/custom/composer.json (and what they need) to other versions when the ones the site runs do not fit}';
+                            {--update-custom-packages : Let Composer move packages of core/custom/composer.json (and what they need) to other versions when the ones the site runs do not fit}
+                            {--accept-package-changes= : Key of the package changes the manager showed and an administrator allowed; any other change still stops the update}
+                            {--report-remedy : Print what an administrator may allow as one line for the system task}';
 
     /**
      * Every form the version argument takes, shown in the help and after a failed update.
@@ -312,12 +315,12 @@ EXAMPLES;
                 return false;
             }
 
-            $customPackageUpdate = $this->preflightComposer(
+            $resolvedLock = $this->preflightComposer(
                 $temp_dir . '/' . $dir . '/core',
                 $customPackageNames,
                 $previousCustomPackageVersions
             );
-            if ($customPackageUpdate === null) {
+            if ($resolvedLock === null) {
                 self::rmdirs($temp_dir);
 
                 return false;
@@ -328,13 +331,13 @@ EXAMPLES;
             // that neither serves nor runs artisan to finish the update.
             $rollback = $this->createUpdateRollback();
             $applied = $this->withRollback($rollback, function () use (
-                $rollback, $temp_dir, $dir, $targetRef, $updateRepository, $customPackageUpdate, $customPackageNames
+                $rollback, $temp_dir, $dir, $targetRef, $updateRepository, $resolvedLock, $customPackageNames
             ) {
                 $this->protectUpdateState($rollback);
                 self::moveFiles($temp_dir . '/' . $dir, EVO_BASE_PATH, EVO_MANAGER_PATH, $rollback);
                 self::rmdirs($temp_dir);
                 $this->applyNewFiles($targetRef, $updateRepository, $rollback);
-                $this->installComposerDependencies($customPackageUpdate, $customPackageNames);
+                $this->installComposerDependencies($resolvedLock, $customPackageNames);
             });
             if (!$applied) {
                 self::rmdirs($temp_dir);
@@ -1360,26 +1363,26 @@ EXAMPLES;
     /**
      * Install Composer dependencies after core files are replaced.
      *
-     * Core dependencies are restored from the shipped lock file. Custom Composer
-     * packages need a scoped lock refresh first because the updated core lock does
-     * not contain packages merged from core/custom/composer.json.
+     * The lock that came with the new files is installed as it is: the shipped one, or the one
+     * preflightComposer() resolved with the custom packages and had consent for. Nothing is resolved
+     * here, and a lock other than that one stops the update, which puts the site back.
      * Dependency backports are reapplied explicitly because these Composer runs disable scripts.
      *
      * @since 3.5.7
-     * @since 3.5.9 Takes the update preflightCustomComposerPackages() settled on, and notes the restored versions.
-     * @param string $customPackageUpdate Arguments of the restoring "composer update", '' for none.
+     * @since 3.5.9 Notes the restored versions.
+     * @since 3.5.14 Takes the lock preflightComposer() resolved instead of resolving again.
+     * @param string $resolvedLock CustomComposerPackages::lockHash() of that lock, '' for the shipped one.
      * @param array<int, string> $customPackageNames Packages of core/custom/composer.json.
      * @return void
      */
-    protected function installComposerDependencies(string $customPackageUpdate = '', array $customPackageNames = []): void
+    protected function installComposerDependencies(string $resolvedLock = '', array $customPackageNames = []): void
     {
-        if ($customPackageUpdate !== '') {
-            $this->line('<fg=green>Restore Composer lock with custom packages</>');
-            $this->runCoreShellCommand($this->buildCustomComposerUpdateCommand($customPackageUpdate));
-        }
+        $this->assertResolvedLock($resolvedLock);
 
         $this->line('<fg=green>Install Composer dependencies</>');
         $this->runCoreShellCommand($this->composerInstallCommand());
+        // A plugin may resolve on its own while Composer installs.
+        $this->assertResolvedLock($resolvedLock);
 
         $this->line('<fg=green>Apply dependency compatibility backports</>');
         $this->customComposerPackages()->patchRuntimeDependencies();
@@ -1396,6 +1399,17 @@ EXAMPLES;
     }
 
     /**
+     * @since 3.5.14
+     * @param string $resolvedLock Hash of the lock the check settled on, '' for none.
+     */
+    protected function assertResolvedLock(string $resolvedLock): void
+    {
+        if ($resolvedLock !== '' && !hash_equals($resolvedLock, $this->customComposerPackages()->lockHash())) {
+            throw new \RuntimeException('composer.lock is not the one the Composer check settled on.');
+        }
+    }
+
+    /**
      * Check the Composer steps against the unpacked version, before any site file changes.
      *
      * A Composer dry run in the unpacked core resolves the packages of
@@ -1405,13 +1419,15 @@ EXAMPLES;
      * Composer would move other packages, or when the Composer of core/vendor would replace
      * its own, the update stops here with the site untouched. A site without custom packages
      * that runs standalone Composer checks its version instead of running an install dry run.
-     * --update-custom-packages accepts the changes the dry run lists.
+     * --update-custom-packages accepts the changes the dry run lists, --accept-package-changes only
+     * the ones the manager showed. What passes is resolved into the composer.lock of the unpacked core
+     * (CustomComposerPackages::resolve()), which moveFiles() lays over the site to be installed as it is.
      *
      * @since 3.5.9
      * @param string $targetCore Core directory of the unpacked update.
      * @param array<int, string> $packages Packages of core/custom/composer.json.
      * @param array<string, string> $previous Versions the site runs (CustomComposerPackages::previousVersions()).
-     * @return string|null Arguments of the restoring "composer update", '' when there is nothing to restore, null when refused.
+     * @return string|null Hash of the resolved composer.lock, '' when there is nothing to restore, null when refused.
      */
     protected function preflightComposer(string $targetCore, array $packages, array $previous): ?string
     {
@@ -1467,7 +1483,7 @@ EXAMPLES;
      * @param array<string, string> $previous Versions the site runs.
      * @param string $composer Composer command safe for shell usage.
      * @param bool $bundled Whether that Composer runs from core/vendor.
-     * @return string|null Arguments of the restoring "composer update", '' when there is nothing to restore, null when refused.
+     * @return string|null Hash of the resolved composer.lock, '' when there is nothing to restore, null when refused.
      */
     protected function checkComposerPlan(string $targetCore, array $packages, array $previous, string $composer, bool $bundled): ?string
     {
@@ -1501,12 +1517,28 @@ EXAMPLES;
                 $this->allowCustomPackageChanges(),
                 $bundled
             );
+        if ($plan['ok'] && $pins !== []) {
+            $this->line('<fg=green>Restore Composer lock with custom packages</>');
+            $plan = $target->resolve(
+                $run,
+                $composer,
+                $plan,
+                $pins,
+                $packages,
+                $this->allowCustomPackageChanges(),
+                $bundled,
+                dirname($this->customComposerJsonPath(), 2)
+            );
+        }
 
         if (!$plan['ok']) {
             $this->error('The Composer check stopped the update. Nothing was changed.');
             $this->line(CustomComposerPackages::describeRefusal($plan));
             if ($plan['reason'] === 'changes') {
-                $this->line('To accept these changes, run the update again with --update-custom-packages.');
+                if ($this->reportsRemedy()) {
+                    $this->line(ComposerRemedy::encode(ComposerRemedy::forSiteUpdate($plan['changes'])));
+                }
+                $this->line('To accept these changes on the command line, run the update again with --update-custom-packages.');
             }
 
             return null;
@@ -1516,7 +1548,7 @@ EXAMPLES;
             $this->line('<fg=yellow>Custom Composer package change accepted: ' . $change . '</>');
         }
 
-        return $plan['arguments'];
+        return $plan['lock'] ?? '';
     }
 
     /**
@@ -1610,12 +1642,28 @@ EXAMPLES;
 
     /**
      * @since 3.5.9
-     * @return bool
+     * @return bool|string True for any change, or the key of the ones allowed (CustomComposerPackages::changesKey()).
      */
-    protected function allowCustomPackageChanges(): bool
+    protected function allowCustomPackageChanges(): bool|string
     {
         try {
-            return (bool) $this->option('update-custom-packages');
+            $accepted = trim((string) $this->option('accept-package-changes'));
+
+            return (bool) $this->option('update-custom-packages') ?: ($accepted !== '' ? $accepted : false);
+        } catch (\Throwable $exception) {
+            return false;
+        }
+    }
+
+    /**
+     * Whether a system task runs this command and offers the remedy in the manager.
+     *
+     * @since 3.5.14
+     */
+    protected function reportsRemedy(): bool
+    {
+        try {
+            return (bool) $this->option('report-remedy');
         } catch (\Throwable $exception) {
             return false;
         }
@@ -1645,19 +1693,6 @@ EXAMPLES;
     protected function resolveCustomComposerPackageConstraints(): array
     {
         return $this->customComposerPackages()->constraints();
-    }
-
-    /**
-     * Build a scoped Composer update command for packages from core/custom/composer.json.
-     *
-     * @since 3.5.7
-     * @since 3.5.9 Takes the arguments CustomComposerPackages::plan() settled on.
-     * @param string $arguments Package list and options (CustomComposerPackages::updateArguments()).
-     * @return string
-     */
-    protected function buildCustomComposerUpdateCommand(string $arguments): string
-    {
-        return $this->composerBinaryCommand() . ' update ' . $arguments;
     }
 
     protected function isComposerPackageName(string $package): bool
