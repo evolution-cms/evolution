@@ -92,4 +92,6 @@ $_lang['updater_live_update_show_progress'] = 'Update-Fortschritt anzeigen';
 $_lang['updater_live_update_server_activity'] = 'Letzte Serveraktivität: vor %s.';
 $_lang['updater_live_update_no_answer'] = 'Keine Antwort vom Manager seit %1$s (Versuche: %2$s). Nächster Versuch in %3$s s.';
 $_lang['updater_live_update_failed'] = 'Update konnte nicht gestartet werden.';
+$_lang['updater_live_update_remedy_title'] = 'Es wurde nichts geändert. Das Update benötigt Ihre Zustimmung, um diese Composer-Pakete zu ändern:';
+$_lang['updater_live_update_remedy_allow'] = 'Zulassen und aktualisieren';
 $_lang['updater_live_update_invalid_response'] = 'Der Manager hat eine ungültige Update-Antwort zurückgegeben.';

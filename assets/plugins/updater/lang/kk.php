@@ -97,4 +97,6 @@ $_lang['updater_live_update_show_progress'] = 'Жаңарту барысын к�
 $_lang['updater_live_update_server_activity'] = 'Сервердің соңғы белсенділігі: %s бұрын.';
 $_lang['updater_live_update_no_answer'] = 'Басқару тақтасы %1$s бойы жауап бермейді (әрекеттер: %2$s). Келесі әрекет %3$s с кейін.';
 $_lang['updater_live_update_failed'] = 'Жаңартуды бастау мүмкін болмады.';
+$_lang['updater_live_update_remedy_title'] = 'Ештеңе өзгертілген жоқ. Жаңарту үшін мына Composer пакеттерін өзгертуге рұқсатыңыз қажет:';
+$_lang['updater_live_update_remedy_allow'] = 'Рұқсат беру және жаңарту';
 $_lang['updater_live_update_invalid_response'] = 'Басқару тақтасы жаңартуға жарамсыз жауап қайтарды.';

@@ -79,4 +79,6 @@ $_lang['updater_live_update_show_progress'] = 'Показване на напр�
 $_lang['updater_live_update_server_activity'] = 'Последна активност на сървъра: преди %s.';
 $_lang['updater_live_update_no_answer'] = 'Административният панел не отговаря от %1$s (опити: %2$s). Следващ опит след %3$s с.';
 $_lang['updater_live_update_failed'] = 'Актуализацията не може да бъде стартирана.';
+$_lang['updater_live_update_remedy_title'] = 'Нищо не е променено. Актуализацията се нуждае от вашето разрешение, за да промени тези пакети на Composer:';
+$_lang['updater_live_update_remedy_allow'] = 'Разрешаване и актуализиране';
 $_lang['updater_live_update_invalid_response'] = 'Административният панел върна невалиден отговор за актуализацията.';

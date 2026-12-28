@@ -97,4 +97,6 @@ $_lang['updater_live_update_show_progress'] = 'Show update progress';
 $_lang['updater_live_update_server_activity'] = 'Last server activity: %s ago.';
 $_lang['updater_live_update_no_answer'] = 'No answer from the manager for %1$s (attempts: %2$s). Next attempt in %3$s s.';
 $_lang['updater_live_update_failed'] = 'Unable to start update.';
+$_lang['updater_live_update_remedy_title'] = 'Nothing was changed. The update needs your permission to change these Composer packages:';
+$_lang['updater_live_update_remedy_allow'] = 'Allow and update';
 $_lang['updater_live_update_invalid_response'] = 'Manager returned an invalid update response.';

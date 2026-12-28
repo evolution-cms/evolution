@@ -92,4 +92,6 @@ $_lang['updater_live_update_show_progress'] = 'Pokaż postęp aktualizacji';
 $_lang['updater_live_update_server_activity'] = 'Ostatnia aktywność serwera: %s temu.';
 $_lang['updater_live_update_no_answer'] = 'Brak odpowiedzi panelu administracyjnego od %1$s (próby: %2$s). Następna próba za %3$s s.';
 $_lang['updater_live_update_failed'] = 'Nie można rozpocząć aktualizacji.';
+$_lang['updater_live_update_remedy_title'] = 'Nic nie zostało zmienione. Aktualizacja wymaga Państwa zgody na zmianę tych pakietów Composer:';
+$_lang['updater_live_update_remedy_allow'] = 'Zezwól i zaktualizuj';
 $_lang['updater_live_update_invalid_response'] = 'Panel administracyjny zwrócił nieprawidłową odpowiedź dotyczącą aktualizacji.';

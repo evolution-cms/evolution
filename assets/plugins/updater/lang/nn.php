@@ -77,4 +77,6 @@ $_lang['updater_live_update_show_progress'] = 'Vis framdrifta for oppdateringa';
 $_lang['updater_live_update_server_activity'] = 'Siste aktivitet på tenaren: for %s sidan.';
 $_lang['updater_live_update_no_answer'] = 'Ikkje svar frå administrasjonspanelet på %1$s (forsøk: %2$s). Neste forsøk om %3$s s.';
 $_lang['updater_live_update_failed'] = 'Klarte ikkje å starte oppdateringa.';
+$_lang['updater_live_update_remedy_title'] = 'Ingenting vart endra. Oppdateringa treng løyve frå deg til å endre desse Composer-pakkane:';
+$_lang['updater_live_update_remedy_allow'] = 'Tillat og oppdater';
 $_lang['updater_live_update_invalid_response'] = 'Administrasjonspanelet returnerte eit ugyldig oppdateringssvar.';

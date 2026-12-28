@@ -100,6 +100,7 @@ test('preflight loads the site merge plugin locally without requiring global plu
 
     $command = new class($this->core, $this->archive) extends SiteUpdateCommand {
         public array $requirements = [];
+        public array $commands = [];
 
         public function __construct(private string $siteCore, private string $archive)
         {
@@ -128,6 +129,7 @@ test('preflight loads the site merge plugin locally without requiring global plu
 
         protected function execCoreShellCommand(string $command, ?array &$output = null): int
         {
+            $this->commands[] = $command;
             $cwd = getcwd();
             chdir($this->archive);
             try {
@@ -136,6 +138,9 @@ test('preflight loads the site merge plugin locally without requiring global plu
                 $this->requirements = $composer->getPackage()->getRequires();
             } finally {
                 chdir($cwd);
+            }
+            if (str_contains($command, ' --no-install')) {
+                file_put_contents($this->archive . '/composer.lock', '{"packages": []}');
             }
             $output = [];
 
@@ -146,9 +151,11 @@ test('preflight loads the site merge plugin locally without requiring global plu
     };
 
     $method = new ReflectionMethod($command, 'preflightComposer');
-    $arguments = $method->invoke($command, $this->archive, ['test/custom-only'], ['test/custom-only' => '1.0.0']);
+    $lock = $method->invoke($command, $this->archive, ['test/custom-only'], ['test/custom-only' => '1.0.0']);
 
-    expect($arguments)->toContain('test/custom-only:1.0.0')
+    expect($lock)->toBe(hash_file('sha256', $this->archive . '/composer.lock'))
+        ->and($command->commands)->toHaveCount(3)
+        ->and($command->commands[1])->toContain('test/custom-only:1.0.0')
         ->and($command->requirements['test/custom-only']->getPrettyConstraint())->toBe('^1.0')
         ->and(file_get_contents($this->archive . '/composer.json'))->toBe($manifest)
         ->and(file_get_contents($this->home . '/composer.json'))->toBe($global)

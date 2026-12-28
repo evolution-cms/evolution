@@ -1299,3 +1299,71 @@ test('an install is not queued again without an offer, access or permission', fu
     'a task of another manager' => [[], 8, true, 'ACL_DENIED'],
     'no permission to manage packages' => [[], 7, false, 'ACL_DENIED'],
 ]);
+
+function seedRefusedSiteUpdate(array $overrides = []): SystemCliTask
+{
+    return seedRefusedInstallTask(array_merge([
+        'type' => 'site_update',
+        'target' => 'core',
+        'requested_version' => '3.6.x',
+        'payload_json' => ['task_type' => 'site_update', 'target_ref' => '3.6.x', 'update_repository' => 'acme/evolution', 'backup_database' => false],
+        'result_json' => ['remedy' => \EvolutionCMS\Support\ComposerRemedy::forSiteUpdate(['brick/math 1.0.0 => 0.20.0'])],
+    ], $overrides));
+}
+
+function requestSiteUpdateRetry(SystemCliTask $task, bool $isSuperAdmin = true): array
+{
+    (new SchedulerHealthService())->recordHeartbeat('tests', 'manual');
+    // the worker that ran the refused update: its failure must not block the retry
+    $worker = new \EvolutionCMS\Services\SystemTasks\WorkerHealthService();
+    $worker->markRun();
+    $worker->markFailure('COMPOSER_CONSENT_REQUIRED');
+
+    // everything but the task id is ignored
+    return (new SystemTaskService())->createTaskFromStoreRequest('site_update', [
+        'retry_task_id' => (string) $task->id,
+        'target_ref' => '3.5.0',
+        'accepted_package_changes' => str_repeat('b', 64),
+    ], [
+        'user_id' => 7,
+        'permissions' => ['exec_module' => true, 'system_tasks.view' => true, 'system_tasks.site_update' => true],
+    ], $isSuperAdmin);
+}
+
+test('a refused site update offers its changes and is queued again with exactly those', function () {
+    $failed = seedRefusedSiteUpdate();
+    $payload = invokeSystemTaskServiceMethod(new SystemTaskService(), 'buildTaskStatusPayload', [$failed]);
+    expect($payload['can_retry'])->toBeTrue()
+        ->and($payload['remedy']['changes'])->toBe(['brick/math 1.0.0 => 0.20.0']);
+
+    $response = requestSiteUpdateRetry($failed);
+    $task = SystemCliTask::query()->orderByDesc('id')->first();
+
+    expect($response['ok'])->toBeTrue()
+        ->and($response['task']['can_retry'])->toBeFalse()
+        ->and($task->id)->not->toBe($failed->id)
+        ->and($task->type)->toBe('site_update')
+        ->and($task->requested_version)->toBe('3.6.x')
+        ->and($task->payload_json['target_ref'])->toBe('3.6.x')
+        ->and($task->payload_json['update_repository'])->toBe('acme/evolution')
+        ->and($task->payload_json['backup_database'])->toBeFalse()
+        ->and($task->payload_json['accepted_package_changes'])->toBe(\EvolutionCMS\Services\CustomComposerPackages::changesKey(['brick/math 1.0.0 => 0.20.0']));
+});
+
+test('a site update is not queued again without an offer or by anyone but a super administrator', function (array $overrides, bool $isSuperAdmin, string $error) {
+    $response = requestSiteUpdateRetry(seedRefusedSiteUpdate($overrides), $isSuperAdmin);
+
+    expect($response['ok'])->toBeFalse()
+        ->and($response['error_code'])->toBe($error)
+        ->and(SystemCliTask::query()->count())->toBe(1);
+})->with([
+    'another failure' => [['error_code' => 'TASK_EXECUTION_FAILED'], true, 'TASK_RETRY_NOT_ALLOWED'],
+    'a refused install' => [['type' => 'console_install'], true, 'TASK_RETRY_NOT_ALLOWED'],
+    'a damaged key' => [['result_json' => ['remedy' => ['changes' => ['a/b 1 => 2'], 'changes_key' => '[masked]']]], true, 'TASK_RETRY_NOT_ALLOWED'],
+    'a masked change' => [['result_json' => ['remedy' => ['changes' => ['[masked] 1.0.0 => 0.20.0']] + \EvolutionCMS\Support\ComposerRemedy::forSiteUpdate(['brick/math 1.0.0 => 0.20.0'])]], true, 'TASK_RETRY_NOT_ALLOWED'],
+    'not a super administrator' => [[], false, 'ACL_DENIED'],
+]);
+
+test('a refused site update cannot be retried as an install', function () {
+    expect(requestInstallRetry(seedRefusedSiteUpdate())['error_code'])->toBe('TASK_RETRY_NOT_ALLOWED');
+});

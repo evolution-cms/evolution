@@ -68,13 +68,13 @@ function updateFlowTree(string $root): array
 }
 
 /** A make:site whose Composer calls answer from a list and write into the test's vendor. */
-function rollbackFlowCommand(string $site, array $failing): SiteUpdateCommand
+function rollbackFlowCommand(string $site, array $failing, ?string $lockOfInstall = null): SiteUpdateCommand
 {
-    return new class($site, $failing) extends SiteUpdateCommand {
+    return new class($site, $failing, $lockOfInstall) extends SiteUpdateCommand {
         public array $commands = [];
         public array $lines = [];
 
-        public function __construct(private string $site, private array $failing)
+        public function __construct(private string $site, private array $failing, private ?string $lockOfInstall)
         {
             parent::__construct();
         }
@@ -82,6 +82,11 @@ function rollbackFlowCommand(string $site, array $failing): SiteUpdateCommand
         protected function composerBinaryCommand(): string
         {
             return 'composer';
+        }
+
+        protected function customComposerPackages(): \EvolutionCMS\Services\CustomComposerPackages
+        {
+            return new \EvolutionCMS\Services\CustomComposerPackages($this->site . '/core');
         }
 
         protected function execCoreShellCommand(string $command, ?array &$output = null): int
@@ -95,6 +100,9 @@ function rollbackFlowCommand(string $site, array $failing): SiteUpdateCommand
 
                     return 1;
                 }
+            }
+            if ($this->lockOfInstall !== null && str_contains($command, ' install ')) {
+                file_put_contents($this->site . '/core/composer.lock', $this->lockOfInstall);
             }
             $output = [];
 
@@ -118,13 +126,13 @@ function rollbackFlowCommand(string $site, array $failing): SiteUpdateCommand
     };
 }
 
-function rollbackFlowSteps(SiteUpdateCommand $command, UpdateRollback $rollback, string $archive, string $site): callable
+function rollbackFlowSteps(SiteUpdateCommand $command, UpdateRollback $rollback, string $archive, string $site, string $resolvedLock = ''): callable
 {
-    return function () use ($command, $rollback, $archive, $site) {
+    return function () use ($command, $rollback, $archive, $site, $resolvedLock) {
         $command->protect($rollback);
         SiteUpdateCommand::moveFiles($archive, $site, $site . '/manager', $rollback);
         $rollback->remove($site . '/core/src/Services/Users');
-        updateFlowInvoke($command, 'installComposerDependencies');
+        updateFlowInvoke($command, 'installComposerDependencies', [$resolvedLock]);
     };
 }
 
@@ -164,6 +172,32 @@ test('an update that goes through keeps the new files and drops the journal', fu
         ->and(file_get_contents($this->site . '/install/index.php'))->toBe('new installer')
         ->and(is_dir($this->site . '/core/.update-rollback-test'))->toBeFalse();
 });
+
+test('the lock the check resolved is installed as it is, nothing is resolved after the overlay', function () {
+    $rollback = new UpdateRollback($this->site, $this->site . '/core/.update-rollback-test');
+    $command = rollbackFlowCommand($this->site, []);
+    $steps = rollbackFlowSteps($command, $rollback, $this->archive, $this->site, hash('sha256', 'new lock'));
+
+    expect(updateFlowInvoke($command, 'withRollback', [$rollback, $steps]))->toBeTrue()
+        ->and(file_get_contents($this->site . '/core/composer.lock'))->toBe('new lock')
+        ->and(implode("\n", $command->commands))->toContain('composer install ')
+        ->and(implode("\n", $command->commands))->not->toContain(' update ');
+});
+
+test('a lock other than the resolved one puts every file back', function (string $resolved, ?string $lockOfInstall, bool $installs) {
+    $before = updateFlowTree($this->site);
+    $rollback = new UpdateRollback($this->site, $this->site . '/core/.update-rollback-test');
+    $command = rollbackFlowCommand($this->site, [], $lockOfInstall);
+    $steps = rollbackFlowSteps($command, $rollback, $this->archive, $this->site, hash('sha256', $resolved));
+
+    expect(updateFlowInvoke($command, 'withRollback', [$rollback, $steps]))->toBeFalse()
+        ->and($command->commands !== [])->toBe($installs)
+        ->and(updateFlowTree($this->site))->toBe($before)
+        ->and(implode("\n", $command->lines))->toContain('composer.lock is not the one the Composer check settled on');
+})->with([
+    'before the install' => ['another lock', null, false],
+    'changed by the install' => ['new lock', 'resolved again', true],
+]);
 
 test('placeholders the update removes come back with the rest', function () {
     file_put_contents($this->site . '/ht.access', 'shipped rules');
@@ -215,7 +249,7 @@ test('make:site runs every file-changing step inside the rollback and the migrat
     expect($guarded)->toContain('$this->protectUpdateState($rollback);')
         ->and($guarded)->toContain("self::moveFiles(\$temp_dir . '/' . \$dir, EVO_BASE_PATH, EVO_MANAGER_PATH, \$rollback);")
         ->and($guarded)->toContain('$this->applyNewFiles($targetRef, $updateRepository, $rollback);')
-        ->and($guarded)->toContain('$this->installComposerDependencies($customPackageUpdate, $customPackageNames);')
+        ->and($guarded)->toContain('$this->installComposerDependencies($resolvedLock, $customPackageNames);')
         ->and(strpos($source, '$applied = $this->withRollback('))->toBeLessThan(strpos($source, '$this->runCoreMigrations();'))
         ->and(substr_count($source, '$this->installComposerDependencies('))->toBe(1);
 });

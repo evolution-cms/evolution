@@ -79,4 +79,6 @@ $_lang['updater_live_update_show_progress'] = 'Zobrazit průběh aktualizace';
 $_lang['updater_live_update_server_activity'] = 'Poslední aktivita serveru: před %s.';
 $_lang['updater_live_update_no_answer'] = 'Správce neodpovídá %1$s (pokusy: %2$s). Další pokus za %3$s s.';
 $_lang['updater_live_update_failed'] = 'Aktualizaci nelze spustit.';
+$_lang['updater_live_update_remedy_title'] = 'Nic nebylo změněno. Aktualizace potřebuje vaše povolení ke změně těchto balíčků Composer:';
+$_lang['updater_live_update_remedy_allow'] = 'Povolit a aktualizovat';
 $_lang['updater_live_update_invalid_response'] = 'Správce vrátil neplatnou odpověď aktualizace.';
