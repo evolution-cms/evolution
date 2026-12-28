@@ -2121,6 +2121,7 @@ class ComposerStaticInit925fea465a58fa69f06ccf2629003e87
         'EvolutionCMS\\Support\\ExtensionElements' => __DIR__ . '/../..' . '/src/Support/ExtensionElements.php',
         'EvolutionCMS\\Support\\FileBrowserAccess' => __DIR__ . '/../..' . '/src/Support/FileBrowserAccess.php',
         'EvolutionCMS\\Support\\FileManagerAccess' => __DIR__ . '/../..' . '/src/Support/FileManagerAccess.php',
+        'EvolutionCMS\\Support\\FileManagerThumbnail' => __DIR__ . '/../..' . '/src/Support/FileManagerThumbnail.php',
         'EvolutionCMS\\Support\\Formatter\\CSSMinify' => __DIR__ . '/../..' . '/src/Support/Formatter/CSSMinify.php',
         'EvolutionCMS\\Support\\Formatter\\HtmlFormatter' => __DIR__ . '/../..' . '/src/Support/Formatter/HtmlFormatter.php',
         'EvolutionCMS\\Support\\Formatter\\SqlFormatter' => __DIR__ . '/../..' . '/src/Support/Formatter/SqlFormatter.php',

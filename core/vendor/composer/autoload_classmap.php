@@ -1459,6 +1459,7 @@ return array(
     'EvolutionCMS\\Support\\ExtensionElements' => $baseDir . '/src/Support/ExtensionElements.php',
     'EvolutionCMS\\Support\\FileBrowserAccess' => $baseDir . '/src/Support/FileBrowserAccess.php',
     'EvolutionCMS\\Support\\FileManagerAccess' => $baseDir . '/src/Support/FileManagerAccess.php',
+    'EvolutionCMS\\Support\\FileManagerThumbnail' => $baseDir . '/src/Support/FileManagerThumbnail.php',
     'EvolutionCMS\\Support\\Formatter\\CSSMinify' => $baseDir . '/src/Support/Formatter/CSSMinify.php',
     'EvolutionCMS\\Support\\Formatter\\HtmlFormatter' => $baseDir . '/src/Support/Formatter/HtmlFormatter.php',
     'EvolutionCMS\\Support\\Formatter\\SqlFormatter' => $baseDir . '/src/Support/Formatter/SqlFormatter.php',
