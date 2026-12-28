@@ -44,7 +44,7 @@
 
             @include('manager::form.radio', [
                 'name' => 'rb_webuser',
-                'label' => __('global.rb_webuser_title'),
+                'label' => __('global.rb_webuser_title') . ' (MCPUK)',
                 'small' => '[(rb_webuser)]',
                 'value' => $settings['rb_webuser'],
                 'options' => [
@@ -130,7 +130,7 @@
 
             @include('manager::form.input', [
                 'name' => 'maxImageWidth',
-                'label' => __('global.maxImageWidth'),
+                'label' => __('global.maxImageWidth') . ' (MCPUK)',
                 'small' => '[(maxImageWidth)]',
                 'value' => $settings['maxImageWidth'],
                 'attributes' => 'onchange="documentDirty=true;" maxlength="4"',
@@ -143,7 +143,7 @@
 
             @include('manager::form.input', [
                 'name' => 'maxImageHeight',
-                'label' => __('global.maxImageHeight'),
+                'label' => __('global.maxImageHeight') . ' (MCPUK)',
                 'small' => '[(maxImageHeight)]',
                 'value' => $settings['maxImageHeight'],
                 'attributes' => 'onchange="documentDirty=true;" maxlength="4"',
@@ -156,7 +156,7 @@
 
             @include('manager::form.radio', [
                 'name' => 'clientResize',
-                'label' => __('global.clientResize'),
+                'label' => __('global.clientResize') . ' (MCPUK)',
                 'small' => '[(clientResize)]',
                 'value' => $settings['clientResize'],
                 'options' => [
