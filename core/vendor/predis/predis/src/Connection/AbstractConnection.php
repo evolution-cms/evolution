@@ -12,10 +12,13 @@
 
 namespace Predis\Connection;
 
+use Exception;
 use Predis\Command\CommandInterface;
 use Predis\Command\RawCommand;
 use Predis\CommunicationException;
 use Predis\Connection\Resource\Exception\StreamInitException;
+use Predis\Consumer\Push\PushResponseInterface;
+use Predis\Observability\ObservabilityInstance;
 use Predis\Protocol\Parser\ParserStrategyResolver;
 use Predis\Protocol\Parser\Strategy\ParserStrategyInterface;
 use Predis\Protocol\ProtocolException;
@@ -39,6 +42,13 @@ abstract class AbstractConnection implements NodeConnectionInterface
 
     protected $resource;
     private $cachedId;
+
+    /**
+     * Start time of the connection being established, when the metrics collector measures it.
+     *
+     * @var int|float|null
+     */
+    private $connectStart;
 
     protected $parameters;
 
@@ -106,12 +116,28 @@ abstract class AbstractConnection implements NodeConnectionInterface
     public function connect()
     {
         if (!$this->isConnected()) {
+            $collector = ObservabilityInstance::getInstance()->getCollector();
+            $this->connectStart = $collector ? $collector->startConnectionTimer() : null;
+
             $this->resource = $this->createResource();
 
             return true;
         }
 
         return false;
+    }
+
+    /**
+     * Reports to the metrics collector a connection that completed its handshake.
+     * Must be called by subclasses at the end of connect().
+     */
+    protected function onConnected(): void
+    {
+        if ($this->connectStart !== null && $collector = ObservabilityInstance::getInstance()->getCollector()) {
+            $collector->recordConnectionCreateTime($this, $this->connectStart);
+        }
+
+        $this->connectStart = null;
     }
 
     /**
@@ -194,23 +220,35 @@ abstract class AbstractConnection implements NodeConnectionInterface
 
     /**
      * {@inheritdoc}
+     *
+     * Skips RESP3 push frames that arrive before the reply, e.g. client-side
+     * caching invalidations. Only the (un)subscribe commands are answered with
+     * a push frame, which has the type of the command.
      */
     public function readResponse(CommandInterface $command)
     {
-        return $this->read();
+        do {
+            $response = $this->read();
+        } while (
+            $response instanceof PushResponseInterface
+            && $response->getDataType() !== strtolower($command->getId())
+        );
+
+        return $response;
     }
 
     /**
      * Helper method to handle connection errors.
      *
-     * @param  string                 $message Error message.
-     * @param  int                    $code    Error code.
+     * @param  string                 $message  Error message.
+     * @param  int                    $code     Error code.
+     * @param  Exception|null         $previous Error returned by the server, when it caused the failure.
      * @throws CommunicationException
      */
-    protected function onConnectionError($message, $code = 0): void
+    protected function onConnectionError($message, $code = 0, ?Exception $previous = null): void
     {
         CommunicationException::handle(
-            new ConnectionException($this, "$message [{$this->getParameters()}]", $code)
+            new ConnectionException($this, "$message [{$this->getParameters()}]", $code, $previous)
         );
     }
 
