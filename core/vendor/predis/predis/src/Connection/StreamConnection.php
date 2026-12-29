@@ -16,17 +16,21 @@ use Predis\Command\CommandInterface;
 use Predis\Command\RawCommand;
 use Predis\CommunicationException;
 use Predis\Connection\Resource\Exception\StreamInitException;
+use Predis\Connection\Resource\Stream;
 use Predis\Connection\Resource\StreamFactory;
 use Predis\Connection\Resource\StreamFactoryInterface;
 use Predis\Consumer\Push\PushNotificationException;
 use Predis\Consumer\Push\PushResponse;
+use Predis\Observability\ObservabilityInstance;
 use Predis\Protocol\Parser\Strategy\Resp2Strategy;
 use Predis\Protocol\Parser\Strategy\Resp3Strategy;
 use Predis\Protocol\Parser\UnexpectedTypeException;
 use Predis\Response\Error;
 use Predis\Response\ErrorInterface as ErrorResponseInterface;
+use Predis\Response\ServerException;
 use Psr\Http\Message\StreamInterface;
 use RuntimeException;
+use Throwable;
 
 /**
  * Standard connection to Redis servers implemented on top of PHP's streams.
@@ -53,6 +57,11 @@ class StreamConnection extends AbstractConnection
     protected $streamFactory;
 
     /**
+     * @var string|null
+     */
+    protected $peerName;
+
+    /**
      * @param ParametersInterface         $parameters
      * @param StreamFactoryInterface|null $factory
      */
@@ -69,11 +78,25 @@ class StreamConnection extends AbstractConnection
      */
     public function __destruct()
     {
-        if (isset($this->parameters->persistent) && $this->parameters->persistent) {
+        if ($this->isPersistent()) {
             return;
         }
 
         $this->disconnect();
+    }
+
+    /**
+     * Returns whether the stream is persistent, by the same rules as the stream factory.
+     *
+     * @return bool
+     */
+    private function isPersistent(): bool
+    {
+        return false !== filter_var(
+            $this->parameters->persistent,
+            FILTER_VALIDATE_BOOLEAN,
+            FILTER_NULL_ON_FAILURE
+        );
     }
 
     /**
@@ -93,22 +116,76 @@ class StreamConnection extends AbstractConnection
             return;
         }
 
-        if ($this->initCommands) {
-            $responses = $this->sendPipeline($this->initCommands);
+        $this->refreshPeerName();
 
-            if ($responses[0][0] instanceof ErrorResponseInterface) {
-                // Error in HELLO command, Redis < 6.0.
-                // We need to handle it separately and re-send other commands.
-                $this->handleOnConnectResponse($responses[0][0], $responses[0][1]);
-                $responses = $this->sendPipeline(array_slice($this->initCommands, 1));
-            }
+        $responses = $this->isPersistent()
+            ? $this->initializePersistentStream()
+            : $this->sendPipeline($this->initCommands);
 
-            foreach ($responses as $response) {
-                $this->handleOnConnectResponse($response[0], $response[1]);
-            }
+        if ($responses && $responses[0][0] instanceof ErrorResponseInterface) {
+            // Error in HELLO command, Redis < 6.0.
+            // We need to handle it separately and re-send other commands.
+            $this->handleOnConnectResponse($responses[0][0], $responses[0][1]);
+            $responses = $this->sendPipeline(array_slice($this->initCommands, 1));
+        }
+
+        foreach ($responses as $response) {
+            $this->handleOnConnectResponse($response[0], $response[1]);
         }
 
         $this->replaySessionCommands();
+        $this->onConnected();
+    }
+
+    /**
+     * Sends the init commands on a persistent stream, which an earlier request may
+     * have left with unread replies or session state (e.g. MULTI or Pub/Sub).
+     *
+     * RESET clears the session state (Redis >= 6.2, its error is ignored on older
+     * versions) and the random ECHO proves that replies match their commands. The
+     * stream is replaced if that fails.
+     *
+     * @return array<int, array>
+     * @throws CommunicationException
+     */
+    private function initializePersistentStream(): array
+    {
+        $stream = $this->getResource();
+
+        if (!$stream->eof() && !$stream->getMetadata('unread_bytes')) {
+            $nonce = bin2hex(random_bytes(16));
+            $reset = new RawCommand('RESET');
+            $echo = new RawCommand('ECHO', [$nonce]);
+
+            try {
+                $responses = $this->sendPipeline(array_merge([$reset], $this->initCommands, [$echo]));
+
+                if (array_pop($responses)[0] === $nonce) {
+                    return array_slice($responses, 1);
+                }
+            } catch (Throwable $e) {
+                // Unread replies can fail to parse in any way, the stream is replaced below.
+            }
+        }
+
+        $this->disconnect();
+        parent::connect();
+        $this->refreshPeerName();
+
+        return $this->sendPipeline($this->initCommands);
+    }
+
+    /**
+     * Reads the peer name while the socket is open: a failure of the first operation
+     * closes it before it is recorded.
+     */
+    private function refreshPeerName(): void
+    {
+        $this->peerName = null;
+
+        if (ObservabilityInstance::getInstance()->getCollector()) {
+            $this->getPeerName();
+        }
     }
 
     /**
@@ -147,6 +224,10 @@ class StreamConnection extends AbstractConnection
      */
     protected function sendPipeline(array $commands): array
     {
+        if (!$commands) {
+            return [];
+        }
+
         $serialisedCommands = '';
 
         foreach ($commands as $command) {
@@ -161,6 +242,24 @@ class StreamConnection extends AbstractConnection
         }
 
         return $responses;
+    }
+
+    /**
+     * Returns the address of the server the connection is, or was last, connected to.
+     *
+     * It is the resolved peer of the socket (for example "127.0.0.1:6379"), which may
+     * differ from the host given in the connection parameters.
+     *
+     * @return string|null
+     */
+    public function getPeerName(): ?string
+    {
+        if ($this->peerName === null && $this->isConnected()) {
+            $stream = $this->getResource();
+            $this->peerName = $stream instanceof Stream ? $stream->getPeerName() : null;
+        }
+
+        return $this->peerName;
     }
 
     /**
@@ -299,7 +398,13 @@ class StreamConnection extends AbstractConnection
      */
     public function hasDataToRead(): bool
     {
-        return !$this->getResource()->eof();
+        if (!$this->isConnected()) {
+            return false;
+        }
+
+        $stream = $this->getResource();
+
+        return $stream instanceof Stream ? $stream->hasDataToRead() : !$stream->eof();
     }
 
     /**
@@ -380,7 +485,7 @@ class StreamConnection extends AbstractConnection
                 $response = $this->executeCommand($auth);
 
                 if ($response instanceof ErrorResponseInterface) {
-                    $this->onConnectionError("Failed: {$response->getMessage()}");
+                    $this->onConnectionError("Failed: {$response->getMessage()}", 0, new ServerException($response->getMessage()));
                 }
             }
 
@@ -391,7 +496,7 @@ class StreamConnection extends AbstractConnection
             return;
         }
 
-        $this->onConnectionError("Failed: {$error->getMessage()}");
+        $this->onConnectionError("Failed: {$error->getMessage()}", 0, new ServerException($error->getMessage()));
     }
 
     /**

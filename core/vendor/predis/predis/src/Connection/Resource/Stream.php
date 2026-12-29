@@ -303,6 +303,39 @@ class Stream implements StreamInterface
     }
 
     /**
+     * Checks without blocking whether the stream has data to read, including
+     * data buffered by PHP, or has reached EOF. A failed check counts as ready,
+     * so that the caller falls back to a blocking read.
+     *
+     * @return bool
+     * @throws RuntimeException
+     */
+    public function hasDataToRead(): bool
+    {
+        if (!isset($this->stream)) {
+            throw new RuntimeException('Stream is detached');
+        }
+
+        $read = [$this->stream];
+        $write = $except = null;
+        $failed = false;
+
+        set_error_handler(static function () use (&$failed): bool {
+            $failed = true;
+
+            return true;
+        });
+
+        try {
+            $ready = stream_select($read, $write, $except, 0);
+        } finally {
+            restore_error_handler();
+        }
+
+        return $ready !== 0 || $failed;
+    }
+
+    /**
      * {@inheritDoc}
      */
     public function getContents(): string
@@ -316,6 +349,20 @@ class Stream implements StreamInterface
         }
 
         return stream_get_contents($this->stream);
+    }
+
+    /**
+     * Returns the address of the remote end of a socket stream, such as "127.0.0.1:6379".
+     *
+     * @return string|null
+     */
+    public function getPeerName(): ?string
+    {
+        if (!isset($this->stream)) {
+            return null;
+        }
+
+        return stream_socket_get_name($this->stream, true) ?: null;
     }
 
     /**
