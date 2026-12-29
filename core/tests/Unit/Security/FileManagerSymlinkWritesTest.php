@@ -218,7 +218,7 @@ it('checks the upload target before every write attempt', function () {
     $start = strpos($source, 'protected function moveUploadFile(');
     $body = substr($source, $start, strpos($source, 'protected function isNewUploadTarget(') - $start);
 
-    expect(substr_count($body, '$this->isNewUploadTarget($target)'))->toBe(3);
+    expect(substr_count($body, '$this->isNewUploadTarget($target)'))->toBe(4);
 });
 
 it('tells links from plain entries, including dangling ones', function () {

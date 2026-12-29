@@ -215,7 +215,7 @@ class image_gd extends image {
             return $image;
 
         } elseif (is_string($image) &&
-            (false !== (list($width, $height, $t) = @getimagesize($image)))
+            (false !== ($size = @getimagesize($image))) && (list($width, $height, $t) = $size)
         ) {
             $image =
                 ($t == IMAGETYPE_GIF)  ? @imagecreatefromgif($image)  : (
@@ -241,7 +241,7 @@ class image_gd extends image {
 
     static function checkImage($file) {
         if (!is_string($file) ||
-            ((false === (list($width, $height, $t) = @getimagesize($file))))
+            ((false === ($size = @getimagesize($file))) || !(list($width, $height, $t) = $size))
         )
             return false;
 

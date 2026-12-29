@@ -93,6 +93,12 @@ browser.hideDialog = function() {
         });
     }
     browser.hideAlert();
+
+    // however it was closed (a button, Esc, the cross): whoever waits for an answer gets one
+    var onClose = this.onDialogClose;
+    this.onDialogClose = null;
+    if (typeof onClose == 'function')
+        onClose();
 };
 
 browser.showAlert = function(shadow) {
@@ -178,6 +184,34 @@ browser.confirm = function(question, callBack) {
             browser.hideDialog();
     });
     $('#dialog div.buttons button').get(1).focus();
+};
+
+/**
+ * Asks what to do with an upload whose name is taken. Calls back once with 'overwrite', 'rename'
+ * or 'cancel'; closing the dialog any other way is 'cancel'.
+ */
+browser.askUploadConflict = function(name, canOverwrite, callBack) {
+    var answer = 'cancel',
+        buttons = [['cancel', "Cancel"], ['rename', "Rename"]];
+    if (canOverwrite)
+        buttons.push(['overwrite', "Overwrite"]);
+
+    $('#dialog').data('title', this.label("Question"));
+    $('#dialog').html('<div class="box"><div class="question"><b>' + _.htmlData(name) + '</b><br />' +
+        this.label("A file or folder with that name already exists.") +
+        '<div class="buttons">' + $.map(buttons, function(button) {
+            return '<button data-answer="' + button[0] + '">' + browser.label(button[1]) + '</button>';
+        }).join(' ') + '</div></div></div>');
+    this.showDialog();
+    $('#dialog div.buttons button').click(function() {
+        answer = $(this).attr('data-answer');
+        browser.hideDialog();
+    });
+    this.onDialogClose = function() {
+        callBack(answer);
+    };
+    // Enter must not replace a file by accident
+    $('#dialog button[data-answer="rename"]').get(0).focus();
 };
 
 browser.shadow = function() {
