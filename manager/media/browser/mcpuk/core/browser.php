@@ -1274,39 +1274,49 @@ class browser extends uploader
             return $response;
         }
         $filename = $this->normalizeFilename($file['name']);
-        // decided here, on the final name: cleaned, and as a plugin may have changed it
-        if ($onConflict !== 'rename') {
-            if (!$this->validateFilename(basename($filename), $this->type)) {
-                @unlink($file['tmp_name']);
-                $response['message'] = $this->label("Denied file extension.");
-
-                return $response;
-            }
-            if ($this->isTaken("$dir/$filename")) {
-                return $this->resolveUploadConflict($file, $dir, $filename, $onConflict, $approved);
-            }
-        }
-        $target = "$dir/" . file::getInexistantFilename($filename, $dir);
-
-        // checkUploadedFile() saw the name as sent; transliteration and numbering may have changed it
-        if (!$this->validateFilename(basename($target), $this->type)) {
+        // checkUploadedFile() saw the name as sent; transliteration or a plugin may have changed it
+        if (!$this->validateFilename(basename($filename), $this->type)) {
             @unlink($file['tmp_name']);
             $response['message'] = $this->label("Denied file extension.");
 
             return $response;
         }
-
-        // under the lock two uploads of one free name cannot both find it free
-        $lock = $this->lockUploads();
-        $stored = $this->storeUpload($file['tmp_name'], $target);
-        $this->unlockUploads($lock);
-        if (!$stored) {
-            $response['message'] = $this->label("Cannot move uploaded file to target folder.");
-
-            return $response;
+        // decided here, on the final name
+        if ($onConflict !== 'rename' && $this->isTaken("$dir/$filename")) {
+            return $this->resolveUploadConflict($file, $dir, $filename, $onConflict, $approved);
         }
 
-        return $this->uploadDone($dir, $target);
+        $response['message'] = $this->label("Cannot move uploaded file to target folder.");
+        $part = $this->storeUploadPart($file['tmp_name'], dirname("$dir/$filename"));
+        if ($part === '') {
+            return $response;
+        }
+        // the lock keeps a new file out while an Overwrite compares and renames; without it
+        // publishUpload() still replaces nothing
+        $lock = $this->lockUploads();
+        $tries = 0;
+        do {
+            $target = "$dir/" . ($onConflict === 'rename' ? file::getInexistantFilename($filename, $dir) : $filename);
+            $denied = !$this->validateFilename(basename($target), $this->type);
+            $stored = !$denied && $this->publishUpload($part, $target);
+            // somebody took the name since it was found free
+            $taken = !$denied && !$stored && $this->isTaken($target);
+        } while ($taken && $onConflict === 'rename' && ++$tries < 100);
+        $this->unlockUploads($lock);
+        @unlink($part);
+
+        if ($stored) {
+            return $this->uploadDone($dir, $target);
+        }
+        if ($denied) {
+            $response['message'] = $this->label("Denied file extension.");
+        } elseif ($taken && $onConflict !== 'rename') {
+            $target = dirname($target) . '/' . basename(fileManagerCanonicalCase($target));
+
+            return $this->uploadConflict($target, $this->mayReplaceFile($target));
+        }
+
+        return $response;
     }
 
     /**
@@ -1357,14 +1367,15 @@ class browser extends uploader
     }
 
     /**
-     * Puts an uploaded file under a name nobody has taken.
+     * Puts an uploaded file into $dir under a temporary name of its own.
      *
      * @param string $tmpName
-     * @param string $target
-     * @return bool
+     * @param string $dir
+     * @return string its path, '' on failure
      */
-    protected function storeUpload($tmpName, $target)
+    protected function storeUploadPart($tmpName, $dir)
     {
+        $target = $dir . '/.upload-' . bin2hex(random_bytes(8)) . '.tmp';
         // every attempt below writes through a symlink at $target, so check before each one
         if (!$this->isNewUploadTarget($target) ||
             (!@move_uploaded_file($tmpName, $target) &&
@@ -1373,6 +1384,33 @@ class browser extends uploader
         ) {
             @unlink($tmpName);
 
+            return '';
+        }
+        if (function_exists('chmod')) {
+            chmod($target, $this->config['filePerms']);
+        }
+
+        return $target;
+    }
+
+    /**
+     * Gives a stored upload its name, unless anything has it: link() and copyExclusive() fail on
+     * a taken name in one step, where rename() and move_uploaded_file() would replace the file.
+     *
+     * @param string $part left for the caller to remove
+     * @param string $target
+     * @return bool
+     */
+    protected function publishUpload($part, $target)
+    {
+        if (!$this->isNewUploadTarget($target)) {
+            return false;
+        }
+        if (function_exists('link') && @link($part, $target)) {
+            return true;
+        }
+        // no hard links here (exFAT, some network mounts), or the name is taken
+        if (!$this->copyExclusive($part, $target)) {
             return false;
         }
         if (function_exists('chmod')) {
@@ -1417,8 +1455,8 @@ class browser extends uploader
 
         // written beside the file and renamed over it: a failed upload leaves the old file whole,
         // and nothing is ever written through a link put at $target meanwhile
-        $part = dirname($target) . '/.upload-' . bin2hex(random_bytes(8)) . '.tmp';
-        if (!$this->storeUpload($file['tmp_name'], $part)) {
+        $part = $this->storeUploadPart($file['tmp_name'], dirname($target));
+        if ($part === '') {
             return $response;
         }
         // compared last, after the plugins and with other uploads waiting; no lock, no replacement

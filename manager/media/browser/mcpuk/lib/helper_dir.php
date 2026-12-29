@@ -23,10 +23,8 @@ class dir {
         $dir = path::normalize($dir);
         if (!is_dir($dir))
             return false;
-        $i = 0;
-        do {
-            $file = "$dir/is_writable_" . md5($i++);
-        } while (file_exists($file));
+        // a name of its own: parallel requests would remove each other's file
+        $file = "$dir/is_writable_" . bin2hex(random_bytes(16));
         if (!@touch($file))
             return false;
         unlink($file);

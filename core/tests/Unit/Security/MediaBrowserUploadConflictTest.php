@@ -188,7 +188,7 @@ it('lets one of several simultaneous answers replace the file, and asks the othe
     $won = $asked = [];
     foreach (array_keys($running) as $i) {
         $response = json_decode(file_get_contents($this->base . "/out$i.json"), true)['response'] ?? null;
-        expect($response)->toBeArray(file_get_contents($this->base . "/err$i.txt"));
+        expect($response)->toBeArray(file_get_contents($this->base . "/out$i.json") . file_get_contents($this->base . "/err$i.txt"));
         $response['success'] ? $won[] = 'new' . $i : $asked[] = $response['conflict'] ?? false;
     }
 
@@ -205,6 +205,53 @@ it('replaces nothing when uploads cannot be locked', function () {
 
     expect($result['response'])->toMatchArray(['success' => false])->not->toHaveKey('conflict')
         ->and(uploadConflictFiles($this))->toBe(['report.txt' => 'old']);
+});
+
+it('keeps a file that takes the free name right before the upload is written', function (array $options, array $files, bool $asked) {
+    $result = uploadConflictRun($this, $options + ['name' => 'fresh.txt', 'rival' => [$this->docs . '/fresh.txt' => 'rival']]);
+
+    expect(uploadConflictFiles($this))->toBe($files + ['report.txt' => 'old'])
+        ->and($result['response']['success'])->toBe(!$asked)
+        ->and($result['response']['conflict'] ?? false)->toBe($asked);
+})->with([
+    'rename' => [['onConflict' => 'rename'], ['fresh(1).txt' => 'new', 'fresh.txt' => 'rival'], false],
+    'no answer' => [[], ['fresh(1).txt' => 'new', 'fresh.txt' => 'rival'], false],
+    'ask' => [['onConflict' => 'ask'], ['fresh.txt' => 'rival'], true],
+    'overwrite' => [['onConflict' => 'overwrite'], ['fresh.txt' => 'rival'], true],
+]);
+
+it('stores simultaneous uploads of one free name without a lock, and loses none', function () {
+    mkdir($this->site . '/assets/.thumbs/files', 0777, true); // the first visit makes it, not an upload
+    rmdir($this->site . '/core/storage/bootstrap');
+    $startAt = microtime(true) + 2;
+    $running = [];
+    foreach (range(1, 6) as $i) {
+        $payload = base64_encode(json_encode([
+            'db' => $this->db, 'groups' => [1], 'dir' => 'files/docs', 'name' => 'fresh.txt', 'content' => 'new' . $i,
+            'onConflict' => $i > 3 ? 'ask' : 'rename', 'startAt' => $startAt,
+        ]));
+        $running[$i] = proc_open(
+            [PHP_BINARY, dirname(__DIR__, 2) . '/Fixtures/media-browser-upload.php', $this->site, $payload],
+            [1 => ['file', $this->base . "/out$i.json", 'w'], 2 => ['file', $this->base . "/err$i.txt", 'w']],
+            $pipes
+        );
+    }
+    array_map('proc_close', $running);
+    $stored = ['old'];
+    foreach (array_keys($running) as $i) {
+        $response = json_decode(file_get_contents($this->base . "/out$i.json"), true)['response'] ?? null;
+        expect($response)->toBeArray(file_get_contents($this->base . "/out$i.json") . file_get_contents($this->base . "/err$i.txt"));
+        if ($response['success']) {
+            $stored[] = 'new' . $i;
+        } else {
+            expect($i)->toBeGreaterThan(3)->and($response['conflict'] ?? false)->toBeTrue();
+        }
+    }
+    $files = array_values(uploadConflictFiles($this));
+    sort($files);
+    sort($stored);
+
+    expect($files)->toBe($stored)->and(count($stored))->toBeGreaterThanOrEqual(4);
 });
 
 it('does not offer or make a replacement of a file in a group the manager is not in', function () {

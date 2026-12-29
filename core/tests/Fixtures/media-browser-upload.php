@@ -3,9 +3,11 @@
 /**
  * Uploads one file through act_upload() of the media browser, built as a web request builds it.
  *
- * argv: site root, base64 JSON {db, groups, role, denied, dir, name, content, onConflict, approved, rename, write}
+ * argv: site root, base64 JSON {db, groups, role, denied, dir, name, content, onConflict, approved, rename, write, rival, startAt}
  * (`denied`: permissions the manager lacks; `rename`: the name a plugin gives the upload,
- * `write`: {path: contents} a plugin stores before the upload is; null deletes)
+ * `write`: {path: contents} a plugin stores before the upload is; null deletes,
+ * `rival`: {path: contents} stored right after the browser found that path free,
+ * `startAt`: the time at which simultaneous uploads go on together)
  * Prints JSON {response, events, rows, log, tmpLeft}
  */
 
@@ -68,6 +70,9 @@ class DocumentParser
         if ($name === 'OnBeforeFileBrowserUpload') {
             foreach ($this->options['write'] ?? [] as $path => $contents) {
                 $contents === null ? unlink($path) : file_put_contents($path, $contents);
+            }
+            if (isset($this->options['startAt'])) {
+                @time_sleep_until($this->options['startAt']);
             }
         }
 
@@ -142,7 +147,24 @@ $_COOKIE = [];
 $_SESSION = ['mgrRole' => $options['role'] ?? 2, 'mgrDocgroups' => $options['groups'] ?? []];
 chdir($mcpuk);
 
-$browser = new browser(evo());
+class RivalBrowser extends browser
+{
+    public array $rival = [];
+
+    protected function isNewUploadTarget($target)
+    {
+        $free = parent::isNewUploadTarget($target);
+        $path = str_replace('/./', '/', $target);
+        if ($free && isset($this->rival[$path])) {
+            file_put_contents($path, $this->rival[$path]);
+        }
+
+        return $free;
+    }
+}
+
+$browser = new RivalBrowser(evo());
+$browser->rival = $options['rival'] ?? [];
 evo()->events = []; // without the constructor's OnFileBrowserInit
 // what action() sets before it calls the method
 (new ReflectionProperty(browser::class, 'action'))->setValue($browser, 'upload');
