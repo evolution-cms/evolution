@@ -29,6 +29,8 @@ namespace Seiger\sTask {
     class sTask {
         public static array $arguments = [];
         public static bool $fail = false;
+        public static bool $runnerAvailable = false;
+        public function heartbeat(): bool { return self::$runnerAvailable; }
         public function create(...$args) {
             if (self::$fail) { throw new \RuntimeException('queue failure'); }
             self::$arguments = $args;
@@ -46,10 +48,17 @@ namespace {
     \Seiger\sTask\Models\sWorker::$migrated = false;
     verifyQueue($bridge->queue() === null);
     \Seiger\sTask\Models\sWorker::$migrated = true;
+    verifyQueue($bridge->queue('No runner', 7) === null);
+    verifyQueue(\Seiger\sTask\sTask::$arguments === []);
+    \Seiger\sTask\sTask::$runnerAvailable = true;
     verifyQueue($bridge->queue("Release\nbackup", 7) === 42);
     verifyQueue(\Seiger\sTask\sTask::$arguments === ['DatabaseBackup', 'make', [
         'description' => 'Release backup', 'progress_source' => 'snapshot',
     ], 'normal', 7]);
+    \Seiger\sTask\sTask::$runnerAvailable = false;
+    verifyQueue($bridge->queue('Expired heartbeat', 7) === null);
+    verifyQueue(\Seiger\sTask\sTask::$arguments[2]['description'] === 'Release backup');
+    \Seiger\sTask\sTask::$runnerAvailable = true;
     \Seiger\sTask\Models\sWorker::$registered->active = false;
     verifyQueue($bridge->queue() === null);
     \Seiger\sTask\Models\sWorker::$registered->active = true;
@@ -60,5 +69,5 @@ namespace {
     \Seiger\sTask\sTask::$fail = true;
     try { $bridge->queue(); throw new \LogicException('Queue error incorrectly selected fallback.'); }
     catch (\RuntimeException $exception) { verifyQueue($exception->getMessage() === 'queue failure'); }
-    echo "PASS: missing tables, worker registration, task arguments, disabled worker, identifier collision, queue error propagation.\n";
+    echo "PASS: missing tables, runner availability, worker registration, task arguments, disabled worker, identifier collision, queue error propagation.\n";
 }

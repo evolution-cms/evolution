@@ -33,6 +33,7 @@ namespace Seiger\sTask\Workers {
 namespace Seiger\sTask {
     class sTask
     {
+        public function heartbeat(int $ttl = 3610): bool { return false; }
         public function create(string $identifier, string $action, array $data = [], string $priority = 'normal', ?int $userId = null): Models\sTaskModel { return new Models\sTaskModel(); }
     }
 }
