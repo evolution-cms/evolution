@@ -104,7 +104,7 @@ class BackgroundDatabaseBackup
         }
     }
     /**
-     * Queue a snapshot when sTask is installed, migrated and the worker is enabled.
+     * Queue a snapshot only when the worker is enabled and sTask reports a recent runner heartbeat.
      * Return null only when the optional integration is unavailable; queue errors propagate.
      * @since 3.6.0
      */
@@ -126,6 +126,14 @@ class BackgroundDatabaseBackup
         if (!$model->getConnection()->getSchemaBuilder()->hasTable($model->getTable()) || !$tasks->getConnection()->getSchemaBuilder()->hasTable($tasks->getTable())) {
             return null;
         }
+        // The manager creates the snapshot synchronously when runner activity cannot be confirmed.
+        if (!method_exists(\Seiger\sTask\sTask::class, 'heartbeat')) {
+            return null;
+        }
+        $sTask = app(\Seiger\sTask\sTask::class);
+        if (!$sTask->heartbeat()) {
+            return null;
+        }
         $worker = $model->firstOrCreate(['identifier' => 'DatabaseBackup'], [
             'scope' => 'EvolutionCMS', 'class' => \EvolutionCMS\Workers\DatabaseBackup::class,
             'active' => true, 'hidden' => false, 'settings' => [], 'position' => 0,
@@ -136,7 +144,7 @@ class BackgroundDatabaseBackup
         if ($worker->class !== \EvolutionCMS\Workers\DatabaseBackup::class) {
             throw new \RuntimeException('DatabaseBackup worker identifier is already in use.');
         }
-        $task = app(\Seiger\sTask\sTask::class)->create('DatabaseBackup', 'make', [
+        $task = $sTask->create('DatabaseBackup', 'make', [
             'description' => DatabaseBackupArchive::headerValue($description),
             'progress_source' => 'snapshot',
         ], 'normal', $userId);
