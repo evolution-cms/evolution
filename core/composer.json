@@ -72,7 +72,7 @@
         "illuminate/view": "12.*",
         "james-heinrich/phpthumb": "*",
         "league/flysystem": "^3",
-        "phpmailer/phpmailer": "7.*",
+        "phpmailer/phpmailer": "^7.5",
         "phpoption/phpoption": "*",
         "predis/predis": "*",
         "rosell-dk/exec-with-fallback": "*",
