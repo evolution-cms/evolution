@@ -4,7 +4,7 @@
         "Read more about it at https://getcomposer.org/doc/01-basic-usage.md#installing-dependencies",
         "This file is @generated automatically"
     ],
-    "content-hash": "c1712c2fee9851291d748dae1c1c4866",
+    "content-hash": "9dc37b54f288124c280d550dc417c772",
     "packages": [
         {
             "name": "blade-ui-kit/blade-icons",
@@ -5621,16 +5621,16 @@
         },
         {
             "name": "rosell-dk/webp-convert",
-            "version": "2.10.1",
+            "version": "2.10.4",
             "source": {
                 "type": "git",
                 "url": "https://github.com/rosell-dk/webp-convert.git",
-                "reference": "1cb66e5eef61360f17950f818d5ea0af9eb0aa01"
+                "reference": "134ffc52011d9a97e26e2e7006ef4b7b8fe14e90"
             },
             "dist": {
                 "type": "zip",
-                "url": "https://api.github.com/repos/rosell-dk/webp-convert/zipball/1cb66e5eef61360f17950f818d5ea0af9eb0aa01",
-                "reference": "1cb66e5eef61360f17950f818d5ea0af9eb0aa01",
+                "url": "https://api.github.com/repos/rosell-dk/webp-convert/zipball/134ffc52011d9a97e26e2e7006ef4b7b8fe14e90",
+                "reference": "134ffc52011d9a97e26e2e7006ef4b7b8fe14e90",
                 "shasum": ""
             },
             "require": {
@@ -5692,7 +5692,7 @@
             ],
             "support": {
                 "issues": "https://github.com/rosell-dk/webp-convert/issues",
-                "source": "https://github.com/rosell-dk/webp-convert/tree/2.10.1"
+                "source": "https://github.com/rosell-dk/webp-convert/tree/2.10.4"
             },
             "funding": [
                 {
@@ -5704,8 +5704,8 @@
                     "type": "ko_fi"
                 }
             ],
-            "time": "2026-12-20T08:18:55+00:00",
-            "published-time": "2026-12-20T12:00:12+00:00"
+            "time": "2026-12-23T12:18:48+00:00",
+            "published-time": "2026-12-23T12:20:12+00:00"
         },
         {
             "name": "secondnetwork/blade-tabler-icons",
