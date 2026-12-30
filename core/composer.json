@@ -76,7 +76,7 @@
         "phpmailer/phpmailer": "^7.5",
         "predis/predis": "*",
         "rosell-dk/exec-with-fallback": "*",
-        "rosell-dk/webp-convert": "*",
+        "rosell-dk/webp-convert": "^2.10",
         "secondnetwork/blade-tabler-icons": "^3.60",
         "seiger/sgallery": "^1.9",
         "seiger/stask": "^2.3",
