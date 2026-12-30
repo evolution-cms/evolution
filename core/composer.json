@@ -76,7 +76,7 @@
         "phpoption/phpoption": "*",
         "predis/predis": "*",
         "rosell-dk/exec-with-fallback": "*",
-        "rosell-dk/webp-convert": "*",
+        "rosell-dk/webp-convert": "^2.10",
         "secondnetwork/blade-tabler-icons": "^3.46",
         "symfony/process": "7.*",
         "tracy/tracy": "2.*",
