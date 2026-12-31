@@ -1,10 +1,10 @@
 #!/usr/bin/env bash
 # Local development environment for Evolution CMS in Docker.
-# Usage: tools/evo-docker <command> [arguments]   (tools/evo-docker help)
+# Usage: .github/docker/evo-docker <command> [arguments]   (.github/docker/evo-docker help)
 # Documentation: .github/docker/README.md
 set -euo pipefail
 
-root=$(cd "$(dirname "${BASH_SOURCE[0]}")/.." && pwd)
+root=$(cd "$(dirname "${BASH_SOURCE[0]}")/../.." && pwd)
 dev="$root/.github/docker/dev"
 
 # Settings from .env, with the environment taking precedence, as in Compose.
@@ -63,7 +63,7 @@ ensure_root_vendor() {
 
 require_running() {
     if [ -z "$(compose ps -q --status running web 2> /dev/null)" ]; then
-        echo "The environment is not running. Start it with: tools/evo-docker up" >&2
+        echo "The environment is not running. Start it with: .github/docker/evo-docker up" >&2
         exit 1
     fi
 }
@@ -72,18 +72,18 @@ usage() {
     cat <<EOF
 Evolution CMS development environment (.github/docker/dev)
 
-  tools/evo-docker up              Build (pulling fresh base images) and start; waits until healthy
-  tools/evo-docker install         composer install, then install the site with the CLI installer
-  tools/evo-docker down [-v]       Stop; -v also deletes the database
-  tools/evo-docker ps | logs [-f]  State and logs of the containers
+  .github/docker/evo-docker up              Build (pulling fresh base images) and start; waits until healthy
+  .github/docker/evo-docker install         composer install, then install the site with the CLI installer
+  .github/docker/evo-docker down [-v]       Stop; -v also deletes the database
+  .github/docker/evo-docker ps | logs [-f]  State and logs of the containers
 
-  tools/evo-docker composer ...    Composer in core/ (e.g. composer install)
-  tools/evo-docker artisan ...     php core/artisan ...
-  tools/evo-docker php ...         PHP in the repository root
-  tools/evo-docker test [...]      composer test (Pest) in core/
-  tools/evo-docker analyze [...]   composer analyze (PHPStan) in the root
-  tools/evo-docker shell           Shell as the site user; root-shell for root
-  tools/evo-docker db              Database client
+  .github/docker/evo-docker composer ...    Composer in core/ (e.g. composer install)
+  .github/docker/evo-docker artisan ...     php core/artisan ...
+  .github/docker/evo-docker php ...         PHP in the repository root
+  .github/docker/evo-docker test [...]      composer test (Pest) in core/
+  .github/docker/evo-docker analyze [...]   composer analyze (PHPStan) in the root
+  .github/docker/evo-docker shell           Shell as the site user; root-shell for root
+  .github/docker/evo-docker db              Database client
 
 Database: $EVO_DB (EVO_DB=mysql|mariadb|pgsql). Site: http://localhost:${EVO_HTTP_PORT:-8080}/
 Settings: .github/docker/dev/.env (see .env.example)
@@ -103,7 +103,7 @@ case "$command" in
         compose up -d --wait "$@"
         echo "Site: http://localhost:${EVO_HTTP_PORT:-8080}/  Manager: http://localhost:${EVO_HTTP_PORT:-8080}/manager/"
         if [ ! -f "$root/core/.install" ]; then
-            echo "Not installed yet: tools/evo-docker install"
+            echo "Not installed yet: .github/docker/evo-docker install"
         fi
         ;;
     down | ps | logs | restart | stop | pull)
@@ -117,7 +117,7 @@ case "$command" in
         for leftover in core/.install core/config/database/connections/default.php; do
             if [ -f "$root/$leftover" ]; then
                 echo "$leftover exists: the site is installed, or an earlier install stopped halfway." >&2
-                echo "To install from scratch: tools/evo-docker down -v, delete core/.install, install.session.php" >&2
+                echo "To install from scratch: .github/docker/evo-docker down -v, delete core/.install, install.session.php" >&2
                 echo "and core/config/database/connections/default.php, then up and install again." >&2
                 exit 1
             fi
