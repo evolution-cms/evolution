@@ -3,7 +3,7 @@
 #
 # The checkout is mounted from the host, so the site has to run as the owner of
 # those files: www-data takes the uid and gid of EVO_UID / EVO_GID, and Apache,
-# the scheduler and every `tools/evo-docker` command run as www-data, never as
+# the scheduler and every `.github/docker/evo-docker` command run as www-data, never as
 # root. (APACHE_RUN_USER=#<uid> is no substitute: without a passwd entry for
 # the uid, Apache fails to switch and its workers stay root.)
 set -e

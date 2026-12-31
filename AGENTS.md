@@ -98,14 +98,14 @@ and append `(#issue)` only when the commit is tied to an issue.
 ## Local Environment (Docker)
 
 To run the checkout as a site, use the development environment in `.github/docker/dev`
-through `tools/evo-docker`; do not write a compose file of your own. It mounts the repository
+through `.github/docker/evo-docker`; do not write a compose file of your own. It mounts the repository
 into the PHP + Apache runtime the CI uses, with MySQL (default), MariaDB or PostgreSQL, and runs
 the site as the owner of the checkout:
 
 ```bash
-tools/evo-docker up          # build (--pull) and start, waits until healthy
-tools/evo-docker install     # composer install + CLI installer; prints the manager login
-tools/evo-docker test        # Pest; also artisan, composer, analyze, shell, db, down [-v]
+.github/docker/evo-docker up          # build (--pull) and start, waits until healthy
+.github/docker/evo-docker install     # composer install + CLI installer; prints the manager login
+.github/docker/evo-docker test        # Pest; also artisan, composer, analyze, shell, db, down [-v]
 ```
 
 The commands need no terminal. `ghcr.io/evolution-cms/evolution:<branch>` is a pre-installed
