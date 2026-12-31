@@ -16,19 +16,29 @@
 
 ## History
 
-Initially inspired by **Etomite 0.6**, the project became **MODX Evolution**, the original MODX codebase developed by *Raymond Irving*, the MODX team, and its contributors.
+Initially inspired by Etomite 0.6, the project became MODX Evolution, the original MODX codebase developed by Raymond Irving, the MODX team, and its contributors.
 
-In its later years under MODX, development and releases were already being led by the team that subsequently formed the **Evolution CMS Project**,
-including *Dmytro Lukianenko*. In 2016, MODX transferred stewardship of Evolution to that team, and in April 2017 formally recognized **Evolution CMS** as an independent project under its existing leadership.
+In 2016, MODX transferred stewardship of Evolution to the team that had already been responsible for its development and releases. On April 18, 2017, MODX [officially recognized Evolution CMS as an independent project and formalized the handover](https://modx.com/blog/evolution-cms-has-a-new-home).
 
-Development has continued in `evolution-cms/evolution` as the direct continuation of MODX Evolution, maintained by *Dmytro Lukianenko*, *Serhii Korneliuk*,
-and the Evolution CMS core team and contributors. The former `modxcms/evolution` repository was later archived on Mar 9, 2021 and is now read-only.
+Development continues in [evolution-cms/evolution](https://github.com/evolution-cms/evolution) as the direct continuation of MODX Evolution. The former [modxcms/evolution](https://github.com/modxcms/evolution) repository was archived in March 2021 and is now read-only.
 
 Other repositories derived from Evolution CMS are independent downstream forks or distributions and do not represent the project lineage established by the MODX Evolution team.
 
+## Project leadership
+
+Evolution CMS is currently led and maintained by:
+
+- [Dmytro Lukianenko](https://github.com/Dmi3yy), Project Owner
+- [Serhii Korneliuk](https://github.com/Seiger), CTO & Core Maintainer
+- [Artur Kyryliuk](https://github.com/elcreator), Core Maintainer
+
+The project is supported by an international community of maintainers and contributors.
+
+See the [Evolution CMS Team](https://evo.im/team.html) for more information.
+
 ## License
 
-**Evolution CMS** is distributed under the **GPL v3 or later** license and is maintained by a professional international team of developers. See the [Evolution CMS Team](https://evo.im/team.html) for more information.
+**Evolution CMS** is distributed under the **GPL v3 or later** license.
 
 ### Name clarification
 
