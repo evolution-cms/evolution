@@ -1,5 +1,5 @@
 # Local development environment: the checkout itself is the site.
-# Run it through tools/evo-docker (see ../README.md), or:
+# Run it through .github/docker/evo-docker (see ../README.md), or:
 #
 #   EVO_UID=$(id -u) EVO_GID=$(id -g) COMPOSE_PROFILES=mysql \
 #       docker compose -f .github/docker/dev/compose.yml up -d --build --wait
