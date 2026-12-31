@@ -511,8 +511,10 @@ final class CustomComposerPackages
 
     /**
      * The problems Composer lists when it cannot resolve the requirements, '' when it lists none.
+     *
+     * @since 3.5.14
      */
-    private static function composerProblems(string $output): string
+    public static function composerProblems(string $output): string
     {
         $output = str_replace("\r\n", "\n", $output);
         if (preg_match('~^\s*Problem 1\n.*?(?=\n[ \t]*\n(?![ \t]*Problem \d)|\z)~ms', $output, $match) !== 1) {
