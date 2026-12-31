@@ -8,7 +8,7 @@ There are two ways, for two purposes. Pick by what you need:
 | Edits on the host | Not seen by the container | Seen at once |
 | Database | SQLite, inside the image | MySQL (default), MariaDB or PostgreSQL |
 | Use it for | A quick look, a demo, checking whether a bug is still there on the latest build | Work on the core or on extras, reviewing pull requests, running the tests |
-| Start with | `docker run` (below) | `tools/evo-docker up` (below) |
+| Start with | `docker run` (below) | `.github/docker/evo-docker up` (below) |
 
 Neither is a production setup. A production site is installed with the installer
 ([evolution-cms/installer](https://github.com/evolution-cms/installer)) on its own server.
@@ -45,8 +45,8 @@ Docker and Podman map user ids differently and are not supported.
 ```bash
 git clone -b 3.6.x https://github.com/evolution-cms/evolution.git
 cd evolution
-tools/evo-docker up        # build and start; waits until everything is healthy
-tools/evo-docker install   # composer install + the CLI installer
+.github/docker/evo-docker up        # build and start; waits until everything is healthy
+.github/docker/evo-docker install   # composer install + the CLI installer
 ```
 
 `install` prints the manager address and the user `admin` with a generated password (set
@@ -55,24 +55,24 @@ tools/evo-docker install   # composer install + the CLI installer
 Then:
 
 ```bash
-tools/evo-docker artisan cache:clear-full   # php core/artisan ...
-tools/evo-docker composer install          # Composer in core/
-tools/evo-docker artisan package:installrequire vendor/package "*"   # add a package
-tools/evo-docker test                       # Pest, as composer test
-tools/evo-docker analyze                    # PHPStan, as composer analyze
-tools/evo-docker shell                      # a shell in the site container
-tools/evo-docker db                         # the database client
-tools/evo-docker logs -f                    # container logs
-tools/evo-docker down                       # stop; `down -v` also deletes the database
-tools/evo-docker help                       # everything else
+.github/docker/evo-docker artisan cache:clear-full   # php core/artisan ...
+.github/docker/evo-docker composer install          # Composer in core/
+.github/docker/evo-docker artisan package:installrequire vendor/package "*"   # add a package
+.github/docker/evo-docker test                       # Pest, as composer test
+.github/docker/evo-docker analyze                    # PHPStan, as composer analyze
+.github/docker/evo-docker shell                      # a shell in the site container
+.github/docker/evo-docker db                         # the database client
+.github/docker/evo-docker logs -f                    # container logs
+.github/docker/evo-docker down                       # stop; `down -v` also deletes the database
+.github/docker/evo-docker help                       # everything else
 ```
 
 All commands work without a terminal (scripts, CI, coding agents).
 
 ### What it runs
 
-`tools/evo-docker` is a thin wrapper around `docker compose -f .github/docker/dev/compose.yml`;
-`tools/evo-docker compose ...` passes anything else through.
+`.github/docker/evo-docker` is a thin wrapper around `docker compose -f .github/docker/dev/compose.yml`;
+`.github/docker/evo-docker compose ...` passes anything else through.
 
 | Service | What it is |
 |---|---|
@@ -103,7 +103,7 @@ Database credentials: database `evo`, user `evo`, password `secret` (host `mysql
 ### Files belong to you, the site runs as you
 
 The checkout stays owned by your user. The containers start as root only to give the `www-data`
-user your uid and gid (`EVO_UID` / `EVO_GID`, filled in by `tools/evo-docker` from `id -u` /
+user your uid and gid (`EVO_UID` / `EVO_GID`, filled in by `.github/docker/evo-docker` from `id -u` /
 `id -g`); Apache, the scheduler and every command then run as that user, never as root
 ([dev/start.sh](dev/start.sh)). This is what Laravel Sail does. The php image documents another
 way, [running as an arbitrary user](https://github.com/docker-library/docs/blob/master/php/content.md#running-as-an-arbitrary-user)
@@ -122,10 +122,10 @@ work:
 ### Troubleshooting
 
 - **`composer install` fails with `roave/security-advisories ... conflicts with php`**: the PHP of
-  the runtime image is older than a security release the project requires. `tools/evo-docker up`
+  the runtime image is older than a security release the project requires. `.github/docker/evo-docker up`
   builds with `--pull`; with plain compose, run `docker compose build --pull`.
 - **`core/composer.lock` or `core/vendor` changed after installing**: the CLI installer runs
-  `composer update` unless it gets `--skipComposer=y`, which `tools/evo-docker install` passes
+  `composer update` unless it gets `--skipComposer=y`, which `.github/docker/evo-docker install` passes
   after a `composer install` from the lock. If you run `install/cli-install.php` yourself on a
   checkout, pass it too; `git checkout core/composer.lock` (and `core/vendor` on 3.5.x) undoes it.
 - **On 3.5.x, `git status` lists files in `core/vendor/composer/`**: 3.5.x keeps `core/vendor` in
@@ -134,7 +134,7 @@ work:
 - **Port already in use**: set `EVO_HTTP_PORT` / `EVO_DB_PORT`.
 - **Links in console output and scheduled tasks point to `http://localhost/`**: set
   `EVO_SITE_URL=http://localhost:8080/` in `core/custom/.env`.
-- **Start over**: `tools/evo-docker down -v`, delete `core/.install`, `install.session.php` and
+- **Start over**: `.github/docker/evo-docker down -v`, delete `core/.install`, `install.session.php` and
   `core/config/database/connections/default.php` (all ignored by git), then `up` and `install` again.
 
 ## Other Docker files here

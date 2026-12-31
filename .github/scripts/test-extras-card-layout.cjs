@@ -1,7 +1,7 @@
 #!/usr/bin/env node
 /* Browser regression for Extras cards (#2792).
  * Run with Node and Playwright installed in a development environment:
- *   node tools/test-extras-card-layout.cjs
+ *   node .github/scripts/test-extras-card-layout.cjs
  * Optionally set CHROMIUM_PATH and CHROMIUM_ARGS (JSON array) for an existing Chromium.
  * The fixture uses the real card template and Manager/Extras styles, not a live CMS.
  */
@@ -11,7 +11,7 @@ const os = require('node:os');
 const path = require('node:path');
 const { pathToFileURL } = require('node:url');
 
-const root = path.resolve(process.argv[2] || path.join(__dirname, '..'));
+const root = path.resolve(process.argv[2] || path.join(__dirname, '../..'));
 const template = fs.readFileSync(path.join(root, 'assets/modules/store/template/main.html'), 'utf8')
     .split('<div id="tpl_list">')[1].split('<div id="tpl_cart">')[0].trim().replace(/<\/div>\s*$/, '');
 const css = file => pathToFileURL(path.join(root, file)).href;
