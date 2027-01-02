@@ -1420,6 +1420,7 @@
                 a = evo.thememodes[b];
 
                 function syncDocumentTheme(doc) {
+                    var key;
                     if (!doc || !doc.body) {
                         return;
                     }
